@@ -3,7 +3,7 @@ import json
 import sys
 from pathlib import Path
 
-from . import cluster, eco, evidence, formal, ledger, netlist, run as run_mod, sdc, synth as synth_mod, ws as W
+from . import cluster, eco, evidence, formal, ledger, netlist, run as run_mod, sdc, synth as synth_mod, view, ws as W
 from .opensta import OpenSTAError
 from .paths import ROOT, rel
 
@@ -51,7 +51,8 @@ def cmd_status(a):
          "eco": [{"id": e["id"], "accepted": e["accepted"]} for e in st["eco"]],
          "proofs": [{"id": p["id"], "kind": p["kind"], "verdict": p["verdict"]} for p in st["proofs"]],
          "proposals": [{"id": p["id"], "status": p["status"]} for p in st["proposals"]],
-         "findings": [{"id": f["id"], "class": f["class"], "title": f["title"]} for f in st["findings"]]})
+         "findings": [{"id": f["id"], "class": f["class"], "title": f["title"]} for f in st["findings"]],
+         "gate_views": view.plan(st)})
 
 
 def _clusters(st):

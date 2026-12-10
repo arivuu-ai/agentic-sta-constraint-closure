@@ -174,6 +174,43 @@ def test_gate_is_measured_with_pending_proven_proposals_and_never_applies_them()
         sdc.whatif_replace("pytest-s06", st, line, "set_false_path -from [get_ports clk]")
 
 
+@pytest.mark.tools
+@pytest.mark.skipif(not S06.exists(), reason="run `sta-loop bench` first")
+def test_findings_change_the_gate_view_but_never_the_constraints_in_force():
+    ws = "pytest-s06-view"
+    shutil.rmtree(W.WORK / ws, ignore_errors=True)
+    st = W.init(S06, ws)
+    in_force, before = st["sdc"], (ROOT / st["sdc"]).read_text()
+    ents = sdc.entries(before)
+    line = next(e["line"] for e in ents if e["text"].startswith("set_clock_uncertainty -setup 1.5"))
+    w = sdc.whatif_replace(ws, st, line, "set_clock_uncertainty -setup 0.25 [get_clocks clk]")
+    d = sdc.whatif(ws, st, drop=[e["line"] for e in ents if e["command"] == "set_multicycle_path"])
+    res = formal.prove_multicycle(RTL, st["parameters"], ["u_cfg.cal_a", "u_cfg.cal_b", "u_cfg.cal_result"], ["u_cfg.cal_result"], 4,
+                                  W.path(ws) / "proofs" / "V02" / "work")
+    f = W.path(ws) / "proofs" / "V02" / "result.json"
+    f.write_text(json.dumps(res))
+    st["proofs"] += [{"id": "V01", "kind": "multicycle", "verdict": "REFUTED", "result": "none"},
+                     {"id": "V02", "kind": "multicycle", "verdict": res["verdict"], "result": str(f.relative_to(ROOT))}]
+    W.save(ws, st)
+    sdc.propose(ws, st, "multicycle", "V02", "test")           # as in the test above: the proven path must not block the patch
+    base = {"title": "t", "subject": "s", "explanation": "e"}
+    ledger.add(ws, st, base | {"class": "constraint_bug_protected", "disposition": "reported_protected", "evidence": {"runs": [w["run_id"]]}})
+    ledger.add(ws, st, base | {"class": "unjustified_exception", "disposition": "reported", "evidence": {"runs": [d["run_id"]], "proofs": ["V01"]}})
+    rec = eco.apply(ws, W.load(ws), [{"op": "buffer_net", "net": "rst_n", "cell": "sky130_fd_sc_hd__buf_4", "max_fanout": 10}], "test")
+    gv, gs = rec["gate_views"], rec["gates"]["setup_not_worse"]
+    assert rec["accepted"], rec["gates"]
+    assert gv["set_aside"]["conditional_on_findings"] == ["F01"] and gv["set_aside"]["setup_endpoints"] == gs["set_aside"]["endpoints"] > 0
+    assert len(gv["suspect_exception_lines"]) == 2 and gv["flagged_view"]["pre_run_id"] != gv["flagged_view"]["post_run_id"]
+    # endpoints the line does not account for are still failing in the base view and were compared there
+    # the endpoints hidden by the suspect exception are gated in the second view; none of them is set aside
+    assert gs["failing_endpoints"] == [0, 0] and gs["in_flagged_view"]["failing_endpoints"][0] > 0
+    assert gs["set_aside"]["still_failing_in_base_view"][0] == gs["set_aside"]["endpoints"]
+    st = W.load(ws)
+    assert st["sdc"] == in_force and (ROOT / in_force).read_text() == before
+    rep = ledger.report(ws, st)
+    assert [c["eco"] for c in rep["conditional_on_human_confirmation"]["eco"]] == [rec["id"]]
+
+
 def test_setup_gate_tolerance():
     """Already-failing endpoints may slip by the tolerance; a new failing endpoint, a larger slip, or any hold slip is refused."""
     import copy
@@ -213,3 +250,113 @@ def test_trace_page_renders_recorded_state(tmp_path, monkeypatch):
     res = trace.build("w", st)
     page = (tmp_path / "w" / "trace.html").read_text()
     assert res["findings"] == 1 and "&lt;deep&gt;" in page and "needs an RTL change" in page
+
+
+def _view_ws(tmp_path, monkeypatch, whatifs):
+    """A workspace on disk with what-if constraint files and their run records (no tools are run)."""
+    from sta_loop import run as R, view
+    monkeypatch.setattr(view, "ROOT", tmp_path)
+    base = ["set P 10", "create_clock -name clk -period $P [get_ports clk]", "set_clock_uncertainty -setup 1.5 [get_clocks clk]",
+            "set_clock_groups -asynchronous -group [get_clocks clk] -group [get_clocks aux]",
+            "set_input_delay [expr {0.90 * $P}] -clock clk [get_ports {a b[3]}]", "set_false_path -from [get_ports rst]",
+            "set_multicycle_path 4 -setup -from [get_cells x*] -to [get_cells y*]"]
+    (tmp_path / "w" / "whatif").mkdir(parents=True)
+    (tmp_path / "c.sdc").write_text("\n".join(base) + "\n")
+    st = {"workspace": "w", "sdc": "c.sdc", "sdc_original": "c.sdc", "runs": [], "findings": [], "proposals": []}
+    for name, edit in whatifs.items():
+        f = tmp_path / "w" / "whatif" / f"{name}.sdc"
+        f.write_text("\n".join(edit(list(base))) + "\n")
+        (tmp_path / "w" / f"{name}.json").write_text(json.dumps({"sdc": {"path": f"w/whatif/{name}.sdc", "sha256": R.sha256(f)}}))
+        st["runs"].append({"run_id": name, "label": "whatif-x", "report": f"w/{name}.json"})
+    return st, view
+
+
+def _finding(i, cls, runs):
+    return {"id": f"F{i:02d}", "class": cls, "evidence": {"runs": runs}}
+
+
+def test_gate_views_are_derived_only_from_the_what_if_runs_a_finding_cites(tmp_path, monkeypatch):
+    sub = lambda i, t: (lambda b: b[:i] + [t] + b[i + 1:])
+    st, view = _view_ws(tmp_path, monkeypatch, {
+        "unc": sub(2, "set_clock_uncertainty -setup 0.25 [get_clocks clk]"),
+        "unc2": sub(2, "set_clock_uncertainty -setup 0.10 [get_clocks clk]"),
+        "per": sub(0, "set P 12.5"),
+        "idly": sub(4, "set_input_delay [expr {0.30 * $P}] -clock clk [get_ports {a b[3]}]"),
+        "ports": sub(4, "set_input_delay [expr {0.90 * $P}] -clock clk [get_ports {a}]"),
+        "bus": sub(4, "set_input_delay [expr {0.90 * $P}] -clock clk [get_ports {a b[4]}]"),
+        "groups": sub(3, "set_clock_groups -asynchronous -group [get_clocks clk] -group [get_clocks aux] -group [get_clocks z]"),
+        "mixed": lambda b: b[:2] + ["set_clock_uncertainty -setup 0.25 [get_clocks clk]"] + b[3:6],
+        "drop": lambda b: b[:6],
+        "mcp2": sub(6, "set_multicycle_path 2 -setup -from [get_cells x*] -to [get_cells y*]")})
+    plan = lambda fs: view.plan(st | {"findings": fs})
+    P, X = "constraint_bug_protected", "unjustified_exception"
+    p = plan([_finding(1, P, ["unc"]), _finding(2, P, ["per", "idly"])])
+    assert [(a["line"], a["finding"]) for a in p["set_aside_lines"]] == [(1, ["F02"]), (3, ["F01"]), (5, ["F02"])] and not p["findings_not_used"]
+    assert p["set_aside_lines"][1]["now"] == "set_clock_uncertainty -setup 0.25 [get_clocks clk]" and not p["suspect_exception_lines"]
+    # nothing but a value may change, on one line, and never on a line that removes paths; no what-if run, no set-aside
+    for runs in (["ports"], ["bus"], ["groups"], ["mixed"], ["drop"], ["mcp2"], [], ["not-a-run"]):
+        p = plan([_finding(1, P, runs)])
+        assert not p["set_aside_lines"] and not p["suspect_exception_lines"] and p["findings_not_used"][0]["finding"] == "F01", runs
+    p = plan([_finding(1, P, ["unc"]), _finding(2, P, ["unc2"])])                     # two values for one line: neither is used
+    assert not p["set_aside_lines"] and {i["finding"] for i in p["findings_not_used"]} == {"F01", "F02"}
+    assert not plan([_finding(1, "real_violation", ["unc", "drop"])])["set_aside_lines"]   # other classes flag nothing
+    # an exception finding flags the exception lines its what-if runs removed or replaced; it can never set anything aside
+    for runs in (["drop"], ["mcp2"], ["mixed"]):
+        p = plan([_finding(1, X, runs)])
+        assert [h["line"] for h in p["suspect_exception_lines"]] == [7] and not p["set_aside_lines"], runs
+    p = plan([_finding(1, X, ["unc"])])
+    assert not p["suspect_exception_lines"] and not p["set_aside_lines"] and p["findings_not_used"]
+    # a what-if file edited after its run is not evidence
+    (tmp_path / "w" / "whatif" / "unc.sdc").write_text("set P 99\n")
+    assert not plan([_finding(1, P, ["unc"])])["set_aside_lines"]
+    # the view text: value replaced in place, suspect exception gone, pending proposals appended, in-force file untouched
+    st["proposals"] = [{"status": "pending_human_approval", "lines": ["set_false_path -from [get_ports q]"]}]
+    monkeypatch.setattr(view.W, "path", lambda ws: tmp_path / "w")
+    text = view._write("w", st, "t", {"set P 10": "set P 12.5"}, {"set_false_path -from [get_ports rst]"}).read_text()
+    assert text.startswith("set P 12.5\ncreate_clock") and "get_ports rst" not in text and text.rstrip().endswith("[get_ports q]")
+    assert (tmp_path / "c.sdc").read_text().startswith("set P 10\n")
+
+
+def test_set_aside_endpoints_stay_bounded_and_all_other_endpoints_are_gated_as_before(monkeypatch):
+    from sta_loop import view
+    nl = N.Netlist()
+    def rep(setup, hold=()):
+        return {"run_id": "r", "drv": 3, "corners": {
+            "ss": {"setup": {"wns_ns": min([0.0] + list(setup.values())), "tns_ns": sum(setup.values()), "failing_endpoints": len(setup)},
+                   "violators": {"setup": [{"endpoint": k, "slack_ns": v} for k, v in setup.items()], "hold": []}},
+            "ff": {"hold": {"wns_ns": -0.1 if hold else 0.0, "tns_ns": -0.1 * len(hold), "failing_endpoints": len(hold)},
+                   "violators": {"setup": [], "hold": [{"endpoint": k, "slack_ns": -0.1} for k in hold]}}}}
+    monkeypatch.setattr(eco, "_drv_pins", lambda r: {("max_slew", i) for i in range(r["drv"])})
+    monkeypatch.setattr(eco, "_drv_nets", lambda r, n: {"n": 1})
+    pre0, pre1 = rep({"a": -1.0, "b": -0.3, "real": -0.5}) | {"drv": 5}, rep({"real": -0.5}) | {"drv": 5}   # a, b pass with the finding's value
+    def verdict(post0, post1, aside=("a", "b"), used=0.0, pre=(pre0, pre1)):
+        monkeypatch.setattr(view.W, "sta", lambda *a, **k: post1)
+        run_gate = lambda p, q: eco.gate(p, q, True, [], nl, nl, 0.010)
+        x = {"active": True, "aside": set(aside), "pre": pre[1], "sdc": "v.sdc"}
+        return view.judge(run_gate, run_gate(pre[0], post0), x, "w", {"set_aside_slip_used_ns": used}, {}, pre[0], post0, "t")
+    ok = rep({"real": -0.5})
+    slipped = rep({"a": -1.2, "b": -0.3, "real": -0.5})
+    assert not eco.gate(pre0, slipped, True, [], nl, nl, 0.010)["accepted"]            # without a set-aside: refused
+    g = verdict(slipped, ok)
+    sa = g["gates"]["setup_not_worse"]["set_aside"]
+    assert g["accepted"] and sa["largest_slip_ns"] == 0.2 and sa["worst_slack_ns"] == [-1.0, -1.2] and sa["endpoints"] == 2
+    assert g["gates"]["setup_not_worse"]["failing_endpoints"] == [1, 1]                # the gate's own numbers are the other endpoints
+    st = {}
+    view.accepted(st, g)
+    assert st["set_aside_slip_used_ns"] == 0.2
+    assert not verdict(slipped, ok, used=0.4)["accepted"]                              # budget spent: 0.1 ns left, 0.2 ns needed
+    assert not verdict(rep({"a": -1.6, "b": -0.3, "real": -0.5}), ok)["accepted"]      # more than the whole budget
+    assert not verdict(rep({"a": -1.0, "b": -0.3, "real": -0.52}), rep({"real": -0.52}))["accepted"]   # an endpoint not set aside: 10 ps rule
+    assert verdict(rep({"a": -1.0, "b": -0.3, "real": -0.505}), rep({"real": -0.505}))["accepted"]
+    assert not verdict(rep({"a": -1.0, "b": -0.3, "real": -0.5, "new": -0.01}), ok)["accepted"]        # a passing endpoint starts failing
+    assert not verdict(slipped, rep({"real": -0.5, "a": -0.01}))["accepted"]           # a set-aside endpoint fails even with the finding's value
+    assert not verdict(slipped | {"corners": slipped["corners"] | {"ff": rep({}, hold=["h"])["corners"]["ff"]}}, ok)["accepted"]   # hold is never set aside
+    # suspect exception only: nothing set aside, the hidden endpoints are gated in the second view
+    clean, hid = rep({}) | {"drv": 5}, rep({"h": -2.0}) | {"drv": 5}
+    assert eco.gate(clean, rep({}), True, [], nl, nl, 0.010)["accepted"]
+    g = verdict(rep({}), rep({"h": -2.5}), aside=(), pre=(clean, hid))
+    assert not g["accepted"] and g["gates"]["setup_not_worse"]["in_flagged_view"]["largest_slips_ns"] == [{"endpoint": "h", "slip_ns": 0.5}]
+    assert verdict(rep({}), rep({"h": -2.004}), aside=(), pre=(clean, hid))["accepted"]
+    # no finding flags a line: the verdict is the ordinary gate's, untouched
+    g0 = eco.gate(pre0, slipped, True, [], nl, nl, 0.010)
+    assert view.judge(None, g0, {"active": False}, "w", {}, {}, pre0, slipped, "t") is g0

@@ -19,9 +19,11 @@ detailed route + extracted parasitics, re-timed), a two-pass tool-repair baselin
 a transcript audit (`bench/audit.py`).
 Not built: ECO inside the detailed-routed design, a persistent STA session.
 Known limits (measured, see `docs/results/`): the gates use global-route parasitics, and
-design-rule results do not hold after detailed route; the gate view cannot set aside
-endpoints caused by an error on a protected line; paths hidden by an exception in force
-are not gated; the ledger cannot record a real violation whose ECO was rejected.
+design-rule results do not hold after detailed route; endpoints can be set aside only for a
+wrong value on one protected line (not for a missing or path-removing constraint such as
+clock groups) and only for setup; a path hidden by an exception in force is gated only once
+an `unjustified_exception` finding citing its what-if run is recorded; the ledger cannot
+record a real violation whose ECO was rejected.
 
 ## Sandbox
 - Design: `designs/picorv32/rtl/soc_top.v` = PicoRV32 + reset synchronizer +
@@ -77,6 +79,22 @@ keep their parasitics.
 - Gate view: the gates are measured with pending proof-backed proposals
   applied (analysis only), so a path proven to be a constraint bug cannot
   block a real fix. The record also keeps timing under the constraints in force.
+- Findings extend the gate view (`src/sta_loop/view.py`). Only the `whatif` runs a
+  recorded finding cites are used, never its text; `status` shows what is in effect.
+  - Suspect exception: the exception lines that the what-if runs of an
+    `unjustified_exception` finding dropped or replaced are removed in a second view,
+    and gates 2 and 4 must hold there as well (an improvement there counts for gate 3).
+    An ECO cannot worsen a path such a line hides.
+  - Set-aside: a `constraint_bug_protected` finding citing a `whatif --replace-line`
+    run that changes only the value on one protected line (clock, uncertainty,
+    latency, I/O delay, transition, load, or the variable holding the value) sets
+    aside the setup endpoints that fail in the base view and pass with that value.
+    They leave gate 2's base comparison but stay gated: gate 2 in the second view
+    (which carries the value), and in the base view their largest slip is drawn
+    from a budget of 0.5 ns per workspace. Every other endpoint, and all of hold, is
+    gated as before. The ECO record names the views, the finding, the run ids and
+    both sets of numbers; `report` lists such ECOs as conditional on a human
+    confirming the finding. Constraints in force are never changed.
 - Auto-trim: if the only failing gate is 5 and the newly violating nets feed
   cells the patch upsized, those resize ops are dropped and the patch is
   retried (up to 3 times); dropped ops are reported.
@@ -107,7 +125,7 @@ shown to every agent, so it stays free of benchmark answers).
 - `designs/` RTL, Liberty, `synth.ys.in`, `pnr.tcl`, `repair.tcl`, `eco.tcl`
 - `src/sta_loop/` `opensta.py` (tool launch), `synth.py`, `phys.py`, `run.py`
   (STA + parser), `netlist.py` (structure), `ws.py` (workspace),
-  `cluster.py`, `evidence.py`, `formal.py`, `sdc.py`, `eco.py`, `ledger.py`,
+  `cluster.py`, `evidence.py`, `formal.py`, `sdc.py`, `eco.py`, `view.py` (gate views), `ledger.py`,
   `cli.py`
 - `.claude/skills/sta-triage/SKILL.md` the agent procedure
 - `bench/` `seed.py`, `score.py`, `golden/`; generated: `scenarios/`,
