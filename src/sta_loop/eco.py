@@ -104,6 +104,18 @@ def _drv_nets(report: dict, nl: N.Netlist) -> dict:
     return {d["net"]: d["max_slew_pins"] + d["max_capacitance_pins"] for d in cluster.drv_clusters(report, nl)["nets"]}
 
 
+def _guard_drv(pre: dict, post: dict, nl0: N.Netlist, nl1: N.Netlist) -> dict | None:
+    """Gate 5 again in the guard-band view (run.DRV_GUARD_CAP_SCALE), when both runs carry it."""
+    if not all(isinstance(r.get("corners"), dict) and cluster.has_guard(r) for r in (pre, post)):
+        return None
+    d = [{(k, r["pin"]) for k in ("max_slew", "max_capacitance") for r in cluster.drv_rows(rep, True)[k]} for rep in (pre, post)]
+    n = [{x["net"] for x in cluster.drv_clusters(rep, nl, True)["nets"]} for rep, nl in ((pre, nl0), (post, nl1))]
+    new = sorted(n[1] - n[0])
+    return {"view": post["corners"][SETUP_CORNER]["drv_guard"]["view"], "pass": not new and len(d[1]) <= len(d[0]),
+            "violating_pins": [len(d[0]), len(d[1])], "violating_nets": [len(n[0]), len(n[1])],
+            "newly_violating_nets": new[:20], "newly_violating_net_count": len(new), "_new": new}
+
+
 def gate(pre: dict, post: dict, equivalent: bool, ops_log: list[str], nl0: N.Netlist, nl1: N.Netlist, tol: float = 0.0) -> dict:
     a, b = pre["corners"], post["corners"]
     s0, s1 = a[SETUP_CORNER]["setup"], b[SETUP_CORNER]["setup"]
@@ -119,6 +131,11 @@ def gate(pre: dict, post: dict, equivalent: bool, ops_log: list[str], nl0: N.Net
     d0, d1 = _drv_pins(pre), _drv_pins(post)
     n0, n1 = _drv_nets(pre, nl0), _drv_nets(post, nl1)
     new_nets = sorted(set(n1) - set(n0))
+    # Design rules are enforced in both views: the plain estimate (as before) and the guard band, which is what
+    # holds after detailed route. The improvement test of gate 3 counts pins in the guard band when it is measured.
+    gb = _guard_drv(pre, post, nl0, nl1)
+    drv_better = len(d1) < len(d0) if gb is None else gb["violating_pins"][1] < gb["violating_pins"][0]
+    all_new = sorted(set(new_nets) | set(gb.pop("_new") if gb else []))
     failed_ops = [ln for ln in ops_log if ln.startswith("FAIL")]
     gates = {
         "ops_all_applied": {"pass": not failed_ops, "failed": failed_ops},
@@ -129,17 +146,22 @@ def gate(pre: dict, post: dict, equivalent: bool, ops_log: list[str], nl0: N.Net
                                     "(re-route noise); the tolerance is drawn from a fixed budget per workspace",
                             "wns_ns": [s0["wns_ns"], s1["wns_ns"]], "tns_ns": [s0["tns_ns"], s1["tns_ns"]],
                             "failing_endpoints": [s0["failing_endpoints"], s1["failing_endpoints"]], "corner": SETUP_CORNER},
-        "something_improves": {"pass": s1["wns_ns"] > s0["wns_ns"] + EPS or s1["tns_ns"] > s0["tns_ns"] + EPS or len(d1) < len(d0)
+        "something_improves": {"pass": s1["wns_ns"] > s0["wns_ns"] + EPS or s1["tns_ns"] > s0["tns_ns"] + EPS or drv_better
                                or h1["wns_ns"] > h0["wns_ns"] + EPS or h1["tns_ns"] > h0["tns_ns"] + EPS,
-                               "note": "setup WNS, setup TNS, hold WNS, hold TNS or the number of design-rule pins must improve"},
+                               "note": "setup WNS, setup TNS, hold WNS, hold TNS or the number of design-rule pins must improve",
+                               "design_rule_pins_counted_in": gb["view"] if gb else "global-route estimate"},
         "hold_not_worse": {"pass": not (hold1 - hold0) and h1["wns_ns"] >= h0["wns_ns"] - EPS,
                            "wns_ns": [h0["wns_ns"], h1["wns_ns"]], "tns_ns": [h0["tns_ns"], h1["tns_ns"]],
                            "failing_endpoints": [h0["failing_endpoints"], h1["failing_endpoints"]], "new_violating_endpoints": sorted(hold1 - hold0)[:20], "corner": HOLD_CORNER},
         "no_new_design_rule_violations": {
-            "pass": not new_nets and len(d1) <= len(d0), "violating_pins": [len(d0), len(d1)], "violating_nets": [len(n0), len(n1)],
-            "newly_violating_nets": new_nets[:20], "newly_violating_net_count": len(new_nets),
+            "pass": not new_nets and len(d1) <= len(d0) and (gb is None or gb["pass"]),
+            "violating_pins": [len(d0), len(d1)], "violating_nets": [len(n0), len(n1)],
+            "newly_violating_nets": all_new[:20], "newly_violating_net_count": len(all_new),
+            "view": "global-route estimate" + (" AND " + gb["view"] if gb else ""), "guard_band": gb,
             "note": "no net that was clean may violate max slew / max capacitance, and the total number of violating pins may not rise; "
-                    "new buffer inputs on a net that already violated are counted in the total, not as a new violation"},
+                    "new buffer inputs on a net that already violated are counted in the total, not as a new violation. "
+                    "violating_pins / violating_nets are the plain estimate; guard_band holds the same test with wire "
+                    "capacitance scaled up (margin for detailed route), and both must pass"},
         "function_preserved": {"pass": equivalent, "method": "netlists compared with buffers removed: every non-buffer cell must keep "
                                "its logic function and the same source on every input, and every output port the same source"},
     }
@@ -219,7 +241,7 @@ def apply(ws, st: dict, ops: list[dict], reason: str, auto_trim: bool = True) ->
     post = W.sta(ws, st, ph, ROOT / st["sdc"], f"eco-{eid}-inforce") if pending else post_gate
     hp, hq = R.headline(pre), R.headline(post)
     rec = {"id": eid, "reason": reason, "operations": len(ops), "ops": rel(out / "ops.json"), "ops_log": ph["ops_log"][:40],
-           "accepted": g["accepted"], "gates": g["gates"],
+           "accepted": g["accepted"], "gates": g["gates"], "design_rule_view": g["gates"]["no_new_design_rule_violations"]["view"],
            "gate_measured_under": {"sdc": rel(gate_sdc), "pending_proposals_included": pending,
                                    "pre_run_id": pre_gate["run_id"], "post_run_id": post_gate["run_id"]},
            "under_constraints_in_force": {"setup_wns_ns": [hp["setup"]["wns_ns"], hq["setup"]["wns_ns"]],

@@ -66,3 +66,21 @@ def test_garbage_before_json_is_an_error(tmp_path):
     f.write_text('Error: something\n{"checks": []}')
     with pytest.raises(R.ParseError):
         R.load_checks(f, [])
+
+
+def test_guard_band_spef_scales_capacitance_only(tmp_path):
+    src, dst = tmp_path / "a.spef", tmp_path / "b.spef"
+    src.write_text("*C_UNIT 1 PF\n*D_NET n1 0.5\n*CONN\n*I g1:A I *D cell\n*CAP\n1 n1:1 0.2\n2 n1:2 g2:A 0.3\n*RES\n1 n1:1 n1:2 0.7\n*END\n")
+    R.scale_spef(src, dst, 1.5)
+    assert dst.read_text().splitlines() == ["*C_UNIT 1 PF", "*D_NET n1 0.75", "*CONN", "*I g1:A I *D cell", "*CAP", "1 n1:1 0.3",
+                                            "2 n1:2 g2:A 0.45", "*RES", "1 n1:1 n1:2 0.7", "*END"]
+
+
+def test_guard_band_is_measured_in_a_session_of_its_own():
+    """OpenSTA adds a second read_spef to the parasitics already loaded, so the guard band never shares a session."""
+    from sta_loop.paths import CORNERS, ROOT
+    tcl = R.guard_tcl(ROOT / "n.v", ROOT / "c.sdc", CORNERS["ss"], ROOT / "o", ROOT / "o/guard.spef").splitlines()
+    assert [ln for ln in tcl if ln.startswith("read_spef")] == ["read_spef o/guard.spef"]
+    assert tcl[-2].endswith("> o/drv_guard.txt") and tcl[-1] == 'puts "@@DONE"'
+    assert "guard" not in R.build_tcl(ROOT / "n.v", ROOT / "c.sdc", CORNERS["ss"], ROOT / "o", 3, ROOT / "p.spef")
+    assert R.DRV_GUARD_CAP_SCALE >= 1.0

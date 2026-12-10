@@ -33,7 +33,7 @@ violation disappear by relaxing a constraint is the worst possible outcome.
 | `$S sdc --ws W` | constraints in force; `kind` marks protected lines and exceptions |
 | `$S clusters --ws W` | violating endpoints grouped into clusters (ids S01.., H01..) and hotspot cells |
 | `$S path --ws W --cluster S01` | stage-by-stage worst path of a cluster |
-| `$S drv --ws W [--top N]` | max-slew / max-capacitance violations grouped by net (default top 30) |
+| `$S drv --ws W [--top N]` | max-slew / max-capacitance violations grouped by net (default top 30), in the guard-band view |
 | `$S whatif --ws W --drop-line N..` | timing with existing exceptions removed (analysis only) |
 | `$S whatif --ws W --replace-line N --with-text "<same command, new args>"` | timing with one line replaced (analysis only, works on protected lines too) |
 | `$S whatif --ws W --add-line "<constraint>"` | timing with a line added (analysis only), e.g. a missing clock relationship; the three what-if options can be combined in one run |
@@ -119,6 +119,16 @@ output can carry the parent's signal name; use the name the netlist shows.
    from `drv` with `buffer_net` (and driver upsizing) under the same gate. Record one
    `design_rule` finding: `eco_fixed`, `eco_partial` or `reported`, with pin counts
    before and after.
+   - `drv` and the design-rule gate use a guard band: OpenSTA measures slew and load with
+     the wire capacitance of the routing estimate scaled up (the factor is in the `view`
+     field), because routed wires come out heavier than the estimate. A net that passes
+     only without the guard band is not fixed. The plain-estimate counts are shown beside
+     the guard-band counts; state which view each number you cite belongs to.
+   - After the high-fanout nets, what remains is mostly weak drivers on long wires with
+     few loads: upsize the driver one or two steps (`variants`). When a resize is dropped
+     by auto-trim, strengthen the upstream driver it names, then retry the resize.
+   - A patch that only improves the plain-estimate count but not the guard-band count is
+     rejected as "nothing improves".
 7. **Record findings** (one per distinct cause) and run `report`.
 
 ECO ops file:
