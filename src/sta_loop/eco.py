@@ -8,7 +8,7 @@ import re
 import time
 from pathlib import Path
 
-from . import cluster, netlist as N, phys, run as R, sdc as S, ws as W
+from . import cluster, netlist as N, phys, run as R, sdc as S, view as V, ws as W
 from .paths import HOLD_CORNER, ROOT, SETUP_CORNER, rel
 
 EPS = 1e-4
@@ -176,7 +176,7 @@ def _blamed(ops: list[dict], nl0: N.Netlist, new_nets: list[str]) -> dict:
     return res
 
 
-def _attempt(ws, st: dict, ops: list[dict], out: Path, tag: str, nl0: N.Netlist, pre_gate: dict, gate_sdc: Path, label: str):
+def _attempt(ws, st: dict, ops: list[dict], out: Path, tag: str, nl0: N.Netlist, pre_gate: dict, gate_sdc: Path, label: str, views: dict | None = None):
     tcl = validate(st, nl0, ops)
     out.mkdir(parents=True, exist_ok=True)
     (out / "ops.json").write_text(json.dumps(ops, indent=1))
@@ -185,7 +185,9 @@ def _attempt(ws, st: dict, ops: list[dict], out: Path, tag: str, nl0: N.Netlist,
     nl1 = N.read(ROOT / ph["netlist"])
     post_gate = W.sta(ws, st, ph, gate_sdc, label)
     tol = max(0.0, min(SETUP_TOL_NS, SETUP_TOL_BUDGET_NS - st.get("setup_tolerance_used_ns", 0.0)))
-    g = gate(pre_gate, post_gate, nl0.canonical() == nl1.canonical(), ph["ops_log"], nl0, nl1, tol)
+    same = nl0.canonical() == nl1.canonical()
+    run_gate = lambda a, b: gate(a, b, same, ph["ops_log"], nl0, nl1, tol)
+    g = V.judge(run_gate, run_gate(pre_gate, post_gate), views, ws, st, ph, pre_gate, post_gate, label)   # views flagged by findings
     return ph, post_gate, g
 
 
@@ -198,11 +200,12 @@ def apply(ws, st: dict, ops: list[dict], reason: str, auto_trim: bool = True) ->
     gate_sdc, pending = _gate_view(ws, st)
     pre = W.report_of(st)
     pre_gate = W.sta(ws, st, cur, gate_sdc, f"eco-{eid}-pre") if pending else pre
+    views = V.prepare(ws, st, cur, pre_gate, eid)
 
     dropped, tries = [], 0
     while True:
         out = base if tries == 0 else base / f"trim{tries}"
-        ph, post_gate, g = _attempt(ws, st, ops, out, f"{eid.lower()}t{tries}", nl0, pre_gate, gate_sdc, f"eco-{eid}" + (f"-trim{tries}" if tries else ""))
+        ph, post_gate, g = _attempt(ws, st, ops, out, f"{eid.lower()}t{tries}", nl0, pre_gate, gate_sdc, f"eco-{eid}" + (f"-trim{tries}" if tries else ""), views)
         only_drv = not g["accepted"] and all(v["pass"] for k, v in g["gates"].items() if k != "no_new_design_rule_violations")
         blame = _blamed(ops, nl0, g["gates"]["no_new_design_rule_violations"]["newly_violating_nets"]) if only_drv else []
         if not (auto_trim and blame and tries < 3 and len(blame) < len(ops)
@@ -222,6 +225,7 @@ def apply(ws, st: dict, ops: list[dict], reason: str, auto_trim: bool = True) ->
            "accepted": g["accepted"], "gates": g["gates"],
            "gate_measured_under": {"sdc": rel(gate_sdc), "pending_proposals_included": pending,
                                    "pre_run_id": pre_gate["run_id"], "post_run_id": post_gate["run_id"]},
+           "gate_views": V.record(ws, views, eid),
            "under_constraints_in_force": {"setup_wns_ns": [hp["setup"]["wns_ns"], hq["setup"]["wns_ns"]],
                                           "setup_tns_ns": [hp["setup"]["tns_ns"], hq["setup"]["tns_ns"]],
                                           "setup_failing_endpoints": [hp["setup"]["failing_endpoints"], hq["setup"]["failing_endpoints"]]},
@@ -240,6 +244,7 @@ def apply(ws, st: dict, ops: list[dict], reason: str, auto_trim: bool = True) ->
             for f in ("design.odb", "parasitics.spef"):
                 (d / f).unlink(missing_ok=True)
     if g["accepted"]:
+        V.accepted(st, g)
         st["setup_tolerance_used_ns"] = round(st.get("setup_tolerance_used_ns", 0.0) + g["gates"]["setup_not_worse"]["tolerance_used_ns"], 6)
         st["current"] = {"netlist": ph["netlist"], "spef": ph["spef"], "db": ph["db"], "seq": cur["seq"] + 1, "run_id": post["run_id"]}
     W.save(ws, st)

@@ -2,7 +2,7 @@
 import json
 import time
 
-from . import cluster, netlist as N, run as R, ws as W
+from . import cluster, netlist as N, run as R, view, ws as W
 from .paths import ROOT, rel
 
 CLASSES = {
@@ -121,6 +121,10 @@ def report(ws, st: dict) -> dict:
         "workspace": st["workspace"], "scenario": st["scenario"],
         "timing": {"at_start": base, "now": cur},
         "constraints_in_force": st["sdc"],
+        "conditional_on_human_confirmation": {
+            "note": "these accepted ECOs were gated with endpoints set aside on the strength of a protected-constraint finding; if a human "
+                    "does not confirm the finding, the set-aside endpoints are real violations and the ECO must be reviewed again. "
+                    "Constraints in force were not changed.", "eco": view.conditions(st)},
         "findings": st["findings"],
         "proposals": [{k: p[k] for k in ("id", "kind", "status", "lines", "proof", "file")} | {"what_if_run": p["what_if"]["run_id"],
                        "what_if_setup": p["what_if"]["headline"]["setup"], "what_if_hold": p["what_if"]["headline"]["hold"]} for p in st["proposals"]],

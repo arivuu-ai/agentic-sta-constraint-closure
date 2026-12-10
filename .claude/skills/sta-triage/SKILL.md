@@ -72,6 +72,9 @@ output can carry the parent's signal name; use the name the netlist shows.
      `check-reset-sync`. A REFUTED / NOT_CONFIRMED result means the exception is hiding
      paths: use `whatif --drop-line` to measure what it hides and record an
      `unjustified_exception` finding. A design can be green and still wrong.
+   - **Record these two kinds of finding now, before any ECO, and cite the what-if run.**
+     The ECO gate reads them (see "How findings change the ECO gate"). `status` shows
+     under `gate_views` which lines are in effect and which findings were not usable, with the reason.
 3. **Cluster.** `clusters`, `drv`. Work through every cluster, largest total negative slack first.
 4. **Classify each cluster with evidence.** Use `path` and the RTL.
    - Path from an asynchronous reset port into set/clear pins: `check-reset-sync`.
@@ -114,6 +117,9 @@ output can carry the parent's signal name; use the name the netlist shows.
      gate has no tolerance, and re-routing can push an endpoint with almost no margin
      over the edge: look at the rejected result's `new_violating_endpoints` and include
      them. Check that setup still passes on the delayed endpoints (the gate does).
+   - If `setup_not_worse` fails, read all three parts of it: the gate's own numbers
+     (endpoints not set aside), `set_aside` and `in_flagged_view`; `largest_slips_ns`
+     names the endpoints that moved. Leave the cells on those paths out of the patch.
    - Keep patches focused (one idea each). A rejected patch is discarded and costs
      nothing; read which gate failed and adjust. Stop after about 12 attempts, or when
      three patches in a row are rejected or gain under 0.05 ns of worst slack.
@@ -127,7 +133,28 @@ output can carry the parent's signal name; use the name the netlist shows.
    from `drv` with `buffer_net` (and driver upsizing) under the same gate. Record one
    `design_rule` finding: `eco_fixed`, `eco_partial` or `reported`, with pin counts
    before and after.
-7. **Record findings** (one per distinct cause) and run `report`.
+7. **Record the remaining findings** (one per distinct cause) and run `report`. If the
+   report lists ECOs under `conditional_on_human_confirmation`, say so in your answer.
+
+## How findings change the ECO gate
+
+The gate uses only the `whatif` runs a recorded finding cites, never its text.
+- `unjustified_exception` citing a `whatif --drop-line` (or `--replace-line`) run on the
+  exception: the gate is also measured with those exception lines removed. A patch that
+  makes a path they hide worse is rejected, even if timing under the constraints in
+  force is clean.
+- `constraint_bug_protected` citing a run made with `whatif --replace-line` alone
+  (nothing dropped or added in that run) that changes only the value on the line: setup
+  endpoints that fail now and pass with that value are set aside, so their movement no
+  longer blocks a patch through the 10 ps rule. They are still checked: they must keep
+  passing with the replaced value, and their largest slip under the constraints in
+  force is drawn from a budget of 0.5 ns per workspace. Endpoints that still fail with
+  the replaced value, endpoints that pass today, and hold are gated exactly as before.
+  This works for a wrong value (period, uncertainty, latency, I/O delay, transition,
+  load); a missing constraint or a clock-group / case-analysis error sets nothing aside.
+- Use the value the intent states, and cite one value per line. The set-aside does not
+  change any constraint and proves nothing: the accepted ECO is conditional on a human
+  confirming the finding, and the ECO record and the report say so.
 
 ECO ops file:
 ```json
