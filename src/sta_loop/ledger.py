@@ -33,7 +33,7 @@ def _touches(e: dict, paths: list[dict]) -> int:
     cells = {s["pin"].rpartition("/")[0] for s in stages if s.get("cell")} - {""}
     nets = {s["net"] for s in stages if s.get("net")}
     return sum((o["op"] == "hold_delay" and o.get("pin") in ends) or (o["op"] == "resize" and o.get("instance") in cells)
-               or (o["op"] == "buffer_net" and o.get("net") in nets) for o in json.loads((ROOT / e["ops"]).read_text()))
+               or (o["op"] in ("buffer_net", "repeater") and o.get("net") in nets) for o in json.loads((ROOT / e["ops"]).read_text()))
 
 
 def _open_violation(st: dict, f: dict, ev: dict, disp: str) -> dict:
@@ -133,11 +133,20 @@ def report(ws, st: dict) -> dict:
         "proofs": [{k: p[k] for k in ("id", "kind", "verdict", "result")} for p in st["proofs"]],
         "open": {"setup_failing_endpoints": cur["setup"]["failing_endpoints"], "hold_failing_endpoints": cur["hold"]["failing_endpoints"],
                  "design_rule_pins": cur["drv_violating_pins"],
+                 "design_rule_pins_by_view": {
+                     "plain_estimate": cur["drv_violating_pins"] | {"view": "global-route estimate"},
+                     "guard_band": cur.get("drv_guard_violating_pins"),
+                     "note": "the ECO gates enforce both views; the guard band (wire capacitance scaled up, margin for detailed route) is the "
+                             "stricter one and the one `drv` lists. design_rule_pins is the plain estimate. guard_band is null for a run without it."},
                  "real_violations_not_fixed": [
                      {"finding": f["id"], "disposition": f["disposition"], "check": (v := f["violation"])["check"], "endpoints": len(v["endpoints"]),
                       "still_failing": len(set(v["endpoints"]) & set(_failing(st, st["current"]["run_id"], v["check"]))),
                       "rejected_eco": {r["id"]: r["failed_gates"] for r in f.get("rejected_eco", [])}}
-                     for f in st["findings"] if f["disposition"] in OPEN],
+                     for f in st["findings"] if f["disposition"] in OPEN] + [
+                     # Not fixable by ECO by the finding's own account: open until the RTL changes. No endpoint list is recorded for it.
+                     {"finding": f["id"], "disposition": f["disposition"], "check": None, "endpoints": None, "still_failing": None, "rejected_eco": {},
+                      "subject": f["subject"], "clusters": f["clusters"], "cited_runs": f["evidence"]["runs"]}
+                     for f in st["findings"] if f["class"] == "real_violation" and f["disposition"] == "needs_rtl_change"],
                  "proposals_awaiting_human": [p["id"] for p in st["proposals"] if p["status"] == "pending_human_approval"]},
     }
     (W.path(ws) / "report.json").write_text(json.dumps(rep, indent=1))

@@ -25,7 +25,7 @@ def desc(op: dict) -> str:
     k = op.get("op")
     if k == "resize":
         return f"resize {op['instance']} -> {op['cell'].replace('sky130_fd_sc_hd__', '')}"
-    return f"buffer_net {op['net']}" if k == "buffer_net" else f"hold_delay {op.get('pin')}"
+    return f"{k} {op['net']}" if k in ("buffer_net", "repeater") else f"hold_delay {op.get('pin')}"
 
 
 def _orig(nl0: N.Netlist, nl1: N.Netlist, net: str):
@@ -55,7 +55,7 @@ def touch(ops: list[dict], nl0: N.Netlist) -> list[tuple]:
                     edits.add((op["instance"], p))
                 elif d == "input" and n in nl0.driver:
                     loads.add(nl0.driver[n])
-        elif k == "buffer_net" and op.get("net") in nl0.driver:
+        elif k in ("buffer_net", "repeater") and op.get("net") in nl0.driver:
             edits.add(nl0.driver[op["net"]])
         elif k == "hold_delay":
             inst, _, p = op.get("pin", "").rpartition("/")
@@ -75,62 +75,113 @@ def _endpoint(kind: str, p: dict, before, nl0, nl1) -> dict:
             "slack_after_ns": p["slack_ns"], "_keys": _path_keys(p, nl0, nl1)}
 
 
-def offenders(pre: dict, post: dict, gates: dict, nl0: N.Netlist, nl1: N.Netlist) -> dict:
-    """What is behind each failed side-effect gate. slack_before_ns None = the endpoint met timing before
-    (the run lists violators only). Sorted worst first; not truncated."""
+BASE, FLAGGED, ASIDE, ESTIMATE, GUARD = "base view", "flagged view", "set-aside endpoints (base view)", "global-route estimate", "guard band"
+
+
+def _setup_rows(pre: dict, post: dict, tol: float, nl0, nl1, view: str, skip=()) -> list:
+    e0 = {p["endpoint"]: p["slack_ns"] for p in pre["corners"][SETUP_CORNER]["violators"]["setup"] if p["endpoint"] not in skip}
+    v1 = [p for p in post["corners"][SETUP_CORNER]["violators"]["setup"] if p["endpoint"] not in skip]
+    rows = [_endpoint("started_failing", p, None, nl0, nl1) for p in v1 if p["endpoint"] not in e0]
+    slipped = [p for p in v1 if p["endpoint"] in e0 and e0[p["endpoint"]] - p["slack_ns"] > EPS]
+    over = [p for p in slipped if e0[p["endpoint"]] - p["slack_ns"] > tol + EPS]
+    # Over the per-endpoint tolerance if any is; otherwise the gate failed on the sum, and every slip counts.
+    # (The sum is tested here again so that a view the gate passed in contributes nothing.)
+    total = sum(e0.values()) - sum(p["slack_ns"] for p in v1) > tol * max(len(e0), 1) + EPS
+    rows += [_endpoint("slipped", p, e0[p["endpoint"]], nl0, nl1) for p in (over or ([] if rows or not total else slipped))]
+    return [r | {"view": view} for r in rows]
+
+
+def _hold_rows(pre: dict, post: dict, nl0, nl1, view: str) -> list:
+    h0 = {p["endpoint"]: p["slack_ns"] for p in pre["corners"][HOLD_CORNER]["violators"]["hold"]}
+    v1, w0 = post["corners"][HOLD_CORNER]["violators"]["hold"], pre["corners"][HOLD_CORNER]["hold"]["wns_ns"]
+    rows = [_endpoint("started_failing", p, None, nl0, nl1) for p in v1 if p["endpoint"] not in h0]
+    rows += [_endpoint("worse_than_worst_before", p, h0[p["endpoint"]], nl0, nl1) for p in v1
+             if p["endpoint"] in h0 and p["slack_ns"] < w0 - EPS]
+    return [r | {"view": view} for r in rows]
+
+
+def _drv_rows(pre: dict, post: dict, counts: list, nl0, nl1, view: str, guard: bool) -> list:
+    """Nets behind a design-rule failure in one view (plain estimate or guard band): nets that were clean in
+    that view and violate now, and, if that view's pin total rose, nets that gained violating pins."""
+    d0, d1 = cluster.drv_rows(pre, guard), cluster.drv_rows(post, guard)
+    c0, nets = Counter(_drv_net_names(pre, nl0, guard)), {}
+    more = counts[1] > counts[0]   # the total rose: nets that gained pins count too
+    for kind in ("max_slew", "max_capacitance"):
+        old = {r["pin"] for r in d0[kind]}
+        for r in d1[kind]:
+            net = _pin_net(nl1, r["pin"])
+            if r["pin"] in old or net is None or (net in c0 and not more):
+                continue
+            d = nets.setdefault(net, {"kind": "net_started_violating" if net not in c0 else "more_pins_on_violating_net",
+                                      "net": net, "view": view, "new_pins": 0, "worst_pin": None, "_keys": {_orig(nl0, nl1, net)} - {None}})
+            d["new_pins"] += 1
+            if d["worst_pin"] is None or r["slack"] < d["worst_pin"]["slack"]:
+                d["worst_pin"] = {"pin": r["pin"], "check": kind, "value": r["value"], "limit": r["limit"], "slack": r["slack"]}
+    c1 = Counter(_drv_net_names(post, nl1, guard))
+    for d in nets.values():
+        drv = nl1.driver.get(d["net"])
+        d["driver"] = None if drv is None else (f"port {drv[1]}" if drv[0] == "<port>" else f"{drv[0]}/{drv[1]} ({nl1.cell(drv[0])})")
+        d["fanout"] = nl1.fanout(d["net"])
+        d["violating_pins"] = [c0.get(d["net"], 0), c1[d["net"]]]
+    return [d for d in nets.values() if d["violating_pins"][1] > d["violating_pins"][0]]
+
+
+def _merge(rows: list, key: str) -> list:
+    """One row per endpoint / net: an offender seen in two views is listed once, with the numbers of the first and both named."""
     out = {}
-    a, b = pre["corners"], post["corners"]
+    for r in rows:
+        if r[key] in out:
+            o = out[r[key]]
+            o["view"], o["_keys"] = f"{o['view']} and {r['view']}", o["_keys"] | r["_keys"]
+            o["in_" + r["view"].replace(" ", "_")] = {k: r[k] for k in ("kind", "slack_before_ns", "slack_after_ns", "worst_pin", "violating_pins") if k in r}
+        else:
+            out[r[key]] = r
+    return list(out.values())
+
+
+def offenders(pre: dict, post: dict, gates: dict, nl0: N.Netlist, nl1: N.Netlist, views: dict | None = None) -> dict:
+    """What is behind each failed side-effect gate, taken from the view(s) in which it failed: the base view,
+    the flagged view of view.py (`views`: its dict, holding the flagged pre and post runs), the set-aside
+    endpoints, the plain design-rule estimate and its guard band. Every row names its view.
+    slack_before_ns None = the endpoint met timing before (the run lists violators only). Sorted worst first; not truncated."""
+    out = {}
+    x = views if views and views.get("active") and views.get("post") else None
+    aside = (views or {}).get("aside") or set()
     g = gates["setup_not_worse"]
     if not g["pass"]:
-        e0 = {p["endpoint"]: p["slack_ns"] for p in a[SETUP_CORNER]["violators"]["setup"]}
-        v1 = b[SETUP_CORNER]["violators"]["setup"]
-        rows = [_endpoint("started_failing", p, None, nl0, nl1) for p in v1 if p["endpoint"] not in e0]
-        slipped = [p for p in v1 if p["endpoint"] in e0 and e0[p["endpoint"]] - p["slack_ns"] > EPS]
-        over = [p for p in slipped if e0[p["endpoint"]] - p["slack_ns"] > g["tolerance_ns"] + EPS]
-        # Over the per-endpoint tolerance if any is; otherwise the gate failed on the sum, and every slip counts.
-        rows += [_endpoint("slipped", p, e0[p["endpoint"]], nl0, nl1) for p in (over or ([] if rows else slipped))]
-        out["setup_not_worse"] = sorted(rows, key=lambda r: r["slack_after_ns"] - (r["slack_before_ns"] or 0.0))
+        rows = _setup_rows(pre, post, g["tolerance_ns"], nl0, nl1, BASE, aside)
+        if x and not g.get("in_flagged_view", {}).get("pass", True):
+            rows += _setup_rows(x["pre"], x["post"], g["tolerance_ns"], nl0, nl1, FLAGGED)
+        sa = g.get("set_aside")
+        if sa and not sa["pass"]:   # set-aside endpoints whose slip in the base view is more than what is left of their budget
+            e0 = {p["endpoint"]: p["slack_ns"] for p in pre["corners"][SETUP_CORNER]["violators"]["setup"]}
+            rows += [_endpoint("set_aside_slipped_over_budget", p, e0[p["endpoint"]], nl0, nl1) | {"view": ASIDE}
+                     for p in post["corners"][SETUP_CORNER]["violators"]["setup"]
+                     if p["endpoint"] in aside and p["endpoint"] in e0 and e0[p["endpoint"]] - p["slack_ns"] > sa["slip_budget_left_ns"] + EPS]
+        out["setup_not_worse"] = sorted(_merge(rows, "endpoint"), key=lambda r: r["slack_after_ns"] - (r["slack_before_ns"] or 0.0))
     g = gates["hold_not_worse"]
     if not g["pass"]:
-        h0 = {p["endpoint"]: p["slack_ns"] for p in a[HOLD_CORNER]["violators"]["hold"]}
-        v1, w0 = b[HOLD_CORNER]["violators"]["hold"], a[HOLD_CORNER]["hold"]["wns_ns"]
-        rows = [_endpoint("started_failing", p, None, nl0, nl1) for p in v1 if p["endpoint"] not in h0]
-        rows += [_endpoint("worse_than_worst_before", p, h0[p["endpoint"]], nl0, nl1) for p in v1
-                 if p["endpoint"] in h0 and p["slack_ns"] < w0 - EPS]
-        out["hold_not_worse"] = sorted(rows, key=lambda r: r["slack_after_ns"])
+        rows = _hold_rows(pre, post, nl0, nl1, BASE)
+        if x and not g.get("in_flagged_view", {}).get("pass", True):
+            rows += _hold_rows(x["pre"], x["post"], nl0, nl1, FLAGGED)
+        out["hold_not_worse"] = sorted(_merge(rows, "endpoint"), key=lambda r: r["slack_after_ns"])
     g = gates["no_new_design_rule_violations"]
     if not g["pass"]:
-        d0, d1 = cluster.drv_rows(pre), cluster.drv_rows(post)
-        c0, nets = Counter(_drv_net_names(pre, nl0)), {}
-        more = g["violating_pins"][1] > g["violating_pins"][0]   # the total rose: nets that gained pins count too
-        for kind in ("max_slew", "max_capacitance"):
-            old = {r["pin"] for r in d0[kind]}
-            for r in d1[kind]:
-                net = _pin_net(nl1, r["pin"])
-                if r["pin"] in old or net is None or (net in c0 and not more):
-                    continue
-                d = nets.setdefault(net, {"kind": "net_started_violating" if net not in c0 else "more_pins_on_violating_net",
-                                          "net": net, "new_pins": 0, "worst_pin": None, "_keys": {_orig(nl0, nl1, net)} - {None}})
-                d["new_pins"] += 1
-                if d["worst_pin"] is None or r["slack"] < d["worst_pin"]["slack"]:
-                    d["worst_pin"] = {"pin": r["pin"], "check": kind, "value": r["value"], "limit": r["limit"], "slack": r["slack"]}
-        c1 = Counter(_drv_net_names(post, nl1))
-        for d in nets.values():
-            drv = nl1.driver.get(d["net"])
-            d["driver"] = None if drv is None else (f"port {drv[1]}" if drv[0] == "<port>" else f"{drv[0]}/{drv[1]} ({nl1.cell(drv[0])})")
-            d["violating_pins"] = [c0.get(d["net"], 0), c1[d["net"]]]
-        out["no_new_design_rule_violations"] = sorted((d for d in nets.values() if d["violating_pins"][1] > d["violating_pins"][0]),
-                                                      key=lambda d: (d["kind"] != "net_started_violating", d["worst_pin"]["slack"]))
+        rows = _drv_rows(pre, post, g["violating_pins"], nl0, nl1, ESTIMATE, False)
+        gb = g.get("guard_band")
+        if gb and not gb["pass"]:
+            rows += _drv_rows(pre, post, gb["violating_pins"], nl0, nl1, GUARD, True)
+        out["no_new_design_rule_violations"] = sorted(_merge(rows, "net"), key=lambda d: (d["kind"] != "net_started_violating", d["worst_pin"]["slack"]))
     return out
 
 
 def _pin_net(nl: N.Netlist, pin: str):
     inst, _, p = pin.rpartition("/")
-    return nl.net_of(inst, p) if inst in nl.insts else (pin if not inst else None)
+    return nl.net_of(inst, p) if inst in nl.insts else (nl.assigns.get(pin, pin) if not inst else None)
 
 
-def _drv_net_names(report: dict, nl: N.Netlist) -> list:
-    d = cluster.drv_rows(report)
+def _drv_net_names(report: dict, nl: N.Netlist, guard: bool = False) -> list:
+    d = cluster.drv_rows(report, guard)
     return [n for n in (_pin_net(nl, r["pin"]) for k in ("max_slew", "max_capacitance") for r in d[k]) if n]
 
 
@@ -152,14 +203,14 @@ def attribute(offs: dict, ops: list[dict], nl0: N.Netlist) -> dict:
 
 def plan(gates: dict, offs: dict, ops: list[dict], nl0: N.Netlist) -> tuple[dict, bool]:
     """Which ops to leave out of a retry: (op index -> [reason], split). Empty when a retry cannot be justified:
-    a gate other than the side-effect gates failed, or every op is linked (the patch itself is the problem).
-    split=True means nothing links any op to the failure, so the caller may try the patch in halves."""
+    a gate other than the side-effect gates failed. split=True means structure singles out no subset (nothing
+    links any op to the failure, or every op is linked to it), so the caller may try the patch in halves."""
     failed = [k for k, v in gates.items() if not v["pass"]]
     if not failed or any(k not in SIDE_EFFECT_GATES for k in failed) or len(ops) < 2:
         return {}, False
     blame = attribute(offs, ops, nl0)
     if len(blame) >= len(ops):
-        return {}, False
+        return {}, True
     return blame, not blame
 
 

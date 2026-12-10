@@ -1,10 +1,11 @@
 """Rejection account, op attribution, bounded retry and the attempt budget. No Docker: recorded-style reports, a fake physical run."""
 import json
+import pathlib
 import shutil
 
 import pytest
 
-from sta_loop import blame as B, eco, netlist as N, ws as W
+from sta_loop import blame as B, eco, netlist as N, phys, view, ws as W
 from sta_loop.opensta import OpenSTAError
 
 P = "sky130_fd_sc_hd__"
@@ -49,6 +50,17 @@ def _report(d, rid, setup=(), hold=(), slew=(), cap=()):
     f = d / f"{rid}.json"
     f.write_text(json.dumps(rep))
     return rep | {"report": str(f)}
+
+
+def _guard(d, rep, slew):
+    """Give a report made by _report() a guard-band design-rule detail (pins as (pin, slack))."""
+    f = d / f"{rep['run_id']}-drv-guard.json"
+    f.write_text(json.dumps({"max_slew": [{"pin": p, "limit": 1.5, "value": round(1.5 - s, 4), "slack": s} for p, s in slew],
+                             "max_capacitance": [], "max_fanout": []}))
+    rep["corners"]["ss"]["drv_guard"] = {"max_slew": {"violating_pins": len(slew)}, "max_capacitance": {"violating_pins": 0},
+                                         "max_fanout": {"violating_pins": 0}, "detail": str(f), "view": "guard band"}
+    pathlib.Path(rep["report"]).write_text(json.dumps({k: v for k, v in rep.items() if k != "report"}))
+    return rep
 
 
 @pytest.fixture
@@ -149,7 +161,7 @@ def fake_ws(design, monkeypatch):
           "runs": [{"run_id": "pre", "report": pre["report"], "label": "init"}],
           "current": {"netlist": str(d / "n.v"), "spef": "x", "db": str(d / "design.odb"), "seq": 0, "run_id": "pre"}}
     W.save(ws, st)
-    state = {"culprits": set(), "calls": [], "hold": [], "quiet_cures": False, "tool_fails_on_call": ()}
+    state = {"culprits": set(), "calls": [], "hold": [], "quiet_cures": False, "tool_fails_on_call": (), "guard_only": False}
 
     def attempt(ws_, st_, ops, out, tag, nl0, pre_gate, gate_sdc, label, hold="none", views=None):
         out.mkdir(parents=True, exist_ok=True)
@@ -160,7 +172,9 @@ def fake_ws(design, monkeypatch):
         bad = bad and not (hold == "all" and state["quiet_cures"])
         if len(state["calls"]) in state["tool_fails_on_call"]:
             raise OpenSTAError("OpenROAD failed (exit 1)\n[ERROR GRT-0232] Routing congestion too high.")
-        post = _report(ws / "runs", label, hold=[(F2, -0.0001)] if bad else [], slew=[("i0/A", -0.2)])
+        post = _report(ws / "runs", label, hold=[(F2, -0.0001)] if bad and not state["guard_only"] else [], slew=[("i0/A", -0.2)])
+        if state["guard_only"]:   # the culprit makes net q1 violate with the guard band only; the plain estimate stays clean
+            _guard(ws / "runs", post, [("i0/A", -0.2)] + ([("g1/A", -0.05), ("g2/A", -0.03)] if bad else []))
         st_["runs"].append({"run_id": label, "report": post["report"], "label": label})
         ph = {"netlist": str(d / "n.v"), "spef": "x", "db": str(out / "design.odb"), "ops_log": [], "log": "x",
               "area_before": {"area_um2": 1.0}, "area_after": {"area_um2": 1.0}}
@@ -239,3 +253,86 @@ def test_a_retry_the_tools_cannot_complete_decides_nothing(fake_ws):
         state["calls"].clear()
         state["tool_fails_on_call"] = (1,)
         eco.apply(ws, W.load(ws), FAR, "t")
+
+
+def test_a_failure_seen_only_in_the_guard_band_names_the_net_and_links_the_op(design):
+    d, nl = design
+    pre = _guard(d, _report(d, "pre", slew=[("i0/A", -0.2)]), [("i0/A", -0.2), ("i1/A", -0.1)])
+    post = _guard(d, _report(d, "post", slew=[("i0/A", -0.2)]), [("i0/A", -0.2), ("g1/A", -0.05), ("g2/A", -0.03)])
+    g = _gates(pre, post, nl)
+    drv = g["no_new_design_rule_violations"]
+    assert not drv["pass"] and drv["violating_pins"] == [1, 1] and drv["guard_band"]["newly_violating_nets"] == ["q1"]
+    (row,) = B.offenders(pre, post, g, nl, nl)["no_new_design_rule_violations"]
+    assert row["net"] == "q1" and row["view"] == B.GUARD and row["violating_pins"] == [0, 2] and row["fanout"] == 2
+    assert row["worst_pin"] == {"pin": "g1/A", "check": "max_slew", "value": 1.55, "limit": 1.5, "slack": -0.05} and row["driver"].startswith("f1/Q")
+    offs = B.offenders(pre, post, g, nl, nl)
+    blame, split = B.plan(g, offs, [SIDE] + FAR, nl)
+    assert list(blame) == [0] and not split and blame[0][0] == {"link": "loads", "gate": "no_new_design_rule_violations", "what": "q1", "driver": row["driver"]}
+    assert B.explain(offs, [SIDE] + FAR)[0]["worst"][0]["ops_loading_it"] == [B.desc(SIDE)]
+    assert B.plan(g, offs, [SIDE, ON], nl) == ({}, True)          # every op linked: no subset to single out, the caller may try halves
+    # a net that newly violates in both views is one offender, naming both
+    post2 = _guard(d, _report(d, "post2", slew=[("i0/A", -0.2), ("g1/A", -0.01)]), [("i0/A", -0.2), ("g1/A", -0.05), ("g2/A", -0.03)])
+    (row,) = B.offenders(pre, post2, _gates(pre, post2, nl), nl, nl)["no_new_design_rule_violations"]
+    assert row["view"] == f"{B.ESTIMATE} and {B.GUARD}" and row["violating_pins"] == [0, 1] and row["in_guard_band"]["violating_pins"] == [0, 2]
+
+
+def test_a_failure_seen_only_in_the_flagged_view_names_its_endpoints(design):
+    d, nl = design
+    pre, post = _report(d, "pre"), _report(d, "post")                      # base view: nothing fails before or after
+    fpre, fpost = _report(d, "fpre", setup=[(F2, -1.0)]), _report(d, "fpost", setup=[(F2, -1.5)], hold=[(F2 | {"endpoint": "f3/D"}, -0.01)])
+    run_gate = lambda a, b: eco.gate(a, b, True, [], nl, nl, 0.010)
+    x = {"active": True, "aside": set(), "pre": fpre}
+    g = view.combine(run_gate, run_gate(pre, post), x, {}, pre, post, fpost)["gates"] | {"something_improves": {"pass": True}}
+    assert not g["setup_not_worse"]["pass"] and not g["hold_not_worse"]["pass"] and g["setup_not_worse"]["failing_endpoints"] == [0, 0]
+    assert B.offenders(pre, post, g, nl, nl) == {"setup_not_worse": [], "hold_not_worse": [], }   # the base view alone explains nothing
+    offs = B.offenders(pre, post, g, nl, nl, x)
+    (s,), (h,) = offs["setup_not_worse"], offs["hold_not_worse"]
+    assert (s["endpoint"], s["view"], s["kind"], s["slack_before_ns"], s["slack_after_ns"]) == ("f2/D", B.FLAGGED, "slipped", -1.0, -1.5)
+    assert (h["endpoint"], h["view"], h["kind"], h["slack_before_ns"]) == ("f3/D", B.FLAGGED, "started_failing", None)
+    blame, split = B.plan(g, offs, [ON] + FAR, nl)
+    assert list(blame) == [0] and not split and {b["gate"] for b in blame[0]} == {"setup_not_worse", "hold_not_worse"}
+    # a view the gate passed in contributes nothing: a base-view slip inside the tolerance is not an offender of a flagged-view failure
+    pre2, post2 = _report(d, "pre2", setup=[(F2 | {"endpoint": "u0/D"}, -0.500)]), _report(d, "post2", setup=[(F2 | {"endpoint": "u0/D"}, -0.505)])
+    g = view.combine(run_gate, run_gate(pre2, post2), x, {}, pre2, post2, fpost)["gates"]
+    assert [r["endpoint"] for r in B.offenders(pre2, post2, g, nl, nl, x)["setup_not_worse"]] == ["f2/D"]
+
+
+def test_set_aside_endpoints_over_their_budget_are_named(design):
+    d, nl = design
+    A = F2 | {"endpoint": "u0/D"}
+    pre, post = _report(d, "pre", setup=[(A, -1.0)]), _report(d, "post", setup=[(A, -1.9)])
+    fpre, fpost = _report(d, "fpre"), _report(d, "fpost")
+    run_gate = lambda a, b: eco.gate(a, b, True, [], nl, nl, 0.010)
+    x = {"active": True, "aside": {"u0/D"}, "pre": fpre}
+    g = view.combine(run_gate, run_gate(pre, post), x, {}, pre, post, fpost)["gates"]
+    assert not g["setup_not_worse"]["pass"] and not g["setup_not_worse"]["set_aside"]["pass"]
+    (row,) = B.offenders(pre, post, g, nl, nl, x)["setup_not_worse"]
+    assert (row["endpoint"], row["view"], row["kind"]) == ("u0/D", B.ASIDE, "set_aside_slipped_over_budget")
+
+
+def test_retry_after_a_guard_band_failure_drops_only_the_linked_op(fake_ws):
+    ws, state = fake_ws
+    st = W.load(ws)
+    _guard(ws / "runs", W.report_of(st) | {"report": st["runs"][0]["report"]}, [(f"i{i}/A", -0.2) for i in range(4)])
+    state["culprits"], state["guard_only"] = {B.desc(SIDE)}, True
+    rec = eco.apply(ws, st, FAR + [SIDE], "t")
+    assert rec["accepted"] and rec["operations"] == 4 and [len(c) for c in state["calls"]] == [5, 4]      # not halved: 4 of 5 kept
+    (dropped,) = rec["auto_trim"]["dropped_ops"]
+    assert dropped["instance"] == "g2" and "loads net q1" in dropped["dropped_because"] and dropped["upstream_nets"] == ["q1"]
+    (why,) = rec["why_rejected_as_submitted"]
+    assert why["offenders"] == 1 and why["unlinked"] == 0 and why["worst"][0]["net"] == "q1" and why["worst"][0]["view"] == B.GUARD
+    assert rec["auto_trim"]["attempts"][0]["then"] == "retried without 1 operation(s) linked to the failure"
+    # the record and the result say where the design in force is: the retry, not the patch as submitted
+    assert rec["current_netlist"] == W.load(ws)["current"]["netlist"] and "is the retry that passed" in rec["current_netlist_note"]
+
+
+def test_a_name_the_tool_cannot_resolve_is_refused_before_anything_runs(fake_ws, monkeypatch):
+    ws, state = fake_ws
+    monkeypatch.undo()                                             # the real _attempt, with a stand-in for the OpenROAD run
+    def unresolved(db, sdc, ops_tcl, out, tag, hold="none"):
+        raise phys.Unresolved("buffer_net d[3]: net not found")
+    monkeypatch.setattr(phys, "eco", unresolved)
+    before = W.load(ws)
+    with pytest.raises(eco.EcoError, match=r"refused before it was applied .*no budget cost.*d\[3\]: net not found"):
+        eco.apply(ws, W.load(ws), FAR[:1], "t")
+    assert W.load(ws) == before and not (ws / "eco" / "E01").exists()            # no record, no budget point, nothing left behind

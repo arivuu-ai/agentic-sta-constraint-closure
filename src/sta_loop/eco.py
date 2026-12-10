@@ -5,6 +5,7 @@ gate passes. A rejected patch leaves the workspace exactly as it was.
 """
 import json
 import re
+import shutil
 import time
 from pathlib import Path
 
@@ -77,6 +78,18 @@ def validate(st: dict, nl: N.Netlist, ops: list[dict]) -> list[str]:
             if nl.fanout(net) <= mf:
                 noop.append((net, nl.fanout(net), mf))
             tcl.append(f"eco_buffer_net {_tcl_name(net)} {cell} {mf}")
+        elif kind == "repeater":
+            net, cell, pos = op["net"], op.get("cell", "sky130_fd_sc_hd__buf_4"), float(op.get("position", 0.0))
+            if net not in nl.driver or not (nl.loads.get(net) or nl.out_ports(net)):
+                raise EcoError(f"repeater: no driven net {net} with a load on it")
+            if not N.is_buffer(cell) or not N.usable(cell):
+                raise EcoError(f"repeater: {cell} is not a buffer")
+            if not 0.0 <= pos <= 1.0:
+                raise EcoError("repeater: position must be 0..1 (0 = at the driver, 1 = at the centre of the loads)")
+            root = nl.root_driver(net)
+            if root[0] == "<port>" and root[1] in clocks or any(lib[nl.cell(i)]["pins"][p]["clock"] for i, p in nl.loads.get(net, [])):
+                raise EcoError(f"repeater {net}: clock net; the clock network is out of scope for ECO")
+            tcl.append(f"eco_repeater {_tcl_name(net)} {cell} {pos}")
         elif kind == "hold_delay":
             pin, cell, count = op["pin"], op.get("cell", "sky130_fd_sc_hd__dlygate4sd1_1"), int(op.get("count", 1))
             inst, _, pname = pin.rpartition("/")
@@ -91,7 +104,7 @@ def validate(st: dict, nl: N.Netlist, ops: list[dict]) -> list[str]:
                 raise EcoError("hold_delay: count must be 1..4")
             tcl.append(f"eco_hold_delay {_tcl_name(pin)} {cell} {count}")
         else:
-            raise EcoError(f"unknown op {kind!r}; allowed: resize, buffer_net, hold_delay")
+            raise EcoError(f"unknown op {kind!r}; allowed: resize, buffer_net, repeater, hold_delay")
     if noop:
         raise EcoError("buffer_net would insert nothing on these nets (fanout already <= max_fanout); lower max_fanout or drop them: "
                        + ", ".join(f"{n} (fanout {f}, max_fanout {m})" for n, f, m in noop[:30]))
@@ -206,8 +219,8 @@ def _attempt(ws, st: dict, ops: list[dict], out: Path, tag: str, nl0: N.Netlist,
 def _left_out(op: dict, why: list[dict]) -> dict:
     """A dropped op with the reason, for the result and dropped_ops.json."""
     if not why:
-        return op | {"dropped_because": "nothing links any operation to the failure, so the patch was tried in halves and this "
-                                        "half was left out; it is not known to be at fault: submit it again as its own patch"}
+        return op | {"dropped_because": "structure singles out no operation (nothing links one to the failure, or every one is linked to it), so the "
+                                        "patch was tried in halves and this half was left out; it is not known to be at fault: submit it again as its own patch"}
     text = "; ".join(dict.fromkeys(f"{w['link']} {'net' if w['gate'].startswith('no_new') else 'the path to'} {w['what']} ({w['gate']})"
                                    for w in why[:4]))
     up = [w for w in why if w["link"] == "loads" and w["gate"] == "no_new_design_rule_violations"]
@@ -242,6 +255,10 @@ def apply(ws, st: dict, ops: list[dict], reason: str, auto_trim: bool = True) ->
             res = _attempt(ws, st, ops, out, f"{eid.lower()}t{tries}", nl0, pre_gate, gate_sdc, f"eco-{eid}" + (f"-trim{tries}" if tries else ""), hold, views)
         except OpenSTAError as x:
             if not tries:
+                if isinstance(x, phys.Unresolved):   # found by the tool before it changed anything: refused, not judged, no budget cost
+                    shutil.rmtree(base, ignore_errors=True)
+                    raise EcoError(f"patch refused before it was applied (nothing was changed, no budget cost): {x}. "
+                                   "Take names from `sta-loop net` / `drv` / `path` on the current design.") from None
                 raise
             # A retry the tools could not complete (e.g. no legal placement or route for it) decides nothing:
             # try the other half if there is one, otherwise the verdict of the last completed attempt stands.
@@ -257,7 +274,7 @@ def apply(ws, st: dict, ops: list[dict], reason: str, auto_trim: bool = True) ->
         first = first or (out, ops, ph, post_gate, g)
         drop, split, nxt, quiet = {}, False, None, hold
         if not g["accepted"]:
-            offs = B.offenders(pre_gate, post_gate, g["gates"], nl0, nl1)
+            offs = B.offenders(pre_gate, post_gate, g["gates"], nl0, nl1, views)
             drop, split = B.plan(g["gates"], offs, ops, nl0)
             why = B.explain(offs, ops)
             first_why = first_why or why
@@ -321,5 +338,9 @@ def apply(ws, st: dict, ops: list[dict], reason: str, auto_trim: bool = True) ->
         V.accepted(st, g)
         st["setup_tolerance_used_ns"] = round(st.get("setup_tolerance_used_ns", 0.0) + g["gates"]["setup_not_worse"]["tolerance_used_ns"], 6)
         st["current"] = {"netlist": ph["netlist"], "spef": ph["spef"], "db": ph["db"], "seq": cur["seq"] + 1, "run_id": post["run_id"]}
+    rec["current_netlist"] = st["current"]["netlist"]
     W.save(ws, st)
-    return rec | {"state": "ADVANCED to the patched design" if g["accepted"] else "UNCHANGED (patch rejected and discarded)"}
+    return rec | {"state": "ADVANCED to the patched design" if g["accepted"] else "UNCHANGED (patch rejected and discarded)",
+                  "current_netlist_note": "current_netlist is the design in force after this patch (what `net`, `drv`, `clusters` and the next ECO read)"
+                  + (f". It is the retry that passed; {rel(base / 'netlist.v')} is the patch as submitted, which was rejected: do not read that one"
+                     if g["accepted"] and tries else "" if g["accepted"] else ". It is unchanged; the files under this ECO's directory are a discarded attempt")}

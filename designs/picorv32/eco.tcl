@@ -16,8 +16,24 @@ read_sdc $::env(PNR_SDC)
 source $plat/setRC.tcl
 set_propagated_clock [all_clocks]
 
+# Names arrive with [ and ] escaped, which is how a flattened cell or net name such as u_a.b[3] is found.
+# A net that is a bit of a top-level port bus (d[3]) is found only with the brackets as written.
+proc eco_plain {name} { return [string map {{\[} {[} {\]} {]}} $name] }
+proc eco_net {name} {
+    foreach n [list $name [eco_plain $name]] {
+        set net [get_nets -quiet $n]
+        if {[llength $net] == 1 && [get_full_name $net] eq [eco_plain $name]} { return $net }
+    }
+    return {}
+}
+
+# First pass over the operations (::eco_check 1): every name is looked up and nothing is changed. If a name
+# does not resolve, the run stops here, before any edit, and the patch is refused instead of judged.
+proc eco_unresolved {what} { puts "@@ECO UNRESOLVED $what"; incr ::eco_bad }
+
 proc eco_resize {inst cell} {
-    set c [get_cells $inst]
+    set c [get_cells -quiet $inst]
+    if {$::eco_check} { if {[llength $c] != 1} { eco_unresolved "resize $inst: instance not found" }; return }
     if {[llength $c] != 1} { puts "@@ECO FAIL resize $inst: instance not found"; return }
     if {[catch {replace_cell $c $cell} r] || $r != 1} { puts "@@ECO FAIL resize $inst -> $cell: $r"; return }
     lappend ::eco_resized [sta::sta_to_db_inst $c]
@@ -46,8 +62,9 @@ proc eco_split {pins maxfan} {
 
 proc eco_buffer_net {netname cell maxfan} {
     set made 0
+    if {$::eco_check} { if {[llength [eco_net $netname]] != 1} { eco_unresolved "buffer_net [eco_plain $netname]: net not found" }; return }
     for {set level 0} {$level < 5} {incr level} {
-        set net [get_nets $netname]
+        set net [eco_net $netname]
         if {[llength $net] != 1} { puts "@@ECO FAIL buffer_net $netname: net not found"; return }
         set loads [get_pins -of_objects $net -filter "direction==input"]
         if {[llength $loads] <= $maxfan} { break }
@@ -68,7 +85,40 @@ proc eco_buffer_net {netname cell maxfan} {
 }
 
 # Hold fix: a chain of delay cells in front of one flop data pin, placed at the pin.
+# One buffer directly after the driver of a net, in front of everything the net feeds (cell inputs and an
+# output port alike), for a net whose fanout is too low to split. pos 0..1 places it on the line from the
+# driver (0) to the centre of what it feeds (1).
+proc eco_repeater {netname cell pos} {
+    set net [eco_net $netname]
+    if {$::eco_check} { if {[llength $net] != 1} { eco_unresolved "repeater [eco_plain $netname]: net not found" }; return }
+    if {[llength $net] != 1} { puts "@@ECO FAIL repeater $netname: net not found"; return }
+    set dnet [sta::sta_to_db_net $net]
+    set from {}; set to {}
+    foreach it [$dnet getITerms] {
+        lassign [$it getAvgXY] ok x y
+        if {[$it isOutputSignal]} { lappend from [list $x $y] } elseif {[$it isInputSignal]} { lappend to [list $x $y] }
+    }
+    foreach bt [$dnet getBTerms] {
+        lassign [$bt getFirstPinLocation] ok x y
+        if {!$ok} { continue }
+        if {[$bt getIoType] eq "INPUT"} { lappend from [list $x $y] } else { lappend to [list $x $y] }
+    }
+    if {[llength $from] != 1 || [llength $to] == 0} { puts "@@ECO FAIL repeater $netname: needs one placed driver and at least one load"; return }
+    lassign [lindex $from 0] dx dy
+    set sx 0.0; set sy 0.0
+    foreach q $to { set sx [expr {$sx + [lindex $q 0]}]; set sy [expr {$sy + [lindex $q 1]}] }
+    set cx [expr {$sx / [llength $to]}]; set cy [expr {$sy / [llength $to]}]
+    set loc [list [expr {($dx + $pos * ($cx - $dx)) / 1000.0}] [expr {($dy + $pos * ($cy - $dy)) / 1000.0}]]
+    incr ::eco_n
+    if {[catch {insert_buffer -buffer_cell [get_lib_cells $cell] -net $net -location $loc \
+            -buffer_name ${::eco_tag}_rep${::eco_n}_ -net_name ${::eco_tag}_rnet${::eco_n}_} r]} {
+        puts "@@ECO FAIL repeater $netname: $r"; return
+    }
+    puts "@@ECO OK repeater $netname: 1 x $cell after the driver, position $pos"
+}
+
 proc eco_hold_delay {pinname cell count} {
+    if {$::eco_check} { if {[llength [get_pins -quiet $pinname]] != 1} { eco_unresolved "hold_delay $pinname: pin not found" }; return }
     for {set i 0} {$i < $count} {incr i} {
         set pin [get_pins $pinname]
         if {[llength $pin] != 1} { puts "@@ECO FAIL hold_delay $pinname: pin not found"; return }
@@ -84,6 +134,11 @@ proc eco_hold_delay {pinname cell count} {
 
 puts "@@PNR area_before"
 report_design_area
+set ::eco_check 1
+set ::eco_bad 0
+source $::env(ECO_OPS)
+if {$::eco_bad} { puts "@@PNR REFUSED $::eco_bad unresolved name(s); nothing was changed"; puts "@@PNR DONE"; exit }
+set ::eco_check 0
 # Incremental global route: nets the ECO does not touch keep their existing routes,
 # so their parasitics (and timing) do not move.
 set_global_routing_layer_adjustment met1-met5 0.2

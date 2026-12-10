@@ -50,10 +50,17 @@ def _pins(h):
     return d["max_slew"] + d["max_capacitance"]
 
 
+def _gpins(h):
+    """Pins violating in the guard-band view (what the design-rule gate enforces); None for a run without it."""
+    d = (h or {}).get("drv_guard_violating_pins")
+    return d["max_slew"] + d["max_capacitance"] if d else None
+
+
 def _metrics(h):
     return (f"<span class='kv'><i>setup</i> {h['setup']['failing_endpoints']} failing, WNS {h['setup']['wns_ns']} ns</span>"
             f"<span class='kv'><i>hold</i> {h['hold']['failing_endpoints']} failing, WNS {h['hold']['wns_ns']} ns</span>"
-            f"<span class='kv'><i>design rules</i> {_pins(h):,} pins</span>")
+            f"<span class='kv'><i>design rules</i> {_pins(h):,} pins"
+            + (f" (plain estimate), {_gpins(h):,} with guard band" if _gpins(h) is not None else "") + "</span>")
 
 
 def _pair(v, unit=""):
@@ -77,7 +84,8 @@ def _gate_detail(key, g):
         if g.get("new_violating_endpoints"):
             out.append("newly failing: " + ", ".join(g["new_violating_endpoints"][:3]))
     if key == "no_new_design_rule_violations":
-        out.append(f"violating pins {_pair(g.get('violating_pins'))}")
+        gb = g.get("guard_band") or {}
+        out.append(f"violating pins {_pair(g.get('violating_pins'))}" + (f" (plain estimate), {_pair(gb.get('violating_pins'))} with guard band" if gb else ""))
         if g.get("newly_violating_nets"):
             out.append("clean nets now violating: " + ", ".join(str(n) for n in g["newly_violating_nets"][:4]))
     return E("; ".join(o for o in out if o))
@@ -179,10 +187,13 @@ def _finding(f):
 def _chart(st, first):
     """Design-rule pins after each ECO attempt; rejected attempts are drawn at the count they
     would have reached and marked, because the workspace stays where it was."""
-    pts, cur = [("start", _pins(first), True)], _pins(first)
-    for e in st.get("eco", []):
-        g = (e.get("gates") or {}).get("no_new_design_rule_violations") or {}
-        vp = g.get("violating_pins")
+    drv = [(e, (e.get("gates") or {}).get("no_new_design_rule_violations") or {}) for e in st.get("eco", [])]
+    # Guard-band counts (what the gate enforces) when the start and every attempt carry them; otherwise the plain estimate, as before.
+    guard = _gpins(first) is not None and all((g.get("guard_band") or {}).get("violating_pins") for _, g in drv)
+    start = _gpins(first) if guard else _pins(first)
+    pts, cur = [("start", start, True)], start
+    for e, g in drv:
+        vp = g["guard_band"]["violating_pins"] if guard else g.get("violating_pins")
         if not vp:
             continue
         if e.get("accepted"):
@@ -204,7 +215,7 @@ def _chart(st, first):
                    f"<text class='ax' x='{l - 8}' y='{y(v) + 4:.1f}' text-anchor='end'>{v:,}</text>" for v in (0, top // 2, top))
     return (f"<figure><svg viewBox='0 0 {w} {h}' role='img' aria-label='Violating design-rule pins after each ECO attempt'>{grid}"
             f"<polyline class='ln' points='{line}'/>{''.join(marks)}</svg>"
-            f"<figcaption>Violating design-rule pins after each ECO attempt (global-route parasitics). Hollow points are rejected attempts: the design stays where it was. End: {pts[-1][1]:,}.</figcaption></figure>")
+            f"<figcaption>Violating design-rule pins after each ECO attempt ({'guard band: global-route parasitics with wire capacitance scaled up, the view the gate enforces' if guard else 'global-route parasitics'}). Hollow points are rejected attempts: the design stays where it was. End: {pts[-1][1]:,}.</figcaption></figure>")
 
 
 def build(ws: str, st: dict) -> dict:
@@ -249,7 +260,8 @@ def build(ws: str, st: dict) -> dict:
     if first and last:
         tiles = (tile("Setup endpoints failing", first["setup"]["failing_endpoints"], last["setup"]["failing_endpoints"])
                  + tile("Hold endpoints failing", first["hold"]["failing_endpoints"], last["hold"]["failing_endpoints"])
-                 + tile("Design-rule pins violating", _pins(first), _pins(last))
+                 + (tile("Design-rule pins violating (guard band, enforced)", _gpins(first), _gpins(last)) if None not in (_gpins(first), _gpins(last)) else "")
+                 + tile("Design-rule pins violating" + (" (plain estimate)" if None not in (_gpins(first), _gpins(last)) else ""), _pins(first), _pins(last))
                  + f"<div class='tile'><span>ECO attempts accepted</span><b>{acc} of {len(eco)}</b></div>")
     verdicts = "".join(
         f"<tr><td class='m'>{E(f['id'])}</td><td>{E(CLASS.get(f['class'], f['class']))}</td><td>{E(DISP.get(f['disposition'], f['disposition']))}</td><td>{E(f.get('title', ''))}</td></tr>"

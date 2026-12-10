@@ -4,9 +4,11 @@ Base view: the constraints in force plus pending proof-backed proposals (see eco
 Recorded findings add to it. Both additions are derived from a `whatif` run the finding cites (a file this
 tool wrote under <ws>/whatif/, compared with the scenario's constraints), never from free text:
 
-- `unjustified_exception`: the exception lines its what-if runs removed or replaced are dropped in a second
-  view, and setup/hold are gated there as well. A path hidden by a suspect exception cannot be made worse.
-  This only adds checks.
+- `unjustified_exception`: a second view treats each exception line the way the cited what-if run did: a line
+  the run dropped is removed, a line the run replaced carries the replacement text (the constraint the finding
+  argues for, e.g. a proven smaller multicycle), and setup/hold are gated there as well. If cited runs treat
+  a line differently, the alternative that is stricter on the unpatched design is used and the record says so.
+  A path hidden by a suspect exception cannot be made worse. This only adds checks: the base view always gates too.
 - `constraint_bug_protected` citing a what-if that changes nothing but the value on one protected line: the
   endpoints that fail in the base view and pass with that value are attributed to the line and SET ASIDE
   from the base setup comparison. They are still gated: in the second view (which carries the replaced value)
@@ -25,6 +27,7 @@ from . import run as R, sdc as S, ws as W
 from .paths import ROOT, SETUP_CORNER, rel
 
 EPS = 1e-4
+UNDECIDED = "the stricter of the cited alternatives, measured when an ECO is gated"
 # Protected commands whose error is a wrong number. Commands that remove paths from analysis (clock groups,
 # case analysis, disable timing) can never set endpoints aside. `set` covers a period defined as a variable.
 VALUE_CMDS = {"create_clock", "set_clock_uncertainty", "set_clock_latency", "set_clock_transition", "set_input_delay",
@@ -83,11 +86,12 @@ def plan(st: dict) -> dict:
                 continue
             if f["class"] == "unjustified_exception":
                 why = "its what-if runs remove or replace no timing exception that is in force"
-                for e in [x for x, _ in ch["replaced"]] + ch["dropped"]:
+                for e, now in ch["replaced"] + [(e, None) for e in ch["dropped"]]:
                     if e["kind"] == "exception" and e["text"] in cur:
-                        h = hidden.setdefault(e["text"], {"line": cur[e["text"]]["line"], "text": e["text"], "findings": [], "what_if_runs": []})
+                        h = hidden.setdefault(e["text"], {"line": cur[e["text"]]["line"], "text": e["text"], "findings": [], "what_if_runs": [], "cited": []})
                         h["findings"] += [f["id"]] if f["id"] not in h["findings"] else []
                         h["what_if_runs"].append(rid)
+                        h["cited"].append({"what_if_run": rid, "action": "replaced" if now else "removed"} | ({"text": now} if now else {}))
                         used = True
                 continue
             if len(ch["replaced"]) != 1 or ch["dropped"] or ch["added"]:
@@ -110,8 +114,25 @@ def plan(st: dict) -> dict:
                         for i in sorted({x["finding"] for x in c})]
         else:
             aside.append(c[0] | {"finding": sorted({x["finding"] for x in c}), "what_if_run": [x["what_if_run"] for x in c]})
+    for h in hidden.values():   # one treatment if the cited runs agree; otherwise prepare() measures which is stricter
+        how = {c.get("text") for c in h["cited"]}
+        h["in_flagged_view"] = UNDECIDED if len(how) > 1 else "removed" if None in how else "replaced"
+        h |= {"replaced_by": h["cited"][0]["text"]} if h["in_flagged_view"] == "replaced" else {}
     return {"set_aside_lines": sorted(aside, key=lambda x: x["line"]), "suspect_exception_lines": sorted(hidden.values(), key=lambda x: x["line"]),
             "findings_not_used": ignored}
+
+
+def _variants(susp: list) -> list:
+    """Treatments of the suspect lines to consider, each {line text: replacement text | None (removed)}. One if the cited
+    runs agree on every line; otherwise one per cited run that touches a disputed line (a disputed line that run does
+    not touch is removed in its variant)."""
+    fixed = {h["text"]: h.get("replaced_by") for h in susp if h["in_flagged_view"] != UNDECIDED}
+    disputed = [h for h in susp if h["in_flagged_view"] == UNDECIDED]
+    out = []
+    for r in dict.fromkeys(c["what_if_run"] for h in disputed for c in h["cited"]):
+        v = fixed | {h["text"]: next((c.get("text") for c in h["cited"] if c["what_if_run"] == r), None) for h in disputed}
+        out += [v] if v not in out else []
+    return out or [fixed]
 
 
 def _write(ws, st: dict, name: str, repl: dict, drop: set):
@@ -151,8 +172,8 @@ def prepare(ws, st: dict, files: dict, pre0: dict, eid: str) -> dict:
     """Views for one ECO: write their constraints, time the unpatched design, attribute endpoints. `pre0` is the base-view run."""
     x = plan(st)
     repl = {a["was"]: a["now"] for a in x["set_aside_lines"]}
-    drop = {h["text"] for h in x["suspect_exception_lines"]}
-    x["active"], x["aside"] = bool(repl or drop), set()
+    susp = x["suspect_exception_lines"]
+    x["active"], x["aside"] = bool(repl or susp), set()
     if not x["active"]:
         return x
     if repl:
@@ -160,9 +181,26 @@ def prepare(ws, st: dict, files: dict, pre0: dict, eid: str) -> dict:
         pre_a = _pre(ws, st, files, f, f"eco-{eid}-pre-setaside")
         x["aside"] = set(_fail(pre0)) - set(_fail(pre_a))
         x["attribution"] = {"sdc": rel(f), "base_run_id": pre0["run_id"], "what_if_run_id": pre_a["run_id"]}
-    f = _write(ws, st, "flagged", repl, drop) if drop else f
-    x["pre"] = _pre(ws, st, files, f, f"eco-{eid}-pre-flagged") if drop else pre_a
-    x["sdc"] = f
+    if not susp:
+        x["pre"], x["sdc"] = pre_a, f
+        return x
+    cands = []
+    for v in _variants(susp):
+        f = _write(ws, st, "flagged", repl | {t: now for t, now in v.items() if now}, {t for t, now in v.items() if now is None})
+        cands.append((v, f, _pre(ws, st, files, f, f"eco-{eid}-pre-flagged")))
+    # Stricter = worse setup on the unpatched design (worst slack, passing or not, then total), then worse hold. Ties keep the first cited.
+    key = lambda c: [R.headline(c[2])[k][n] for k in ("setup", "hold") for n in ("worst_slack_ns", "tns_ns")]
+    v, x["sdc"], x["pre"] = min(cands, key=key)
+    for h in susp:
+        if h["in_flagged_view"] == UNDECIDED:
+            h["in_flagged_view"] = "replaced" if v[h["text"]] else "removed"
+            h |= {"replaced_by": v[h["text"]]} if v[h["text"]] else {}
+            h["chosen"] = "cited what-if runs treat this line differently; the alternative that is stricter on the unpatched design is gated"
+    if len(cands) > 1:
+        x["flagged_choice"] = {"rule": "cited what-if runs disagree on a suspect line: the unpatched design was timed under each alternative and the one "
+                                       "with the worse setup (worst slack, then total; then hold) is the flagged view",
+                               "alternatives": [{"sdc": rel(c[1]), "pre_run_id": c[2]["run_id"], "chosen": c[1] == x["sdc"]}
+                                                | dict(zip(("setup_worst_slack_ns", "setup_tns_ns", "hold_worst_slack_ns", "hold_tns_ns"), key(c))) for c in cands]}
     return x
 
 
@@ -195,8 +233,12 @@ def judge(run_gate, g: dict, x: dict | None, ws, st: dict, ph: dict, pre0: dict,
     """Combine the base verdict `g` with the views. `run_gate(pre, post)` is the ordinary gate for this patch."""
     if not x or not x["active"]:
         return g
-    post1 = W.sta(ws, st, ph, x["sdc"], f"{label}-flagged")
-    x["post_run_id"], aside = post1["run_id"], x["aside"]
+    return combine(run_gate, g, x, st, pre0, post0, W.sta(ws, st, ph, x["sdc"], f"{label}-flagged"))
+
+
+def combine(run_gate, g: dict, x: dict, st: dict, pre0: dict, post0: dict, post1: dict) -> dict:
+    """The verdict of judge() from runs that exist: `post1` is the patched design timed under the flagged view."""
+    x["post"], x["post_run_id"], aside = post1, post1["run_id"], x["aside"]
     if aside:
         g = run_gate(_without(pre0, aside), _without(post0, aside))
     g1, gs = run_gate(x["pre"], post1)["gates"], g["gates"]["setup_not_worse"]
@@ -228,7 +270,9 @@ def record(ws, x: dict, eid: str) -> dict:
     if not x["active"]:
         return out
     out |= {"flagged_view": {"sdc": rel(x["sdc"]), "pre_run_id": x["pre"]["run_id"], "post_run_id": x.get("post_run_id"),
-                             "is": "the base view with the set-aside values in place and the suspect exception lines removed; setup and hold are gated here as well"}}
+                             "is": "the base view with the set-aside values in place and every suspect exception line treated as the cited what-if run "
+                                   "treated it (removed, or replaced by that run's text: see in_flagged_view on each line); setup and hold are gated here as well"}
+                            | ({"choice": x["flagged_choice"]} if x.get("flagged_choice") else {})}
     if x["set_aside_lines"]:
         f = W.path(ws) / "eco" / eid / "set_aside_endpoints.json"
         f.write_text(json.dumps(sorted(x["aside"]), indent=1))
