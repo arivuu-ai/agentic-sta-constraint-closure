@@ -1,0 +1,250 @@
+"""Run OpenSTA on (netlist, sdc) and parse the result into one JSON report.
+
+Every number in the report is read from OpenSTA output of this run. The only
+arithmetic done here is unit conversion (s -> ns, F -> pF) and per-stage delay
+as the difference of two consecutive OpenSTA arrival times.
+"""
+import hashlib
+import json
+import re
+import subprocess
+import time
+from functools import lru_cache
+from pathlib import Path
+
+from . import opensta
+from .paths import BUILD, CORNERS, HOLD_CORNER, SETUP_CORNER, TOP, rel
+
+DIGITS = 4
+NS = 1e9
+PF = 1e12
+
+SUMMARY_RE = re.compile(r"^(tns|wns|worst slack) (max|min) (-?\d+\.\d+)$")
+DRV_ROW_RE = re.compile(r"^(\S+)\s+(-?\d+\.?\d*)\s+(-?\d+\.?\d*)\s+(-?\d+\.?\d*) \(VIOLATED\)$")
+DRV_SECTIONS = {"max slew": "max_slew", "max capacitance": "max_capacitance", "max fanout": "max_fanout"}
+
+
+class ParseError(RuntimeError):
+    pass
+
+
+def sha256(path: Path) -> str:
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+@lru_cache(maxsize=1)
+def tool_version() -> str:
+    cmd = opensta.docker_cmd(Path(BUILD))[:-4] + ["-version"]
+    return subprocess.run(cmd, capture_output=True, text=True, timeout=120).stdout.strip()
+
+
+def build_tcl(netlist: Path, sdc: Path, lib: Path, out_dir: Path, top_paths: int, spef: Path | None = None, top: str = TOP) -> str:
+    o = rel(out_dir)
+    return "\n".join([
+        f"read_liberty {rel(lib)}",
+        f"read_verilog {rel(netlist)}",
+        f"link_design {top}",
+        f"read_sdc {rel(sdc)}",
+        *([f"read_spef {rel(spef)}"] if spef else []),
+        'puts "@@BEGIN summary"',
+        f"report_tns -max -digits {DIGITS}", f"report_wns -max -digits {DIGITS}", f"report_worst_slack -max -digits {DIGITS}",
+        f"report_tns -min -digits {DIGITS}", f"report_wns -min -digits {DIGITS}", f"report_worst_slack -min -digits {DIGITS}",
+        'puts "@@END summary"',
+        'puts "@@BEGIN check_setup"', "check_setup -verbose", 'puts "@@END check_setup"',
+        f"report_checks -path_delay max -slack_max 0 -group_path_count 1000000 -format json -digits 6 > {o}/viol_max.json",
+        f"report_checks -path_delay min -slack_max 0 -group_path_count 1000000 -format json -digits 6 > {o}/viol_min.json",
+        f"report_checks -path_delay max -group_path_count {top_paths} -format json -digits 6 > {o}/top_max.json",
+        f"report_checks -path_delay min -group_path_count {top_paths} -format json -digits 6 > {o}/top_min.json",
+        f"report_check_types -max_slew -max_capacitance -max_fanout -violators -digits {DIGITS} -no_line_splits > {o}/drv.txt",
+        'puts "@@DONE"',
+        "",
+    ])
+
+
+def section(log: str, name: str) -> list[str]:
+    m = re.search(rf"^@@BEGIN {name}\n(.*?)^@@END {name}$", log, re.S | re.M)
+    if not m:
+        raise ParseError(f"section '{name}' missing from OpenSTA log")
+    return [ln for ln in m.group(1).splitlines() if ln.strip()]
+
+
+def parse_summary(lines: list[str]) -> dict:
+    found = {}
+    for ln in lines:
+        m = SUMMARY_RE.match(ln.strip())
+        if m:
+            found[(m.group(1), m.group(2))] = float(m.group(3))
+    out = {}
+    for mode, key in (("max", "setup"), ("min", "hold")):
+        try:
+            out[key] = {"wns_ns": found[("wns", mode)], "tns_ns": found[("tns", mode)],
+                        "worst_slack_ns": found[("worst slack", mode)]}
+        except KeyError as e:
+            raise ParseError(f"summary line missing: {e.args[0]}") from None
+    return out
+
+
+def _ns(x):
+    return None if x is None else round(x * NS, 6)
+
+
+def parse_path(chk: dict, with_stages: bool) -> dict:
+    p = {
+        "group": chk["path_group"],
+        "check": {"max": "setup", "min": "hold"}[chk["path_type"]],
+        "startpoint": chk["startpoint"],
+        "endpoint": chk["endpoint"],
+        "launch_clock": chk.get("source_clock"),
+        "capture_clock": chk.get("target_clock"),
+        "slack_ns": _ns(chk["slack"]),
+        "arrival_ns": _ns(chk["data_arrival_time"]),
+        "required_ns": _ns(chk["required_time"]),
+        "margin_ns": _ns(chk.get("margin")),
+        "depth": sum(1 for s in chk.get("source_path", []) if "capacitance" in s),
+    }
+    if with_stages:
+        stages, prev = [], None
+        for s in chk.get("source_path", []):
+            arr = _ns(s.get("arrival"))
+            stages.append({
+                "pin": s["pin"], "cell": s.get("cell"), "net": s.get("net"),
+                "arrival_ns": arr,
+                "delay_ns": None if prev is None or arr is None else round(arr - prev, 6),
+                "slew_ns": _ns(s.get("slew")),
+                "load_pf": None if "capacitance" not in s else round(s["capacitance"] * PF, 6),
+            })
+            prev = arr
+        p["stages"] = stages
+    return p
+
+
+def load_checks(path: Path, warnings: list[str]) -> list[dict]:
+    """OpenSTA may print warnings into a redirected report before the JSON; keep them, never drop them."""
+    try:
+        text = path.read_text()
+        start = text.index('{"checks"')
+        for ln in text[:start].splitlines():
+            if not ln.startswith("Warning"):
+                raise ValueError(f"unexpected text before JSON: {ln!r}")
+            if ln not in warnings:
+                warnings.append(ln)
+        return json.loads(text[start:])["checks"]
+    except (OSError, ValueError, KeyError) as e:
+        raise ParseError(f"cannot parse {path}: {e}") from None
+
+
+def parse_drv(text: str) -> dict:
+    out = {v: [] for v in DRV_SECTIONS.values()}
+    cur = None
+    for ln in text.splitlines():
+        s = ln.strip()
+        if s in DRV_SECTIONS:
+            cur = DRV_SECTIONS[s]
+            continue
+        m = DRV_ROW_RE.match(s)
+        if m:
+            if cur is None:
+                raise ParseError(f"DRV row outside a section: {s}")
+            out[cur].append({"pin": m.group(1), "limit": float(m.group(2)), "value": float(m.group(3)), "slack": float(m.group(4))})
+        elif "VIOLATED" in s:
+            raise ParseError(f"unparsed DRV row: {s}")
+    return out
+
+
+def _by_group(paths: list[dict]) -> dict:
+    g = {}
+    for p in paths:
+        d = g.setdefault(p["group"], {"failing_endpoints": 0, "worst_slack_ns": 0.0})
+        d["failing_endpoints"] += 1
+        d["worst_slack_ns"] = min(d["worst_slack_ns"], p["slack_ns"])
+    return g
+
+
+def run_corner(netlist: Path, sdc: Path, corner: str, out_dir: Path, top_paths: int = 10, spef: Path | None = None,
+               viol_stages: bool = False, top: str = TOP) -> dict:
+    lib = CORNERS[corner]
+    out_dir.mkdir(parents=True, exist_ok=True)
+    script = out_dir / "run.tcl"
+    script.write_text(build_tcl(netlist, sdc, lib, out_dir, top_paths, spef, top))
+    log_path = out_dir / "sta.log"
+    log = opensta.run_tcl(script, log_path)
+    if "@@DONE" not in log:
+        raise ParseError(f"OpenSTA did not reach the end of {script}")
+
+    summary = parse_summary(section(log, "summary"))
+    check_setup = section(log, "check_setup")
+    lib_warnings = sum(1 for ln in log.splitlines() if ln.startswith(f"Warning: {rel(lib)}"))
+    warnings = [ln for ln in log.splitlines() if ln.startswith("Warning") and not ln.startswith(f"Warning: {rel(lib)}")]
+    viol = {"setup": [parse_path(c, viol_stages) for c in load_checks(out_dir / "viol_max.json", warnings)],
+            "hold": [parse_path(c, viol_stages) for c in load_checks(out_dir / "viol_min.json", warnings)]}
+    top = {"setup": [parse_path(c, True) for c in load_checks(out_dir / "top_max.json", warnings)],
+           "hold": [parse_path(c, True) for c in load_checks(out_dir / "top_min.json", warnings)]}
+    drv = parse_drv((out_dir / "drv.txt").read_text())
+
+    for key in ("setup", "hold"):
+        s, v = summary[key], viol[key]
+        if any(p["slack_ns"] >= 0 for p in v):
+            raise ParseError(f"{corner}/{key}: non-negative slack in the violator list")
+        if (s["wns_ns"] < 0) != bool(v):
+            raise ParseError(f"{corner}/{key}: wns={s['wns_ns']} but {len(v)} violating endpoints parsed")
+        if v and abs(min(p["slack_ns"] for p in v) - s["wns_ns"]) > 10 ** -DIGITS:
+            raise ParseError(f"{corner}/{key}: worst parsed path slack disagrees with report_wns")
+        v.sort(key=lambda p: p["slack_ns"])
+        top[key].sort(key=lambda p: p["slack_ns"])
+        s["failing_endpoints"] = len(v)
+        s["failing_by_group"] = _by_group(v)
+
+    (out_dir / "drv.json").write_text(json.dumps(drv, indent=1))
+    return {
+        "corner": corner,
+        "lib": {"path": rel(lib), "sha256": sha256(lib)},
+        "commands": rel(script),
+        "log": rel(log_path),
+        "setup": summary["setup"],
+        "hold": summary["hold"],
+        "check_setup": check_setup,
+        "warnings": warnings,
+        "liberty_warnings": lib_warnings,
+        "drv": {k: {"violating_pins": len(v), "worst": min(v, key=lambda r: r["slack"]) if v else None}
+                for k, v in drv.items()} | {"detail": rel(out_dir / "drv.json")},
+        "violators": viol,
+        "top_paths": top,
+    }
+
+
+def run(netlist: Path, sdc: Path, out_root: Path = BUILD / "runs", corners=(SETUP_CORNER, HOLD_CORNER),
+        top_paths: int = 10, label: str = "run", spef: Path | None = None, viol_stages: bool = False, top: str = TOP) -> dict:
+    netlist, sdc = Path(netlist).resolve(), Path(sdc).resolve()
+    spef = Path(spef).resolve() if spef else None
+    n_sha, s_sha = sha256(netlist), sha256(sdc)
+    run_id = f"{label}-{time.strftime('%Y%m%dT%H%M%S')}-{n_sha[:6]}{s_sha[:6]}"
+    out_dir = Path(out_root) / run_id
+    report = {
+        "run_id": run_id,
+        "tool": {"name": "OpenSTA", "version": tool_version(), "image": opensta.IMAGE},
+        "top": top,
+        "netlist": {"path": rel(netlist), "sha256": n_sha},
+        "sdc": {"path": rel(sdc), "sha256": s_sha},
+        "units": {"time": "ns", "capacitance": "pF"},
+        "parasitics": {"kind": "global-route estimate (SPEF)", "path": rel(spef), "sha256": sha256(spef)} if spef
+        else {"kind": "none (pre-layout netlist, no wire load)"},
+        "signoff": {"setup_corner": SETUP_CORNER, "hold_corner": HOLD_CORNER},
+        "corners": {c: run_corner(netlist, sdc, c, out_dir / c, top_paths, spef, viol_stages, top) for c in corners},
+    }
+    (out_dir / "report.json").write_text(json.dumps(report, indent=1))
+    report["report"] = rel(out_dir / "report.json")
+    return report
+
+
+def headline(report: dict) -> dict:
+    """Signoff numbers: setup from the slow corner, hold from the fast corner."""
+    c = report["corners"]
+    su, ho = c[SETUP_CORNER], c[HOLD_CORNER]
+    return {
+        "run_id": report["run_id"],
+        "setup": {k: su["setup"][k] for k in ("wns_ns", "tns_ns", "worst_slack_ns", "failing_endpoints", "failing_by_group")} | {"corner": SETUP_CORNER},
+        "hold": {k: ho["hold"][k] for k in ("wns_ns", "tns_ns", "worst_slack_ns", "failing_endpoints", "failing_by_group")} | {"corner": HOLD_CORNER},
+        "drv_violating_pins": {k: su["drv"][k]["violating_pins"] for k in DRV_SECTIONS.values()} | {"corner": SETUP_CORNER},
+        "check_setup": su["check_setup"],
+        "warnings": su["warnings"],
+    }

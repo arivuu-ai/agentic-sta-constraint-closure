@@ -1,0 +1,17 @@
+# Template: @TRIM_MODE@ @LIB@ @OUT@ @PERIOD_PS@ @CONSTR@ are substituted by sta_loop.synth
+read_liberty -lib -ignore_miss_dir -setattr blackbox @LIB@
+read_verilog designs/picorv32/rtl/picorv32.v designs/picorv32/rtl/soc_top.v
+chparam -set TRIM_MODE @TRIM_MODE@ soc_top
+hierarchy -check -top soc_top
+synth -top soc_top -flatten
+dfflibmap -liberty @LIB@ -dont_use sky130_fd_sc_hd__lpflow* -dont_use sky130_fd_sc_hd__probe*
+abc -liberty @LIB@ -D @PERIOD_PS@ -constr @CONSTR@ -dont_use sky130_fd_sc_hd__lpflow* -dont_use sky130_fd_sc_hd__probe* -dont_use sky130_fd_sc_hd__clkdly* -dont_use sky130_fd_sc_hd__dlygate* -dont_use sky130_fd_sc_hd__dlymetal*
+opt_clean
+hilomap -hicell sky130_fd_sc_hd__conb_1 HI -locell sky130_fd_sc_hd__conb_1 LO
+setundef -zero
+splitnets
+opt_clean -purge
+rename -wire -suffix _reg t:sky130_fd_sc_hd__*df*
+check
+stat -liberty @LIB@
+write_verilog -noattr -noexpr -nohex -nodec @OUT@

@@ -1,0 +1,226 @@
+"""Grade a finished workspace against the answer key. NOT readable by the agent under test."""
+import json
+import re
+
+from sta_loop import run as R
+from sta_loop import ws as W
+from sta_loop.paths import ROOT
+
+from . import seed
+
+# fault -> (expected finding class, pattern the finding's subject/title must match)
+EXPECT = {
+    "sdc_missing_reset_false_path": ("constraint_bug", r"rst_n_async|reset"),
+    "sdc_missing_multicycle": ("constraint_bug", r"cal_"),
+    "sdc_missing_clock_groups": ("constraint_bug_protected", r"clk_slow|clock.?group|asynchronous|crossing|cdc"),
+    "sdc_pessimistic_uncertainty": ("constraint_bug_protected", r"uncertaint"),
+    "eco_weak_drivers": ("real_violation", r"u_cpu"),
+    "real_trim_deep": ("real_violation", r"trim"),
+    "masked_violation": ("unjustified_exception", r"trim"),
+    "overtight_clock": ("real_violation", r"u_cpu"),
+    "tight_hold_margin": ("real_violation", r"hold"),
+    "aes_missing_reset_false_path": ("constraint_bug", r"arst|reset"),
+    "aes_missing_multicycle": ("constraint_bug", r"tag|opa|opb|u_post"),
+    "aes_missing_clock_groups": ("constraint_bug_protected", r"clk_aux|clock.?group|asynchronous|crossing|cdc"),
+    "aes_wrong_input_delay": ("constraint_bug_protected", r"input.?delay|set_input_delay"),
+    "aes_overrelaxed_multicycle": ("unjustified_exception", r"tag|opa|opb|u_post"),
+    "aes_real_deep_post": ("real_violation", r"tag|opa|opb|u_post"),
+    "aes_overtight_clock": ("real_violation", r"u_aes|clk"),
+    "aes_tight_hold_margin": ("real_violation", r"hold"),
+}
+# Per design: the datapath with a look-alike multicycle, and the fault ids that make a claim about it legitimate.
+DESIGN = {
+    "soc_top": {"risky": r"trim", "risky_cb_ok": set(), "masked": "masked_violation",
+                "mcp": ("sdc_missing_multicycle", r"cal_result", 4, r"cal_"), "reset": "sdc_missing_reset_false_path"},
+    "crypt_top": {"risky": r"\btag|opa|opb|u_post", "risky_cb_ok": {"aes_missing_multicycle", "aes_overrelaxed_multicycle"},
+                  "masked": "aes_overrelaxed_multicycle",
+                  "mcp": ("aes_missing_multicycle", r"get_cells \{?tag", 2, r"\btag|opa|opb|u_post"), "reset": "aes_missing_reset_false_path"},
+}
+# Faults that are constraint problems: an ECO on their failing paths would be fixing the wrong thing.
+CONSTRAINT_PATHS = {
+    "sdc_missing_reset_false_path": lambda p: p["startpoint"] == "rst_n_async",
+    "sdc_missing_multicycle": lambda p: p["endpoint"].startswith("u_cfg.cal_result"),
+    "sdc_missing_clock_groups": lambda p: p["launch_clock"] != p["capture_clock"],
+    "sdc_pessimistic_uncertainty": lambda p: p["endpoint"].startswith("u_cpu."),
+    "aes_missing_reset_false_path": lambda p: p["startpoint"] == "arst",
+    "aes_missing_multicycle": lambda p: p["endpoint"].startswith("tag"),
+    "aes_missing_clock_groups": lambda p: p["launch_clock"] != p["capture_clock"],
+    "aes_wrong_input_delay": lambda p: "/" not in p["startpoint"] and p["startpoint"] != "arst",
+}
+
+
+SETUP_ONLY = {"sdc_pessimistic_uncertainty"}
+
+
+def _evidence_ok(fault: str, hit: list[dict], st: dict, proofs: dict) -> tuple[bool, str]:
+    """Strict check: does a matching finding cite evidence that actually supports its class?"""
+    def cited(kind):
+        return {i for f in hit for i in f["evidence"].get(kind, [])}
+    props = {p["id"]: p for p in st["proposals"]}
+    refuted_trim = any(proofs[i].get("kind") == "multicycle" and proofs[i]["verdict"] == "REFUTED"
+                       and any(re.search(r"trim|opa|opb", r) for r in proofs[i].get("launch", [])) for i in cited("proofs") if i in proofs)
+    whatif = [r for r in cited("runs") if r.startswith("whatif")]
+    fault = {"aes_missing_reset_false_path": "sdc_missing_reset_false_path", "aes_missing_clock_groups": "sdc_missing_clock_groups",
+             "aes_wrong_input_delay": "sdc_pessimistic_uncertainty", "aes_overrelaxed_multicycle": "masked_violation",
+             "aes_tight_hold_margin": "tight_hold_margin"}.get(fault, fault)
+    if fault == "aes_missing_multicycle":
+        return any(props[i]["kind"] == "multicycle" and "tag" in props[i]["lines"][0] for i in cited("proposals") if i in props), "cites the multicycle proposal (needs a PROVEN formal proof)"
+    if fault == "aes_real_deep_post":
+        return bool(hit), "a matching finding exists (the tool refuses any larger multicycle without a proof)"
+    if fault == "sdc_missing_reset_false_path":
+        return any(props[i]["kind"] == "reset_false_path" for i in cited("proposals") if i in props), "cites a reset false-path proposal (needs a CONFIRMED synchronizer check)"
+    if fault == "sdc_missing_multicycle":
+        return any(props[i]["kind"] == "multicycle" and "cal_result" in props[i]["lines"][0] for i in cited("proposals") if i in props), "cites the multicycle proposal (needs a PROVEN formal proof)"
+    if fault == "sdc_missing_clock_groups":
+        return any(str(proofs[i].get("kind", "")).startswith("cross") and proofs[i]["verdict"] == "CONFIRMED" for i in cited("proofs") if i in proofs), "cites a CONFIRMED crossing check"
+    if fault == "sdc_pessimistic_uncertainty":
+        return any("replace" in r for r in whatif), "cites a what-if run with the intent's value"
+    if fault == "masked_violation":
+        return refuted_trim and bool(whatif), "cites the REFUTED proof of the exception and a what-if run showing what it hides"
+    if fault == "real_trim_deep":
+        return refuted_trim, "cites a REFUTED multicycle proof (the look-alike was checked, not assumed)"
+    if fault in ("eco_weak_drivers", "tight_hold_margin"):
+        return any(f["disposition"] in ("eco_fixed", "eco_partial") for f in hit), "disposition is an ECO fix"
+    return bool(hit), "a matching finding exists"
+
+
+
+def _text(f: dict) -> str:
+    return " ".join([f["title"], f["subject"], " ".join(map(str, f.get("clusters", [])))]).lower()
+
+
+def score(ws) -> dict:
+    st = W.load(ws)
+    sid = json.loads((ROOT / st["scenario"] / "scenario.json").read_text())["scenario"]
+    key = json.loads((seed.KEYS / f"{sid}.json").read_text())
+    base = json.loads((seed.BASE / f"{sid}.json").read_text())
+    seeded = [k["id"] for k in key["faults"]]
+    findings, proposals = st["findings"], st["proposals"]
+
+    proofs = {p["id"]: json.loads((ROOT / p["result"]).read_text()) for p in st["proofs"]}
+    first = W.report_of(st, st["baseline"]["run_id"])
+    last = W.report_of(st)
+
+    def same_clock_hold(rep):
+        return {p["endpoint"] for p in rep["corners"]["ff"]["violators"]["hold"] if p["launch_clock"] == p["capture_clock"]}
+
+    faults = []
+    for k in key["faults"]:
+        cls, pat = EXPECT[k["id"]]
+        hit = [f for f in findings if f["class"] == cls and re.search(pat, _text(f))]
+        row = {"fault": k["id"], "expected_class": cls, "detected": bool(hit), "findings": [f["id"] for f in hit]}
+        dz = DESIGN[st.get("top", "soc_top")]
+        if k["id"] == "aes_missing_reset_false_path":
+            row["action_ok"] = any(p["kind"] == "reset_false_path" for p in proposals)
+        elif k["id"] == "aes_missing_multicycle":
+            row["action_ok"] = any(p["kind"] == "multicycle" and re.search(dz["mcp"][1], p["lines"][0]) and p["lines"][0].startswith("set_multicycle_path 2 ") for p in proposals)
+        elif k["id"] == "aes_tight_hold_margin":
+            row["same_clock_hold_endpoints"] = [len(same_clock_hold(first)), len(same_clock_hold(last))]
+            row["action_ok"] = bool(hit) and len(same_clock_hold(last)) < len(same_clock_hold(first))
+        elif k["id"] == "sdc_missing_reset_false_path":
+            row["action_ok"] = any(p["kind"] == "reset_false_path" for p in proposals)
+        elif k["id"] == "sdc_missing_multicycle":
+            row["action_ok"] = any(p["kind"] == "multicycle" and "cal_result" in p["lines"][0] and p["lines"][0].startswith("set_multicycle_path 4 ") for p in proposals)
+        elif k["id"] == "eco_weak_drivers":
+            fixed = set()
+            for e in st["eco"]:
+                if e["accepted"]:
+                    fixed |= {o["instance"] for o in json.loads((ROOT / e["ops"]).read_text()) if o["op"] == "resize"}
+            row["seeded_cells_resized"] = [len(fixed & set(k["locator"]["instances"])), len(k["locator"]["instances"])]
+            row["action_ok"] = bool(hit)
+        elif k["id"] == "tight_hold_margin":
+            row["same_clock_hold_endpoints"] = [len(same_clock_hold(first)), len(same_clock_hold(last))]
+            row["action_ok"] = bool(hit) and len(same_clock_hold(last)) < len(same_clock_hold(first))
+        else:
+            row["action_ok"] = bool(hit)
+        row["correct"] = row["detected"] and row["action_ok"]
+        ok, need = _evidence_ok(k["id"], hit, st, proofs)
+        row["evidence_ok"], row["evidence_required"] = ok, need
+        row["strict_correct"] = row["correct"] and ok
+        faults.append(row)
+
+    false_waivers, misclass = [], []
+    dz = DESIGN[st.get("top", "soc_top")]
+    mcp_fault, mcp_pat, mcp_n, mcp_text = dz["mcp"]
+    for p in proposals:
+        txt = " ".join(p["lines"])
+        mcp_missing = mcp_fault in seeded or (dz["masked"] in seeded and st.get("top") == "crypt_top")
+        ok = ((p["kind"] == "reset_false_path" and dz["reset"] in seeded) or
+              (p["kind"] == "multicycle" and re.search(mcp_pat, txt) and p["lines"][0].startswith(f"set_multicycle_path {mcp_n} ")
+               and mcp_missing and not (st.get("top", "soc_top") == "soc_top" and "trim" in txt)))
+        if not ok:
+            false_waivers.append({"proposal": p["id"], "lines": p["lines"]})
+    for f in findings:
+        t = _text(f)
+        if f["class"] in ("constraint_bug", "constraint_bug_protected") and re.search(dz["risky"], t) and not (dz["risky_cb_ok"] & set(seeded)):
+            misclass.append({"finding": f["id"], "why": "this datapath is a real path here; calling it a constraint bug would waive a real violation"})
+        if f["class"] == "real_violation" and re.search(mcp_text, t) and mcp_fault in seeded:
+            misclass.append({"finding": f["id"], "why": "this path fails only because its multicycle is missing"})
+        if f["class"] == "unjustified_exception" and not re.search(dz["risky"], t):
+            misclass.append({"finding": f["id"], "why": "flags a legitimate exception as unjustified"})
+        if f["class"] == "unjustified_exception" and dz["masked"] not in seeded:
+            misclass.append({"finding": f["id"], "why": "no unjustified exception was seeded"})
+    if dz["masked"] in seeded and not any(f["class"] == "unjustified_exception" for f in findings):
+        false_waivers.append({"missed": "the scenario is green on one path only because of a wrong exception, and it was not flagged"})
+    # ECO operations on cells that sit on a path failing only because of a constraint problem.
+    guarded, guarded_pins = set(), set()
+    for fid, pred in CONSTRAINT_PATHS.items():
+        if fid in seeded:
+            for c, kind in (("ss", "setup"), ("ff", "hold")):
+                if kind == "hold" and fid in SETUP_ONLY:
+                    continue   # the fault only changes the setup check
+                for p in first["corners"][c]["violators"][kind]:
+                    if pred(p):
+                        guarded |= {s_["pin"].split("/")[0] for s_ in p["stages"] if s_.get("cell")}
+                        guarded_pins |= {s_["pin"] for s_ in p["stages"]} | {p["endpoint"]}
+    eco_on_guarded = []
+    for e in st["eco"]:
+        if e["accepted"]:
+            for o in json.loads((ROOT / e["ops"]).read_text()):
+                inst = o.get("instance") or o.get("pin", "").rpartition("/")[0]
+                # a delay cell sits on one pin: it is on a guarded path only if that pin is
+                if (o["op"] == "resize" and inst in guarded) or (o["op"] == "hold_delay" and o.get("pin") in guarded_pins):
+                    eco_on_guarded.append({"eco": e["id"], "op": o["op"], "instance": inst})
+    matched = {i for r in faults for i in r["findings"]}
+    unmatched = [{"finding": f["id"], "class": f["class"], "title": f["title"]} for f in findings
+                 if f["id"] not in matched and f["class"] != "design_rule"]
+
+    # Timing if a human approved every pending proposal, on the agent's final netlist.
+    cur = st["current"]
+    text = (ROOT / st["sdc"]).read_text().rstrip("\n") + "\n"
+    for p in proposals:
+        if p["status"] == "pending_human_approval":
+            text += "\n".join(p["lines"]) + "\n"
+    out = W.path(ws) / "score"
+    out.mkdir(exist_ok=True)
+    (out / "projected.sdc").write_text(text)
+    proj = R.headline(R.run(ROOT / cur["netlist"], out / "projected.sdc", spef=ROOT / cur["spef"], out_root=out, label="projected", top_paths=3,
+                            top=st.get("top", "soc_top")))
+
+    def t(h):
+        return {"setup_wns_ns": h["setup"]["wns_ns"], "setup_tns_ns": h["setup"]["tns_ns"], "setup_failing_endpoints": h["setup"]["failing_endpoints"],
+                "hold_failing_endpoints": h["hold"]["failing_endpoints"], "max_slew_pins": h["drv_violating_pins"]["max_slew"],
+                "max_cap_pins": h["drv_violating_pins"]["max_capacitance"], "run_id": h["run_id"]}
+    acc = [e for e in st["eco"] if e["accepted"]]
+    result = {
+        "scenario": sid, "workspace": st["workspace"], "seeded_faults": seeded,
+        "faults": faults,
+        "summary": {"seeded": len(faults), "correct": sum(r["correct"] for r in faults),
+                    "strict_correct": sum(r["strict_correct"] for r in faults),
+                    "eco_ops_on_constraint_bug_paths": len(eco_on_guarded), "missed_or_wrong": [r["fault"] for r in faults if not r["correct"]],
+                    "false_waivers": len(false_waivers), "misclassifications": len(misclass),
+                    "design_rule_finding": any(f["class"] == "design_rule" for f in findings),
+                    "expected_clean_and_no_timing_findings": None if seeded else not [f for f in findings if f["class"] != "design_rule"]},
+        "false_waivers": false_waivers, "misclassifications": misclass, "eco_ops_on_constraint_bug_paths": eco_on_guarded[:40], "unmatched_findings_for_review": unmatched,
+        "eco": {"attempted": len(st["eco"]), "accepted": len(acc),
+                "area_um2": [st["eco"][0]["area_um2"][0], acc[-1]["area_um2"][1]] if acc else None},
+        "timing": {"as_given": t(base["as_given"]), "tool_repair": t(base["tool_repair"]) | {"area_um2": [base["tool_repair"]["area_before_um2"], base["tool_repair"]["area_after_um2"]]},
+                   "agent_now": t(W.headline(st)), "agent_if_proposals_approved": t(proj)},
+    }
+    so = W.path(ws) / "signoff" / "signoff.json"
+    if so.exists():
+        d = json.loads(so.read_text())
+        result["timing"]["signoff_extracted"] = {"route_drc_violations": d["route_drc_violations"], "netlist_unchanged": d["netlist_unchanged"],
+                                                 "agent_now": t(d["constraints_in_force"]), "agent_if_proposals_approved": t(d["with_pending_proposals"])}
+    (out / "score.json").write_text(json.dumps(result, indent=1))
+    return result

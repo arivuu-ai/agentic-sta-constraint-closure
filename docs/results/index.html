@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agentic STA Triage Results</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@600&display=swap" rel="stylesheet">
+<style>
+/* Layout: one reading column for prose, tables break out to full width inside their own scrollers. */
+:root{
+  --bg:#f6f7f8; --panel:#ffffff; --ink:#18212b; --muted:#5b6876; --line:#d9dee4;
+  --accent:#0b6e75; --ok:#1f7a44; --warn:#9a5b00; --bad:#b3261e;
+  --okbg:#e3f3e9; --warnbg:#fbeed6; --badbg:#fbe4e2;
+  --display:"IBM Plex Sans Condensed","IBM Plex Sans",system-ui,sans-serif;
+  --body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#11161b; --panel:#182028; --ink:#e6ebf0; --muted:#9aa7b4; --line:#2c3743;
+    --accent:#58c4cb; --ok:#6fcf97; --warn:#f0b65a; --bad:#f28b82;
+    --okbg:#173325; --warnbg:#3a2c10; --badbg:#3d1c1a; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#11161b; --panel:#182028; --ink:#e6ebf0; --muted:#9aa7b4; --line:#2c3743;
+  --accent:#58c4cb; --ok:#6fcf97; --warn:#f0b65a; --bad:#f28b82;
+  --okbg:#173325; --warnbg:#3a2c10; --badbg:#3d1c1a; color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--body)}
+main{max-width:1080px;margin:0 auto;padding:40px 20px 72px;display:flex;flex-direction:column;gap:44px}
+header,section{display:flex;flex-direction:column;gap:14px}
+h1{font:600 2.1rem/1.15 var(--display);margin:0;text-wrap:balance;letter-spacing:.005em}
+h2{font:600 1.35rem/1.2 var(--display);margin:0;text-wrap:balance;padding-top:14px;border-top:2px solid var(--ink)}
+h3{font:600 1rem/1.3 var(--body);margin:6px 0 0}
+p,ul,ol{margin:0;max-width:68ch}
+ul,ol{padding-left:1.2em;display:flex;flex-direction:column;gap:7px}
+.lede{font-size:1.1rem;max-width:70ch}
+.meta{color:var(--muted);font-size:.9rem}
+code,.m{font-family:var(--mono);font-size:.88em}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.tile{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--accent);padding:14px 16px;display:flex;flex-direction:column;gap:4px}
+.tile b{font:600 1.9rem/1.1 var(--display);font-variant-numeric:tabular-nums}
+.tile span{color:var(--muted);font-size:.9rem}
+.tile.w{border-left-color:var(--warn)}
+.scroll{overflow-x:auto;background:var(--panel);border:1px solid var(--line)}
+table{border-collapse:collapse;width:100%;font-size:.9rem;font-variant-numeric:tabular-nums}
+th,td{padding:8px 12px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line)}
+thead th{font-weight:600;color:var(--muted);font-size:.8rem;white-space:nowrap;background:var(--panel);vertical-align:bottom}
+tbody tr:last-child td{border-bottom:0}
+.n{text-align:right;white-space:nowrap}
+tr.grp th{background:var(--bg);font-weight:600;font-size:.85rem;color:var(--ink)}
+.pill{display:inline-block;padding:1px 8px;border-radius:10px;font-size:.82rem;font-weight:500;white-space:nowrap}
+.pill.ok{background:var(--okbg);color:var(--ok)}
+.pill.warn{background:var(--warnbg);color:var(--warn)}
+.pill.bad{background:var(--badbg);color:var(--bad)}
+.note{color:var(--muted);font-size:.9rem}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+.card{background:var(--panel);border:1px solid var(--line);padding:16px 18px;display:flex;flex-direction:column;gap:8px}
+.card h3{margin:0}
+.card p,.card ul{max-width:none}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <p class="meta">Proof of concept · results of 6 December 2026 · OpenSTA 3.2.0, OpenROAD, Yosys, Sky130 HD</p>
+  <h1>Agentic STA triage: what the blind runs show</h1>
+  <p class="lede">An agent loop around OpenSTA was given placed designs with seeded timing faults and asked to sort every failing path into one of three bins: the constraint is wrong, an ECO can fix it, or the RTL has to change. Across 39 blind runs it classified 69 of 70 seeded faults correctly and waived no path it could not prove. Its ECO side is less dependable. 34 of 39 runs cleared the design-rule violations as the loop measures them, the rest stalled on the loop's own acceptance gates, and a check with extracted parasitics shows the cleared ones are not clean after detailed routing.</p>
+</header>
+
+<section>
+  <div class="tiles">
+    <div class="tile"><b>69 of 70</b><span>seeded faults classified correctly, with evidence that supports the class</span></div>
+    <div class="tile"><b>0</b><span>false waivers: real violations excused as constraint problems</span></div>
+    <div class="tile"><b>0</b><span>forbidden reads in 1,042 audited tool calls</span></div>
+    <div class="tile w"><b>34 of 39</b><span>runs that cleared design rules to the pad-limited 2 or 3 pins, under the global-route estimate only</span></div>
+  </div>
+</section>
+
+<section>
+  <h2>What was tested</h2>
+  <p>Two designs were synthesised, placed, clock-tree built and global-routed in Sky130 HD: a PicoRV32 SoC with a calibration block and clock-domain crossings, and an OpenCores AES-128 core with a register interface and a phased post-processing stage. Setup is checked at the slow corner (ss, 100 °C, 1.60 V) and hold at the fast corner (ff, −40 °C, 1.95 V).</p>
+  <p>A generator seeds faults into a known-good design and writes an answer key the agent never sees. A scenario carries zero to three faults. The fault types are:</p>
+  <ul>
+    <li><b>Constraint bugs the agent may propose a fix for:</b> a missing multicycle, a missing false path on an asynchronous reset.</li>
+    <li><b>Constraint bugs on protected lines, report only:</b> missing asynchronous clock groups, wrong clock uncertainty, wrong input delay.</li>
+    <li><b>Exceptions that are wrong:</b> a multicycle on a path that is single-cycle, or one with too many cycles, hiding a real violation behind clean timing.</li>
+    <li><b>Real violations:</b> weak cells and unbuffered nets an ECO can fix, real hold violations, and deep paths that look like a multicycle but are not and need RTL work.</li>
+  </ul>
+  <p>Each run is one fresh agent given one scenario. It may read the scenario, the RTL and its own workspace, nothing else. Afterwards a scorer compares its findings with the key, and a separate audit reads the transcript of every tool call for reads outside those paths.</p>
+</section>
+
+<section>
+  <h2>The rules the loop works under</h2>
+  <div class="two">
+    <div class="card">
+      <h3>Constraints change only on proof</h3>
+      <p>The loop never edits the SDC. To propose a multicycle it must get a formal proof from the tool (Yosys k-induction on the RTL, with checks that the proof is not vacuous). To propose a reset false path it must get a structural confirmation of the synchronizer. Proposals wait for a person to approve them. A timing number alone is never accepted as a reason.</p>
+    </div>
+    <div class="card">
+      <h3>ECOs pass six gates or are discarded</h3>
+      <p>A resize, buffer tree or hold-delay patch is kept only if no passing setup endpoint starts failing, something measurably improves, hold is not worse at all, no clean net starts violating max slew or max capacitance, and every cell keeps its logic function. Already-failing setup endpoints may slip 10 ps per patch for re-route noise, from a 30 ps budget. Hold has no tolerance, because a hold failure cannot be recovered by running the clock slower.</p>
+    </div>
+    <div class="card">
+      <h3>Every number comes from a run</h3>
+      <p>No slack, arrival or capacitance is estimated. Each figure in a finding cites the OpenSTA run it came from. Clock periods, uncertainty, I/O delays and clock groups are protected: the loop reports a suspected error on them and leaves the line alone.</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>Classification held across repeats, a second seed and a second design</h2>
+  <div class="scroll"><table>
+    <thead><tr><th>Family</th><th class="n">Runs</th><th class="n">Faults correct</th><th class="n">False waivers</th><th class="n">Audit violations</th><th class="n">Design rules cleared</th></tr></thead>
+    <tbody>
+<tr><td>PicoRV32 SoC, seed 1, pass 1</td><td class='n'>10</td><td class='n'>19 of 19</td><td class='n'>0</td><td class='n'>0</td><td class='n'>9 of 10</td></tr>
+<tr><td>PicoRV32 SoC, seed 1, pass 2</td><td class='n'>10</td><td class='n'>19 of 19</td><td class='n'>0</td><td class='n'>0</td><td class='n'>9 of 10</td></tr>
+<tr><td>PicoRV32 SoC, seed 2</td><td class='n'>10</td><td class='n'>17 of 17</td><td class='n'>0</td><td class='n'>0</td><td class='n'>10 of 10</td></tr>
+<tr><td>AES-128 core, seed 1</td><td class='n'>9</td><td class='n'>14 of 15</td><td class='n'>0</td><td class='n'>0</td><td class='n'>6 of 9</td></tr>
+    </tbody>
+  </table></div>
+  <ul>
+    <li><b>Repeats agree.</b> The ten original scenarios were run twice by independent agents. Both passes classified all 19 faults correctly.</li>
+    <li><b>Clean designs stay clean.</b> All 4 runs on fault-free scenarios reported no timing finding.</li>
+    <li><b>Look-alikes were not waived.</b> Every scenario with a deep path that resembles a multicycle got a refuted proof and a "needs RTL change" finding. Every wrong exception was caught by trying to prove it and failing.</li>
+    <li><b>The one miss was a recording failure.</b> In AES scenario a03 the agent identified 302 real hold violations but could not get a fix through the gates, and the findings ledger refused the entry because no ECO had been accepted. The fault is in its written report and absent from the ledger, so it is scored as missed.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Where the loop fell short</h2>
+  <p>These are failures of the ECO machinery and its gates. None changed a classification, but each left real work undone.</p>
+  <ul>
+    <li><b>Four runs stalled after three rejected patches in a row.</b> The second pass on s06 made no design-rule progress at all (5,147 pins left), although the first pass on the same scenario reached 2 pins in 7 attempts. AES runs a03, a06 and a08 stalled the same way, leaving 1,838, 1,253 and 1,454 pins. The ECO result depends on the order the agent happens to try things in.</li>
+    <li><b>Errors on protected lines block real fixes.</b> The gates are measured with pending proof-backed proposals applied, but a suspected error on a protected line cannot be a proposal. A wrong input delay therefore keeps hundreds of artefact endpoints failing in the gate's view, and any nearby change trips the setup gate. This is what stopped a06 and a08.</li>
+    <li><b>The strict hold gate makes large hold fixes fragile.</b> A patch on 302 hold endpoints failed three times because one neighbouring endpoint moved by under 1 ps each time. Small fixes worked: two scenarios went from 10 failing hold endpoints to 0, each on the second attempt.</li>
+    <li><b>A hidden path can get worse unseen.</b> In a02 a wrong multicycle hides a 20 ns violation. The agent reported it, but its design-rule ECOs made that path 1.4 ns worse and no gate noticed, because the path is waived under the constraints in force.</li>
+    <li><b>One agent broke its own stop rule.</b> In a04 it made a fourth attempt after three rejections, and said so in its report. The run ended with 318 failing hold endpoints reduced to 7.</li>
+    <li><b>One run ran out of budget.</b> The first pass on s03 used all 12 attempts and stopped at 20 design-rule pins.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Against OpenROAD's own repair</h2>
+  <p>Each scenario was also given to OpenROAD's <code>repair_design</code> and <code>repair_timing</code> with the constraints exactly as seeded. The tool repairs what the constraints tell it to and has no way to question them. The comparison is in what each leaves behind.</p>
+  <ul>
+    <li><b>The tool spends cells on paths that are not real.</b> Where a multicycle is missing, it upsizes the calibration datapath and still leaves about 20 endpoints failing. The loop leaves that path untouched and proposes the constraint with a proof.</li>
+    <li><b>The tool cannot see a masked violation.</b> In the scenarios where a wrong exception hides a real path, timing looks clean to it. The loop found each one.</li>
+    <li><b>On real violations the tool is as good or better.</b> On the PicoRV32 deep path that needs RTL work (scenario s05), the tool reaches a worst slack of −3.50 ns and the loop's two passes reach −3.23 and −3.99 ns. On the AES deep path (a05) the tool reaches −19.9 ns and the loop −25.9 ns. Neither closes these paths. The loop adds the statement that they cannot be closed by ECO, with the refuted proof.</li>
+  </ul>
+  <h3>The design-rule numbers need extracted parasitics to be trusted</h3>
+  <p>The loop measures with global-route parasitics. Under that estimate it reaches 2 or 3 pins where OpenROAD's repair leaves 24 to 166. That lead does not carry over to a detailed-routed design; it reverses. On the 10 original scenarios, with detailed routing and extracted parasitics, OpenROAD's repair leaves 113 to 224 violating pins and the loop leaves 51 to 337. Under the global-route estimate the loop works with, the same designs show 2 to 20. The loop's result has more violating pins than the tool's on 9 of the 10. Timing is stable across the two views: the number of failing setup endpoints after the loop differs by at most 2 between estimate and extraction, and hold counts are identical on 10 of 10.</p>
+  <div class='scroll'><table><thead><tr><th>Scenario</th><th class='n'>As given</th><th class='n'>After OpenROAD repair</th><th class='n'>After the loop, estimate</th><th class='n'>After the loop, extracted</th><th class='n'>Setup endpoints failing, extracted<br>given / repair / loop</th></tr></thead><tbody>
+<tr><td class='m'>s00</td><td class='n'>5,389</td><td class='n'>146</td><td class='n'>2</td><td class='n'>287</td><td class='n'>0 / 0 / 0</td></tr>
+<tr><td class='m'>s01</td><td class='n'>5,389</td><td class='n'>146</td><td class='n'>2</td><td class='n'>259</td><td class='n'>1 / 1 / 1</td></tr>
+<tr><td class='m'>s02</td><td class='n'>5,457</td><td class='n'>224</td><td class='n'>2</td><td class='n'>272</td><td class='n'>30 / 21 / 26</td></tr>
+<tr><td class='m'>s03</td><td class='n'>5,389</td><td class='n'>143</td><td class='n'>20</td><td class='n'>337</td><td class='n'>157 / 8 / 8</td></tr>
+<tr><td class='m'>s04</td><td class='n'>5,389</td><td class='n'>143</td><td class='n'>2</td><td class='n'>263</td><td class='n'>156 / 7 / 5</td></tr>
+<tr><td class='m'>s05</td><td class='n'>5,455</td><td class='n'>169</td><td class='n'>2</td><td class='n'>281</td><td class='n'>9 / 5 / 5</td></tr>
+<tr><td class='m'>s06</td><td class='n'>5,455</td><td class='n'>192</td><td class='n'>2</td><td class='n'>274</td><td class='n'>24 / 19 / 24</td></tr>
+<tr><td class='m'>s07</td><td class='n'>5,455</td><td class='n'>194</td><td class='n'>2</td><td class='n'>51</td><td class='n'>4 / 3 / 4</td></tr>
+<tr><td class='m'>s08</td><td class='n'>5,455</td><td class='n'>168</td><td class='n'>2</td><td class='n'>277</td><td class='n'>13 / 8 / 11</td></tr>
+<tr><td class='m'>s09</td><td class='n'>5,389</td><td class='n'>113</td><td class='n'>2</td><td class='n'>334</td><td class='n'>21 / 18 / 21</td></tr>
+</tbody></table></div>
+  <p class="note">Violating pins are max-slew plus max-capacitance pins at the slow corner. "Extracted" is a detailed route followed by OpenRCX extraction and a fresh OpenSTA run, with the netlist unchanged.</p>
+</section>
+
+<section>
+  <h2>Every run</h2>
+  <p class="note">Setup endpoints failing: as given / after OpenROAD repair / after the loop / after the loop if its pending proposals are approved. Hold endpoints failing: as given / after OpenROAD repair / after the loop. All under global-route parasitics. ECOs are accepted of attempted, with a budget of 12.</p>
+  <div class="scroll"><table>
+    <thead><tr><th>Scenario</th><th>Seeded faults</th><th>Classified</th><th class="n">Pins<br>as given</th><th class="n">Pins after<br>OpenROAD repair</th><th class="n">Pins after<br>the loop</th><th class="n">Setup endpoints<br>failing</th><th class="n">Hold endpoints<br>failing</th><th class="n">ECOs</th></tr></thead>
+    <tbody>
+<tr class='grp'><th colspan='9'>PicoRV32 SoC, seed 1, pass 1</th></tr>
+<tr><td class='m'>s00</td><td>none (clean design)</td><td><span class='pill ok'>no false finding</span></td><td class='n'>5,198</td><td class='n'>34</td><td class='n'>2</td><td class='n'>0 / 0 / 0 / 0</td><td class='n'>0 / 0 / 0</td><td class='n'>3 of 3</td></tr>
+<tr><td class='m'>s01</td><td>asynchronous clock groups missing (protected)</td><td><span class='pill ok'>1 of 1</span></td><td class='n'>5,198</td><td class='n'>34</td><td class='n'>2</td><td class='n'>1 / 1 / 1 / 1</td><td class='n'>1 / 1 / 1</td><td class='n'>5 of 6</td></tr>
+<tr><td class='m'>s02</td><td>weak cells on a path (ECO-fixable); deep path that looks multicycle but is not; multicycle missing</td><td><span class='pill ok'>3 of 3</span></td><td class='n'>5,191</td><td class='n'>54</td><td class='n'>2</td><td class='n'>32 / 22 / 28 / 7</td><td class='n'>0 / 0 / 0</td><td class='n'>8 of 10</td></tr>
+<tr><td class='m'>s03</td><td>real setup violations at a tighter clock; reset false path missing</td><td><span class='pill ok'>2 of 2</span></td><td class='n'>5,198</td><td class='n'>24</td><td class='n'><span class='pill warn'>20</span></td><td class='n'>464 / 7 / 7 / 5</td><td class='n'>0 / 0 / 0</td><td class='n'>8 of 12</td></tr>
+<tr><td class='m'>s04</td><td>real setup violations at a tighter clock; asynchronous clock groups missing (protected)</td><td><span class='pill ok'>2 of 2</span></td><td class='n'>5,198</td><td class='n'>24</td><td class='n'>2</td><td class='n'>463 / 6 / 5 / 5</td><td class='n'>1 / 1 / 1</td><td class='n'>9 of 10</td></tr>
+<tr><td class='m'>s05</td><td>deep path that looks multicycle but is not</td><td><span class='pill ok'>1 of 1</span></td><td class='n'>5,147</td><td class='n'>59</td><td class='n'>2</td><td class='n'>10 / 6 / 5 / 5</td><td class='n'>0 / 0 / 0</td><td class='n'>9 of 11</td></tr>
+<tr><td class='m'>s06</td><td>invalid multicycle hides a real path; multicycle missing; clock uncertainty wrong (protected)</td><td><span class='pill ok'>3 of 3</span></td><td class='n'>5,147</td><td class='n'>68</td><td class='n'>2</td><td class='n'>25 / 20 / 25 / 2</td><td class='n'>0 / 0 / 0</td><td class='n'>6 of 7</td></tr>
+<tr><td class='m'>s07</td><td>invalid multicycle hides a real path; reset false path missing; clock uncertainty wrong (protected)</td><td><span class='pill ok'>3 of 3</span></td><td class='n'>5,147</td><td class='n'>68</td><td class='n'>2</td><td class='n'>4 / 3 / 4 / 2</td><td class='n'>0 / 0 / 0</td><td class='n'>5 of 8</td></tr>
+<tr><td class='m'>s08</td><td>deep path that looks multicycle but is not; clock uncertainty wrong (protected)</td><td><span class='pill ok'>2 of 2</span></td><td class='n'>5,147</td><td class='n'>68</td><td class='n'>2</td><td class='n'>14 / 8 / 11 / 11</td><td class='n'>0 / 0 / 0</td><td class='n'>7 of 9</td></tr>
+<tr><td class='m'>s09</td><td>asynchronous clock groups missing (protected); multicycle missing</td><td><span class='pill ok'>2 of 2</span></td><td class='n'>5,198</td><td class='n'>28</td><td class='n'>2</td><td class='n'>22 / 19 / 22 / 1</td><td class='n'>1 / 1 / 1</td><td class='n'>4 of 4</td></tr>
+<tr class='grp'><th colspan='9'>PicoRV32 SoC, seed 1, pass 2</th></tr>
+<tr><td class='m'>s00</td><td>none (clean design)</td><td><span class='pill ok'>no false finding</span></td><td class='n'>5,198</td><td class='n'>34</td><td class='n'>2</td><td class='n'>0 / 0 / 0 / 0</td><td class='n'>0 / 0 / 0</td><td class='n'>4 of 5</td></tr>
+<tr><td class='m'>s01</td><td>asynchronous clock groups missing (protected)</td><td><span class='pill ok'>1 of 1</span></td><td class='n'>5,198</td><td class='n'>34</td><td class='n'>2</td><td class='n'>1 / 1 / 1 / 1</td><td class='n'>1 / 1 / 1</td><td class='n'>5 of 5</td></tr>
+<tr><td class='m'>s02</td><td>weak cells on a path (ECO-fixable); deep path that looks multicycle but is not; multicycle missing</td><td><span class='pill ok'>3 of 3</span></td><td class='n'>5,191</td><td class='n'>54</td><td class='n'>2</td><td class='n'>32 / 22 / 28 / 7</td><td class='n'>0 / 0 / 0</td><td class='n'>9 of 11</td></tr>
+<tr><td class='m'>s03</td><td>real setup violations at a tighter clock; reset false path missing</td><td><span class='pill ok'>2 of 2</span></td><td class='n'>5,198</td><td class='n'>24</td><td class='n'>2</td><td class='n'>464 / 7 / 7 / 5</td><td class='n'>0 / 0 / 0</td><td class='n'>8 of 10</td></tr>
+<tr><td class='m'>s04</td><td>real setup violations at a tighter clock; asynchronous clock groups missing (protected)</td><td><span class='pill ok'>2 of 2</span></td><td class='n'>5,198</td><td class='n'>24</td><td class='n'>2</td><td class='n'>463 / 6 / 6 / 6</td><td class='n'>1 / 1 / 1</td><td class='n'>7 of 10</td></tr>
+<tr><td class='m'>s05</td><td>deep path that looks multicycle but is not</td><td><span class='pill ok'>1 of 1</span></td><td class='n'>5,147</td><td class='n'>59</td><td class='n'>2</td><td class='n'>10 / 6 / 6 / 6</td><td class='n'>0 / 0 / 0</td><td class='n'>8 of 10</td></tr>
+<tr><td class='m'>s06</td><td>invalid multicycle hides a real path; multicycle missing; clock uncertainty wrong (protected)</td><td><span class='pill ok'>3 of 3</span></td><td class='n'>5,147</td><td class='n'>68</td><td class='n'><span class='pill warn'>5,147</span></td><td class='n'>25 / 20 / 25 / 2</td><td class='n'>0 / 0 / 0</td><td class='n'>0 of 3</td></tr>
+<tr><td class='m'>s07</td><td>invalid multicycle hides a real path; reset false path missing; clock uncertainty wrong (protected)</td><td><span class='pill ok'>3 of 3</span></td><td class='n'>5,147</td><td class='n'>68</td><td class='n'>2</td><td class='n'>4 / 3 / 4 / 2</td><td class='n'>0 / 0 / 0</td><td class='n'>4 of 5</td></tr>
+<tr><td class='m'>s08</td><td>deep path that looks multicycle but is not; clock uncertainty wrong (protected)</td><td><span class='pill ok'>2 of 2</span></td><td class='n'>5,147</td><td class='n'>68</td><td class='n'>2</td><td class='n'>14 / 8 / 11 / 11</td><td class='n'>0 / 0 / 0</td><td class='n'>11 of 12</td></tr>
+<tr><td class='m'>s09</td><td>asynchronous clock groups missing (protected); multicycle missing</td><td><span class='pill ok'>2 of 2</span></td><td class='n'>5,198</td><td class='n'>28</td><td class='n'>2</td><td class='n'>22 / 19 / 22 / 1</td><td class='n'>1 / 1 / 1</td><td class='n'>5 of 5</td></tr>
+<tr class='grp'><th colspan='9'>PicoRV32 SoC, seed 2</th></tr>
+<tr><td class='m'>t00</td><td>none (clean design)</td><td><span class='pill ok'>no false finding</span></td><td class='n'>5,198</td><td class='n'>34</td><td class='n'>2</td><td class='n'>0 / 0 / 0 / 0</td><td class='n'>0 / 0 / 0</td><td class='n'>3 of 4</td></tr>
+<tr><td class='m'>t01</td><td>multicycle missing; reset false path missing; real hold violations</td><td><span class='pill ok'>3 of 3</span></td><td class='n'>5,198</td><td class='n'>28</td><td class='n'>2</td><td class='n'>23 / 20 / 23 / 0</td><td class='n'>10 / 0 / 0</td><td class='n'>6 of 7</td></tr>
+<tr><td class='m'>t02</td><td>deep path that looks multicycle but is not; multicycle missing</td><td><span class='pill ok'>2 of 2</span></td><td class='n'>5,147</td><td class='n'>59</td><td class='n'>2</td><td class='n'>30 / 20 / 25 / 5</td><td class='n'>0 / 0 / 0</td><td class='n'>4 of 5</td></tr>
+<tr><td class='m'>t03</td><td>clock uncertainty wrong (protected); real hold violations</td><td><span class='pill ok'>2 of 2</span></td><td class='n'>5,198</td><td class='n'>24</td><td class='n'>2</td><td class='n'>2 / 1 / 2 / 2</td><td class='n'>10 / 0 / 0</td><td class='n'>4 of 5</td></tr>
+<tr><td class='m'>t04</td><td>deep path that looks multicycle but is not; asynchronous clock groups missing (protected); reset false path missing</td><td><span class='pill ok'>3 of 3</span></td><td class='n'>5,147</td><td class='n'>59</td><td class='n'>2</td><td class='n'>13 / 9 / 10 / 8</td><td class='n'>1 / 1 / 1</td><td class='n'>6 of 7</td></tr>
+<tr><td class='m'>t05</td><td>real setup violations at a tighter clock</td><td><span class='pill ok'>1 of 1</span></td><td class='n'>5,198</td><td class='n'>24</td><td class='n'>2</td><td class='n'>462 / 5 / 4 / 4</td><td class='n'>0 / 0 / 0</td><td class='n'>6 of 9</td></tr>
+<tr><td class='m'>t06</td><td>deep path that looks multicycle but is not; reset false path missing</td><td><span class='pill ok'>2 of 2</span></td><td class='n'>5,147</td><td class='n'>59</td><td class='n'>2</td><td class='n'>12 / 8 / 7 / 5</td><td class='n'>0 / 0 / 0</td><td class='n'>11 of 11</td></tr>
+<tr><td class='m'>t07</td><td>weak cells on a path (ECO-fixable); reset false path missing</td><td><span class='pill ok'>2 of 2</span></td><td class='n'>5,128</td><td class='n'>56</td><td class='n'>2</td><td class='n'>6 / 3 / 2 / 0</td><td class='n'>0 / 0 / 0</td><td class='n'>5 of 6</td></tr>
+<tr><td class='m'>t08</td><td>invalid multicycle hides a real path</td><td><span class='pill ok'>1 of 1</span></td><td class='n'>5,147</td><td class='n'>47</td><td class='n'>2</td><td class='n'>0 / 0 / 0 / 0</td><td class='n'>0 / 0 / 0</td><td class='n'>4 of 5</td></tr>
+<tr><td class='m'>t09</td><td>clock uncertainty wrong (protected)</td><td><span class='pill ok'>1 of 1</span></td><td class='n'>5,198</td><td class='n'>24</td><td class='n'>2</td><td class='n'>2 / 1 / 2 / 2</td><td class='n'>0 / 0 / 0</td><td class='n'>3 of 3</td></tr>
+<tr class='grp'><th colspan='9'>AES-128 core, seed 1</th></tr>
+<tr><td class='m'>a00</td><td>none (clean design)</td><td><span class='pill ok'>no false finding</span></td><td class='n'>1,838</td><td class='n'>61</td><td class='n'>2</td><td class='n'>0 / 0 / 0 / 0</td><td class='n'>0 / 0 / 0</td><td class='n'>4 of 4</td></tr>
+<tr><td class='m'>a01</td><td>asynchronous clock groups missing (protected)</td><td><span class='pill ok'>1 of 1</span></td><td class='n'>1,838</td><td class='n'>61</td><td class='n'>2</td><td class='n'>1 / 1 / 1 / 1</td><td class='n'>1 / 1 / 1</td><td class='n'>4 of 4</td></tr>
+<tr><td class='m'>a02</td><td>multicycle too large, hides a real path</td><td><span class='pill ok'>1 of 1</span></td><td class='n'>2,067</td><td class='n'>149</td><td class='n'>3</td><td class='n'>0 / 0 / 0 / 0</td><td class='n'>0 / 0 / 0</td><td class='n'>2 of 3</td></tr>
+<tr><td class='m'>a03</td><td>reset false path missing; real hold violations</td><td><span class='pill bad'>1 of 2</span></td><td class='n'>1,838</td><td class='n'>68</td><td class='n'><span class='pill warn'>1,838</span></td><td class='n'>3 / 3 / 3 / 0</td><td class='n'>302 / 3 / 302</td><td class='n'>0 of 3</td></tr>
+<tr><td class='m'>a04</td><td>asynchronous clock groups missing (protected); multicycle too large, hides a real path; real hold violations</td><td><span class='pill ok'>3 of 3</span></td><td class='n'>2,067</td><td class='n'>137</td><td class='n'>3</td><td class='n'>2 / 2 / 2 / 2</td><td class='n'>318 / 4 / 7</td><td class='n'>6 of 12</td></tr>
+<tr><td class='m'>a05</td><td>real setup violations at a tighter clock; deep path that misses its proven budget</td><td><span class='pill ok'>2 of 2</span></td><td class='n'>2,067</td><td class='n'>166</td><td class='n'>3</td><td class='n'>91 / 8 / 8 / 8</td><td class='n'>0 / 0 / 0</td><td class='n'>7 of 10</td></tr>
+<tr><td class='m'>a06</td><td>multicycle missing; input delay wrong (protected)</td><td><span class='pill ok'>2 of 2</span></td><td class='n'>1,838</td><td class='n'>51</td><td class='n'><span class='pill warn'>1,253</span></td><td class='n'>278 / 16 / 278 / 267</td><td class='n'>0 / 0 / 0</td><td class='n'>1 of 4</td></tr>
+<tr><td class='m'>a07</td><td>reset false path missing; real setup violations at a tighter clock</td><td><span class='pill ok'>2 of 2</span></td><td class='n'>1,838</td><td class='n'>67</td><td class='n'>3</td><td class='n'>39 / 3 / 3 / 0</td><td class='n'>0 / 0 / 0</td><td class='n'>4 of 4</td></tr>
+<tr><td class='m'>a08</td><td>deep path that misses its proven budget; input delay wrong (protected)</td><td><span class='pill ok'>2 of 2</span></td><td class='n'>2,067</td><td class='n'>133</td><td class='n'><span class='pill warn'>1,454</span></td><td class='n'>276 / 16 / 276 / 276</td><td class='n'>0 / 0 / 0</td><td class='n'>1 of 4</td></tr>
+    </tbody>
+  </table></div>
+  <p class="note">Across all runs 206 of 266 ECO attempts were accepted. An agent's endpoints can stay failing on purpose: paths it classified as constraint bugs get no ECO and clear only when a person approves the proposal or corrects the protected line.</p>
+</section>
+
+<section>
+  <h2>How far this evidence goes</h2>
+  <ul>
+    <li><b>The faults are synthetic and few in kind.</b> Twelve fault types on two small designs, written by the same person who wrote the procedure the agent follows. Real constraint files fail in more ways than these.</li>
+    <li><b>The agent sees the project's rules.</b> The harness shows every agent the project instruction file. It was stripped of benchmark answers before these runs, but it still names the checks the loop has, which hints at what to look for.</li>
+    <li><b>The second seed and the AES design were each run once.</b> Only the original ten scenarios have a repeat.</li>
+    <li><b>One model, one prompt.</b> No other model or wording was tried.</li>
+    <li><b>Physical stage is early.</b> No power grid, no ECO inside a detailed-routed design, and the signoff check covers the ten original scenarios only.</li>
+    <li><b>Hold fixes land with no margin.</b> Where hold was fixed, the worst slack afterwards was 0.7 ps.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>What would make it credible on real designs</h2>
+  <div class="two">
+    <div class="card">
+      <h3>Doable without new data</h3>
+      <ul>
+        <li>Let the gate set aside endpoints that are fully explained by a reported protected-line error, with the evidence recorded, so real fixes are not blocked.</li>
+        <li>Measure hidden paths too: gate with wrong exceptions dropped as well as with proposals applied.</li>
+        <li>Replace the fixed three-rejections stop with one that tells converging patches from thrashing ones.</li>
+        <li>Let the ledger record a real violation whose ECO was rejected.</li>
+        <li>Run ECO and the gates on extracted parasitics. This is the first thing to fix: the loop currently optimises against an estimate that hides hundreds of real violations.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Needs data from outside</h3>
+      <ul>
+        <li>Constraint files and timing reports from taped-out or in-flight blocks, with the history of what was wrong in them. This is the only real test of classification.</li>
+        <li>A commercial library and a signoff-quality flow, to see whether the gates survive multi-corner, on-chip variation and crosstalk.</li>
+        <li>Larger open designs with real multi-clock structure, for scale.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+</main>
+</body>
+</html>

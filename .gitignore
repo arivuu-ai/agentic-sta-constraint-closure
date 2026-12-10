@@ -1,0 +1,11 @@
+.venv/
+build/
+bench/scenarios/
+bench/baseline/
+bench/keys/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+work/
+.claude/worktrees/
+.claude/settings.local.json

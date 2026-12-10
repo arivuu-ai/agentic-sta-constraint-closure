@@ -1,0 +1,17 @@
+# Template: @PARAMS@ @LIB@ @OUT@ @PERIOD_PS@ @CONSTR@ are substituted by the benchmark generator
+read_liberty -lib -ignore_miss_dir -setattr blackbox @LIB@
+read_verilog -Idesigns/aes/rtl designs/aes/rtl/aes_sbox.v designs/aes/rtl/aes_rcon.v designs/aes/rtl/aes_key_expand_128.v designs/aes/rtl/aes_cipher_top.v designs/aes/rtl/crypt_top.v
+@PARAMS@
+hierarchy -check -top crypt_top
+synth -top crypt_top -flatten
+dfflibmap -liberty @LIB@ -dont_use sky130_fd_sc_hd__lpflow* -dont_use sky130_fd_sc_hd__probe*
+abc -liberty @LIB@ -D @PERIOD_PS@ -constr @CONSTR@ -dont_use sky130_fd_sc_hd__lpflow* -dont_use sky130_fd_sc_hd__probe* -dont_use sky130_fd_sc_hd__clkdly* -dont_use sky130_fd_sc_hd__dlygate* -dont_use sky130_fd_sc_hd__dlymetal*
+opt_clean
+hilomap -hicell sky130_fd_sc_hd__conb_1 HI -locell sky130_fd_sc_hd__conb_1 LO
+setundef -zero
+splitnets
+opt_clean -purge
+rename -wire -suffix _reg t:sky130_fd_sc_hd__*df*
+check
+stat -liberty @LIB@
+write_verilog -noattr -noexpr -nohex -nodec @OUT@
