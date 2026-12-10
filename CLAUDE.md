@@ -80,9 +80,10 @@ keep their parasitics.
 - Auto-trim: if the only failing gate is 5 and the newly violating nets feed
   cells the patch upsized, those resize ops are dropped and the patch is
   retried (up to 3 times); dropped ops are reported.
-- `whatif` measures timing with exceptions dropped (`--drop-line`), one line
-  replaced (`--replace-line`, protected lines included) and/or lines added
-  (`--add-line`), in one run. Analysis only; nothing is applied or proposed.
+- `whatif` measures timing with exceptions dropped (`--drop-line`), lines
+  replaced (`--replace-line` with `--with-text`, protected lines included) and/or lines added
+  (`--add-line`), in one run. Each option takes several values and can be repeated.
+  Analysis only; nothing is applied or proposed.
 
 Constraint changes are NEVER accepted on timing numbers. `propose-sdc`
 needs a proof made by the tool: `prove-mcp` PROVEN (formal, Yosys

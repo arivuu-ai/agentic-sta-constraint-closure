@@ -7,6 +7,7 @@ Protected constraints cannot be proposed at all; they are reported as findings.
 import fnmatch
 import hashlib
 import json
+import re
 import time
 from pathlib import Path
 
@@ -48,33 +49,47 @@ def listing(st: dict) -> dict:
                     "kind=exception: timing exceptions; each one needs a justification that can be checked."}
 
 
-def whatif(ws, st: dict, drop: list[int] = (), replace: tuple | None = None, add: list[str] = ()) -> dict:
-    """Timing with the constraints changed for analysis only: exceptions removed, one line replaced
-    (protected lines included), and/or lines added. Nothing is applied or proposed."""
+def _one_command(t: str) -> bool:
+    return bool(t.split()) and "\n" not in t and ";" not in t
+
+
+def whatif(ws, st: dict, drop: list[int] = (), replace: tuple | list | None = None, add: list[str] = ()) -> dict:
+    """Timing with the constraints changed for analysis only: exceptions removed, lines replaced
+    (protected lines included), and/or lines added. Nothing is applied or proposed.
+    `replace` is one (line, text) pair or a list of them."""
     text = (ROOT / st["sdc"]).read_text()
     ents = {e["line"]: e for e in entries(text)}
-    drop, add = list(drop or []), list(add or [])
-    bad = [n for n in drop if n not in ents or ents[n]["kind"] != "exception"]
+    drop, add = list(dict.fromkeys(drop or [])), list(add or [])
+    replace = [replace] if isinstance(replace, tuple) else list(replace or [])
+    exc = [n for n, e in ents.items() if e["kind"] == "exception"]
+    bad = [n for n in drop if n not in exc]
     if bad:
-        raise SdcError(f"lines {bad} are not timing exceptions; --drop-line only removes set_false_path / set_multicycle_path / set_max_delay / set_min_delay")
+        raise SdcError(f"lines {bad} are not timing exceptions; --drop-line only removes set_false_path / set_multicycle_path / "
+                       f"set_max_delay / set_min_delay. Exception lines in this SDC (see `sta-loop sdc`): {exc or 'none'}")
     for t in add:
-        if not t.split() or t.split()[0] not in PROTECTED | EXCEPTIONS:
-            raise SdcError(f"--add-line must be one constraint command, got: {t!r}")
+        if not _one_command(t) or t.split()[0] not in PROTECTED | EXCEPTIONS:
+            raise SdcError(f"--add-line takes one constraint command per value (quote it; repeat the value or the option for more), got: {t!r}")
     lines = text.splitlines()
     gone = {i for n in drop for i in range(ents[n]["line"], ents[n]["last_line"] + 1)}
     change = {"removed": [ents[n]["text"] for n in drop], "added": add}
-    if replace is not None:
-        line, new_text = replace
+    done = []
+    for line, new_text in replace:
         if line not in ents:
-            raise SdcError(f"line {line} is not a constraint line")
+            raise SdcError(f"line {line} is not a constraint line; constraint lines (see `sta-loop sdc`): {sorted(ents)}")
         if line in drop:
             raise SdcError(f"line {line} is both dropped and replaced")
+        if line in [d["line"] for d in done]:
+            raise SdcError(f"line {line} is replaced twice")
         e = ents[line]
-        if not new_text.split() or new_text.split()[0] != e["command"]:
+        if not _one_command(new_text) or new_text.split()[0] != e["command"]:
             raise SdcError(f"the replacement must be the same command ({e['command']}) with different arguments")
         lines[e["line"] - 1] = new_text
         gone |= set(range(e["line"] + 1, e["last_line"] + 1))
-        change["replaced"] = {"line": line, "was": e["text"], "now": new_text}
+        done.append({"line": line, "was": e["text"], "now": new_text})
+    if len(done) == 1:
+        change["replaced"] = done[0]
+    if done:
+        change["replacements"] = done
     if not (drop or add or replace):
         raise SdcError("give --drop-line, --replace-line or --add-line")
     out = W.path(ws) / "whatif"
@@ -88,6 +103,20 @@ def whatif(ws, st: dict, drop: list[int] = (), replace: tuple | None = None, add
     return {"what_if": "analysis only: constraints unchanged, nothing applied or proposed", **change,
             "run_id": rep["run_id"], "headline": R.headline(rep),
             "clusters": [cluster.public(c) | {"slowest_stages_of_worst_path": None} for c in cluster.timing_clusters(rep, nl)][:12]}
+
+
+def _ports_of(text: str) -> list[str] | None:
+    """Port name patterns of a constraint line: [get_ports {a b*}] / [get_ports a] / [all_inputs]. None if it names none."""
+    pats = [p for a, b in re.findall(r"\[get_ports\s+(?:\{([^}]*)\}|([^\]\s]+))\s*\]", text) for p in (a or b).split()]
+    return ["*"] if "[all_inputs]" in text else pats or None
+
+
+def port_drive(text: str, port: str) -> list[dict]:
+    """The set_driving_cell / set_input_transition lines of an SDC that apply to an input port (text match on
+    get_ports patterns; structure only, no numbers are derived)."""
+    return [{"line": e["line"], "text": e["text"]} for e in entries(text)
+            if e["command"] in ("set_driving_cell", "set_input_transition")
+            and any(fnmatch.fnmatchcase(port, p) for p in _ports_of(e["text"]) or [])]
 
 
 def whatif_drop(ws, st: dict, lines: list[int]) -> dict:

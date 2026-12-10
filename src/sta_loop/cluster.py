@@ -77,7 +77,8 @@ def drv_rows(report: dict) -> dict:
     return detail
 
 
-def drv_clusters(report: dict, nl: N.Netlist) -> dict:
+def drv_clusters(report: dict, nl: N.Netlist, port_drive=None) -> dict:
+    """`port_drive(port)` -> the SDC lines that set the drive of an input port (given by the caller)."""
     detail = drv_rows(report)
     nets = {}
     for kind in ("max_slew", "max_capacitance"):
@@ -104,6 +105,11 @@ def drv_clusters(report: dict, nl: N.Netlist) -> dict:
         d["fanout"] = nl.fanout(net)
         d["driver"] = None if drv is None else (f"port {drv[1]}" if drv[0] == "<port>" else f"{drv[0]}/{drv[1]}")
         d["driver_cell"] = nl.cell(drv[0]) if drv and drv[0] != "<port>" else None
+        d["driver_kind"] = "undriven" if drv is None else "input_port" if drv[0] == "<port>" else "cell"
+        if d["driver_kind"] == "input_port":   # driver_cell is null because no cell drives the net, not because of a parsing gap
+            d["driver_port"] = drv[1]
+            if port_drive:
+                d["port_drive_constraints"] = port_drive(drv[1])
     rows = sorted(nets.values(), key=lambda d: (-(d["max_slew_pins"] + d["max_capacitance_pins"]), d["worst_slew_slack_ns"]))
     for i, d in enumerate(rows, 1):
         d["id"] = f"D{i:03d}"
