@@ -69,7 +69,7 @@ discarded and the workspace is unchanged:
    (counted in the guard-band view).
 4. No new hold-violating endpoint and hold WNS not worse at ff. No
    tolerance: a hold failure does not depend on the clock period, so it
-   cannot be recovered by running slower, and this loop has no hold-fixing ECO.
+   cannot be recovered by running slower.
 5. No net that was clean violates max slew / max capacitance, and the total
    number of violating pins does not rise. (New buffer inputs on a net that
    already violated count in the total, not as a new violation.) This must hold
@@ -106,9 +106,19 @@ keep their parasitics.
     gated as before. The ECO record names the views, the finding, the run ids and
     both sets of numbers; `report` lists such ECOs as conditional on a human
     confirming the finding. Constraints in force are never changed.
-- Auto-trim: if the only failing gate is 5 and the newly violating nets feed
-  cells the patch upsized, those resize ops are dropped and the patch is
-  retried (up to 3 times); dropped ops are reported.
+- Rejection account (`src/sta_loop/blame.py`): a rejected result names, per failed gate,
+  the worst endpoints (slack before/after) or nets (pin, value, limit, driver) and the
+  patch ops structurally on them or loading them (`why_rejected_as_submitted`).
+- Retry (auto-trim): when gate 2, 4 or 5 fails, the patch is retried, at most 3 times,
+  each retry through ALL gates unchanged. Ops linked to the failure are left out
+  (a resize loading a net or path that got worse, a buffer or delay cell on it). If
+  nothing links the patch to the failure, it is retried once whole with every cell
+  outside the patch held in place during legalization (normally neighbours are shifted,
+  which re-routes their wires and can move unrelated paths, clock nets included), then
+  in halves. Left-out ops are reported with the reason; no gate is ever relaxed.
+- Budget, enforced by `eco`: an accepted patch costs 1 point, a rejected one 2, of 24;
+  after 5 rejected patches in a row, or with no points left, `eco` refuses to run.
+  Every result and `status` show the budget. A patch refused before it runs costs nothing.
 - `whatif` measures timing with exceptions dropped (`--drop-line`), lines
   replaced (`--replace-line` with `--with-text`, protected lines included) and/or lines added
   (`--add-line`), in one run. Each option takes several values and can be repeated.
@@ -146,7 +156,8 @@ shown to every agent, so it stays free of benchmark answers).
 - `designs/` RTL, Liberty, `synth.ys.in`, `pnr.tcl`, `repair.tcl`, `eco.tcl`
 - `src/sta_loop/` `opensta.py` (tool launch), `synth.py`, `phys.py`, `run.py`
   (STA + parser), `netlist.py` (structure), `ws.py` (workspace),
-  `cluster.py`, `evidence.py`, `formal.py`, `sdc.py`, `eco.py`, `view.py` (gate views), `ledger.py`,
+  `cluster.py`, `evidence.py`, `formal.py`, `sdc.py`, `eco.py`, `view.py` (gate views), `blame.py`
+  (rejection account, retry plan, budget), `ledger.py`,
   `cli.py`
 - `.claude/skills/sta-triage/SKILL.md` the agent procedure
 - `bench/` `seed.py`, `score.py`, `golden/`; generated: `scenarios/`,

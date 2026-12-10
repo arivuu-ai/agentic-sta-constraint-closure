@@ -100,8 +100,9 @@ def _eco(e):
         notes.append("Gates measured with pending proposals " + ", ".join(under["pending_proposals_included"])
                      + " applied for analysis, so a proven constraint bug cannot block a real fix.")
     if trim.get("dropped_count"):
-        notes.append(f"Auto-trim dropped {trim['dropped_count']} resize operation(s) in {trim.get('retries', 0)} retry(ies): "
-                     "their larger input load made an upstream net violate.")
+        notes.append(f"Auto-trim left out {trim['dropped_count']} operation(s) in {trim.get('retries', 0)} retry(ies): "
+                     "they were linked to a failed gate (or were the untried half of a patch nothing could be linked to); "
+                     "the kept operations passed every gate.")
     tol = (gates.get("setup_not_worse") or {}).get("tolerance_used_ns")
     if tol:
         notes.append(f"Used {tol * 1000:.1f} ps of the 30 ps setup tolerance budget.")

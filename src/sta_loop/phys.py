@@ -71,12 +71,13 @@ def repair(db: Path, sdc: Path, out: Path) -> dict:
 ECO_TCL = DESIGN / "eco.tcl"
 
 
-def eco(db: Path, sdc: Path, ops_tcl: Path, out: Path, tag: str) -> dict:
-    """Apply listed resize / buffer operations to a placed design, legalize and re-route."""
+def eco(db: Path, sdc: Path, ops_tcl: Path, out: Path, tag: str, hold: str = "none") -> dict:
+    """Apply listed resize / buffer operations to a placed design, legalize and re-route.
+    hold="all": cells the patch does not resize are not moved by legalization."""
     out.mkdir(parents=True, exist_ok=True)
     log = opensta.run_openroad(ECO_TCL, out / "pnr.log", {
         "PNR_DB": rel(db), "PNR_SDC": rel(sdc), "PNR_LIB": rel(CORNERS[SETUP_CORNER]), "PNR_OUT": rel(out),
-        "ECO_OPS": rel(ops_tcl), "ECO_TAG": tag})
+        "ECO_OPS": rel(ops_tcl), "ECO_TAG": tag, "ECO_HOLD": hold})
     areas = _areas(log)
     return _finish(out, {"kind": "eco", "source_db": rel(db), "area_before": areas[0], "area_after": areas[-1],
                          "ops_log": [ln[6:] for ln in log.splitlines() if ln.startswith("@@ECO ")]})
