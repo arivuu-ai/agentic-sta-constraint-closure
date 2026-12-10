@@ -1,7 +1,15 @@
 """The only module that knows how the EDA tools (OpenSTA, OpenROAD) are launched.
 
-Today: one container per call. A persistent session can replace `run_tcl` later
-without changing callers.
+One container per call and nothing kept between calls: every run reads Liberty, netlist, SDC and parasitics
+afresh, so no run can see another run's constraints. The corners of a run are launched side by side
+(run.side_by_side), which is where the wall-clock of a measurement was cut.
+
+A long-lived OpenSTA session was measured and not built. One corner of the picorv32 design takes about 1.1 s:
+container and process start 0.25 s, Liberty 0.18 s, netlist + link 0.03 s, SDC 0.005 s, SPEF 0.23 s, timing
+update 0.33 s, reports 0.06 s. A live process reset with `sta::clear_sta` gave identical report files for a second
+SDC in 0.7 s, so a session saves at most 0.4 s per corner, only when the same netlist is measured again, and only
+if a daemon outlives each CLI command. This OpenSTA has no command that resets constraints alone, and Tcl
+variables set by one SDC stay visible to the next. Not worth a shared, stateful process.
 """
 import os
 import subprocess
@@ -30,7 +38,11 @@ def docker_cmd(script: Path) -> list[str]:
 def run_tcl(script: Path, log: Path, timeout: int = 900) -> str:
     """Run a Tcl script in OpenSTA, write the full log, return it. Raises on any Tcl error."""
     cmd = docker_cmd(script)
-    proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+    try:
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        log.write_text(f"@@TIMEOUT: OpenSTA did not finish within {timeout} s\n")
+        raise OpenSTAError(f"OpenSTA did not finish within {timeout} s, see {log}") from None
     out = proc.stdout + proc.stderr
     log.write_text(out)
     errors = [ln for ln in out.splitlines() if ln.startswith("Error")]

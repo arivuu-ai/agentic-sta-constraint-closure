@@ -6,9 +6,11 @@ as the difference of two consecutive OpenSTA arrival times.
 """
 import hashlib
 import json
+import os
 import re
 import subprocess
 import time
+from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
 from pathlib import Path
 
@@ -35,7 +37,29 @@ def sha256(path: Path) -> str:
 @lru_cache(maxsize=1)
 def tool_version() -> str:
     cmd = opensta.docker_cmd(Path(BUILD))[:-4] + ["-version"]
-    return subprocess.run(cmd, capture_output=True, text=True, timeout=120).stdout.strip()
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=120).stdout.strip()
+    except subprocess.TimeoutExpired:
+        raise opensta.OpenSTAError("Docker did not start OpenSTA within 120 s (machine overloaded?); run the command again") from None
+
+
+def side_by_side(keys, one, also=None) -> tuple[dict, object]:
+    """({k: one(k)} in the order of `keys`, also()). The corners of a run are independent OpenSTA processes (each reads
+    its own inputs and writes its own script, log and report files; nothing is kept between runs), so they are launched
+    together instead of one after another. A corner whose launch fails is run once more on its own.
+    STA_LOOP_SERIAL=1 restores one process at a time."""
+    if os.environ.get("STA_LOOP_SERIAL") == "1" or len(keys) < 2:
+        return {k: one(k) for k in keys}, also() if also else None
+    with ThreadPoolExecutor(len(keys) + 1) as ex:
+        extra = ex.submit(also) if also else None
+        futs = {k: ex.submit(one, k) for k in keys}
+    out = {}
+    for k in keys:
+        try:
+            out[k] = futs[k].result()
+        except (opensta.OpenSTAError, OSError):
+            out[k] = one(k)
+    return out, extra.result() if extra else None
 
 
 def build_tcl(netlist: Path, sdc: Path, lib: Path, out_dir: Path, top_paths: int, spef: Path | None = None, top: str = TOP) -> str:
@@ -219,9 +243,10 @@ def run(netlist: Path, sdc: Path, out_root: Path = BUILD / "runs", corners=(SETU
     n_sha, s_sha = sha256(netlist), sha256(sdc)
     run_id = f"{label}-{time.strftime('%Y%m%dT%H%M%S')}-{n_sha[:6]}{s_sha[:6]}"
     out_dir = Path(out_root) / run_id
+    per_corner, version = side_by_side(list(corners), lambda c: run_corner(netlist, sdc, c, out_dir / c, top_paths, spef, viol_stages, top), tool_version)
     report = {
         "run_id": run_id,
-        "tool": {"name": "OpenSTA", "version": tool_version(), "image": opensta.IMAGE},
+        "tool": {"name": "OpenSTA", "version": version, "image": opensta.IMAGE},
         "top": top,
         "netlist": {"path": rel(netlist), "sha256": n_sha},
         "sdc": {"path": rel(sdc), "sha256": s_sha},
@@ -229,7 +254,7 @@ def run(netlist: Path, sdc: Path, out_root: Path = BUILD / "runs", corners=(SETU
         "parasitics": {"kind": "global-route estimate (SPEF)", "path": rel(spef), "sha256": sha256(spef)} if spef
         else {"kind": "none (pre-layout netlist, no wire load)"},
         "signoff": {"setup_corner": SETUP_CORNER, "hold_corner": HOLD_CORNER},
-        "corners": {c: run_corner(netlist, sdc, c, out_dir / c, top_paths, spef, viol_stages, top) for c in corners},
+        "corners": per_corner,
     }
     (out_dir / "report.json").write_text(json.dumps(report, indent=1))
     report["report"] = rel(out_dir / "report.json")
