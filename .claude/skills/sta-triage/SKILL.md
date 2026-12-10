@@ -32,11 +32,11 @@ violation disappear by relaxing a constraint is the worst possible outcome.
 | `$S status --ws W` | current timing and what has been done |
 | `$S sdc --ws W` | constraints in force; `kind` marks protected lines and exceptions |
 | `$S clusters --ws W` | violating endpoints grouped into clusters (ids S01.., H01..) and hotspot cells |
-| `$S path --ws W --cluster S01` | stage-by-stage worst path of a cluster |
-| `$S drv --ws W [--top N]` | max-slew / max-capacitance violations grouped by net (default top 30) |
-| `$S whatif --ws W --drop-line N..` | timing with existing exceptions removed (analysis only) |
-| `$S whatif --ws W --replace-line N --with-text "<same command, new args>"` | timing with one line replaced (analysis only, works on protected lines too) |
-| `$S whatif --ws W --add-line "<constraint>"` | timing with a line added (analysis only), e.g. a missing clock relationship; the three what-if options can be combined in one run |
+| `$S path --ws W --cluster S01 [--index K]` | stage-by-stage path of a cluster (K = 0 is the worst; an unknown id or K lists the valid ones) |
+| `$S drv --ws W [--top N]` | max-slew / max-capacitance violations grouped by net (default top 30). `driver_kind` is `cell`, `input_port` or `undriven`; for `input_port` there is no `driver_cell`, and `port_drive_constraints` lists the SDC lines (driving cell / input transition, protected) that set the port's drive |
+| `$S whatif --ws W --drop-line N [N ..]` | timing with existing exceptions removed (analysis only) |
+| `$S whatif --ws W --replace-line N --with-text '<same command, new args>'` | timing with a line replaced (analysis only, works on protected lines too); for several lines give `--replace-line N M --with-text '<new N>' '<new M>'` |
+| `$S whatif --ws W --add-line '<constraint>' ['<constraint>' ..]` | timing with lines added (analysis only), e.g. a missing clock relationship |
 | `$S net --ws W --name N..` | driver, the driver's input nets, fanout and loads of nets (structure only) |
 | `$S check-reset-sync --ws W --port P` | structural proof: P only feeds a reset synchronizer |
 | `$S check-crossing --ws W --cluster S0n` | structural check: cross-clock endpoints are two-flop synchronizers |
@@ -46,6 +46,10 @@ violation disappear by relaxing a constraint is the worst possible outcome.
 | `$S eco --ws W --ops ops.json --reason "..."` | apply a resize / buffer / hold-delay patch; kept only if all gates pass |
 | `$S finding --ws W --json f.json` | record a classified finding |
 | `$S report --ws W` | final report |
+
+`whatif` syntax: every option takes one or more values and may also be repeated (`--drop-line 28 29` equals
+`--drop-line 28 --drop-line 29`); each constraint text is one quoted shell word; all options given in one
+command are measured together in ONE run. Line numbers are those printed by `sdc`.
 
 Cluster ids belong to one run. After an accepted ECO, run `clusters` again.
 Register names for `prove-mcp` are the flop names of the netlist without bit index or

@@ -1,5 +1,6 @@
 import argparse
 import json
+import subprocess
 import sys
 from pathlib import Path
 
@@ -60,6 +61,26 @@ def _clusters(st):
     return rep, nl, cluster.timing_clusters(rep, nl)
 
 
+def _cluster(rep, cl, cid):
+    c = next((c for c in cl if c["id"] == cid), None)
+    if c is None:
+        ids = [c["id"] for c in cl]
+        raise W.WsError(f"no cluster {cid} in run {rep['run_id']}; " + (f"valid ids: {' '.join(ids)}" if ids else "this run has no violating clusters")
+                        + " (ids belong to one run: list them with `sta-loop clusters`)")
+    return c
+
+
+def _nonneg(s):
+    if int(s) < 0:
+        raise argparse.ArgumentTypeError(f"must be 0 or more, got {s}")
+    return int(s)
+
+
+def _port_drive(st):
+    text = (ROOT / st["sdc"]).read_text()
+    return lambda port: sdc.port_drive(text, port)
+
+
 def cmd_clusters(a):
     st = W.load(a.ws)
     rep, nl, cl = _clusters(st)
@@ -71,9 +92,9 @@ def cmd_clusters(a):
 def cmd_path(a):
     st = W.load(a.ws)
     rep, nl, cl = _clusters(st)
-    c = next((c for c in cl if c["id"] == a.cluster), None)
-    if c is None:
-        raise W.WsError(f"no cluster {a.cluster} in run {rep['run_id']}")
+    c = _cluster(rep, cl, a.cluster)
+    if a.index >= len(c["_paths"]):
+        raise W.WsError(f"cluster {a.cluster} has {len(c['_paths'])} paths; --index must be 0..{len(c['_paths']) - 1} (0 = worst)")
     p = c["_paths"][a.index]
     for s in p["stages"]:
         s["fanout"] = nl.fanout(s["net"]) if s["net"] and s["load_pf"] is not None else None
@@ -83,7 +104,7 @@ def cmd_path(a):
 def cmd_drv(a):
     st = W.load(a.ws)
     rep = W.report_of(st)
-    d = cluster.drv_clusters(rep, netlist.read(ROOT / st["current"]["netlist"]))
+    d = cluster.drv_clusters(rep, netlist.read(ROOT / st["current"]["netlist"]), _port_drive(st))
     d["nets"] = d["nets"][:a.top]
     out({"run_id": rep["run_id"]} | d)
 
@@ -93,24 +114,27 @@ def cmd_sdc(a):
 
 
 def cmd_whatif(a):
-    if (a.replace_line is None) != (a.with_text is None):
-        raise sdc.SdcError("--replace-line and --with-text go together")
-    out(sdc.whatif(a.ws, W.load(a.ws), drop=a.drop_line or [],
-                   replace=None if a.replace_line is None else (a.replace_line, a.with_text), add=a.add_line or []))
+    flat = lambda v: [x for grp in v or [] for x in grp]
+    lines, texts = flat(a.replace_line), flat(a.with_text)
+    if len(lines) != len(texts):
+        raise sdc.SdcError(f"--replace-line and --with-text go together, one text per line: got {len(lines)} line(s) and {len(texts)} text(s)")
+    out(sdc.whatif(a.ws, W.load(a.ws), drop=flat(a.drop_line), replace=list(zip(lines, texts)), add=flat(a.add_line)))
 
 
 def cmd_net(a):
     st = W.load(a.ws)
     nl = netlist.read(ROOT / st["current"]["netlist"])
-    res = []
+    res, drive = [], _port_drive(st)
     for n in a.name:
         if n not in nl.driver and n not in nl.loads:
-            res.append({"net": n, "error": "no such net in the current netlist"})
+            bits = sorted(x for x in set(nl.driver) | set(nl.loads) if x.startswith(n + "["))
+            res.append({"net": n, "error": "no such net in the current netlist"
+                        + (f"; it is a bus, name one bit: {' '.join(bits[:4])}{' ..' if len(bits) > 4 else ''}" if bits else "")})
             continue
         d = nl.driver.get(n)
         row = {"net": n, "fanout": nl.fanout(n), "loads": [{"instance": i, "pin": p, "cell": nl.cell(i)} for i, p in nl.loads.get(n, [])][:a.loads]}
         if d is None or d[0] == "<port>":
-            row["driver"] = {"port": d[1]} if d else None
+            row["driver"] = {"port": d[1], "port_drive_constraints": drive(d[1])} if d else None
         else:
             pins = netlist.libinfo()[nl.cell(d[0])]["pins"]
             row["driver"] = {"instance": d[0], "pin": d[1], "cell": nl.cell(d[0]),
@@ -131,17 +155,29 @@ def _register(ws, st, kind, result):
     return {"proof_id": pid} | result
 
 
+def _brief(res, keys, n=20):
+    """Long lists are printed cut to `n` items with their total; the proof file keeps them whole."""
+    for k in keys:
+        if len(res.get(k) or []) > n:
+            res = res | {k: res[k][:n], f"{k}_total": len(res[k]), "truncated": f"lists cut to {n} items; full result in work/<ws>/proofs/{res['proof_id']}/result.json"}
+    return res
+
+
 def cmd_check_reset_sync(a):
     st = W.load(a.ws)
-    out(_register(a.ws, st, "reset_synchronizer", evidence.reset_synchronizer(netlist.read(ROOT / st["current"]["netlist"]), a.port)))
+    nl = netlist.read(ROOT / st["current"]["netlist"])
+    if a.port not in nl.ports:   # a typo is not evidence: no proof is recorded
+        ins = sorted(p for p, d in nl.ports.items() if d == "input")
+        bits = [p for p in ins if p.startswith(a.port + "[")]
+        raise W.WsError(f"no port {a.port} in the current netlist; " + (f"it is a bus, name one bit: {' '.join(bits[:4])} .." if bits else
+                        f"input ports: {' '.join(dict.fromkeys(p.split('[')[0] + ('[*]' if '[' in p else '') for p in ins))}"))
+    out(_brief(_register(a.ws, st, "reset_synchronizer", evidence.reset_synchronizer(nl, a.port)), ("reasons", "through_buffers_or_inverters")))
 
 
 def cmd_check_crossing(a):
     st = W.load(a.ws)
     rep, nl, cl = _clusters(st)
-    c = next((c for c in cl if c["id"] == a.cluster), None)
-    if c is None:
-        raise W.WsError(f"no cluster {a.cluster} in run {rep['run_id']}")
+    c = _cluster(rep, cl, a.cluster)
     res = evidence.crossing_synchronizers(nl, [p["endpoint"] for p in c["_paths"]])
     out(_register(a.ws, st, "crossing_synchronizers", res | {"cluster": a.cluster, "run_id": rep["run_id"]}))
 
@@ -245,21 +281,34 @@ def main(argv=None):
     i.add_argument("--ws")
     add("status", cmd_status, "current timing and what has been done")
     c = add("clusters", cmd_clusters, "violating paths grouped into clusters, plus hotspot cells")
-    c.add_argument("--top", type=int, default=40)
+    c.add_argument("--top", type=_nonneg, default=40)
     p = add("path", cmd_path, "stage-by-stage detail of a path in a cluster")
     p.add_argument("--cluster", required=True)
-    p.add_argument("--index", type=int, default=0, help="0 = worst path of the cluster")
+    p.add_argument("--index", type=_nonneg, default=0, help="0 = worst path of the cluster")
     d = add("drv", cmd_drv, "max-slew / max-capacitance violations grouped by net")
-    d.add_argument("--top", type=int, default=30, help="number of nets to list (use a large number for all)")
+    d.add_argument("--top", type=_nonneg, default=30, help="number of nets to list (use a large number for all)")
     add("sdc", cmd_sdc, "list the constraints in force, marking protected ones and exceptions")
-    w = add("whatif", cmd_whatif, "timing with existing timing exceptions removed (analysis only)")
-    w.add_argument("--drop-line", type=int, nargs="+", help="remove these timing exceptions")
-    w.add_argument("--replace-line", type=int, help="replace one constraint line (any kind) with --with-text")
-    w.add_argument("--with-text")
-    w.add_argument("--add-line", action="append", help="add one constraint line (repeatable); the options can be combined")
+    w = add("whatif", cmd_whatif, "timing with constraints dropped / replaced / added (analysis only)")
+    w.description = ("Timing under changed constraints, for analysis only; nothing is applied or proposed. Line numbers are those of "
+                     "`sta-loop sdc`. Every option takes one or more values and may be given more than once; all of them combine into ONE run.")
+    w.formatter_class = argparse.RawDescriptionHelpFormatter
+    w.epilog = """examples (quote every constraint text as ONE shell word):
+  whatif --ws W --drop-line 28 29                      same as  --drop-line 28 --drop-line 29
+  whatif --ws W --replace-line 8 --with-text 'set_clock_uncertainty -setup 0.25 [get_clocks clk]'
+  whatif --ws W --replace-line 8 9 --with-text '<new line 8>' '<new line 9>'
+  whatif --ws W --add-line '<constraint 1>' '<constraint 2>'     same as  --add-line '<constraint 1>' --add-line '<constraint 2>'
+  whatif --ws W --drop-line 28 --replace-line 8 --with-text '<new line 8>' --add-line '<constraint>'     all in one run"""
+    w.add_argument("--drop-line", type=int, nargs="+", action="append", metavar="N",
+                   help="remove these timing exceptions (set_false_path / set_multicycle_path / set_max_delay / set_min_delay lines only)")
+    w.add_argument("--replace-line", type=int, nargs="+", action="append", metavar="N",
+                   help="replace constraint lines of any kind, protected included; the k-th line gets the k-th --with-text")
+    w.add_argument("--with-text", nargs="+", action="append", metavar="'TEXT'",
+                   help="replacement text, one quoted value per --replace-line; it must be the same command with new arguments")
+    w.add_argument("--add-line", nargs="+", action="append", metavar="'TEXT'",
+                   help="add constraint lines, each value one whole quoted command")
     n = add("net", cmd_net, "driver, driver input nets and loads of nets in the current netlist (structure only)")
     n.add_argument("--name", nargs="+", required=True)
-    n.add_argument("--loads", type=int, default=20, help="number of loads to list per net")
+    n.add_argument("--loads", type=_nonneg, default=20, help="number of loads to list per net")
     x = add("check-reset-sync", cmd_check_reset_sync, "structural check: does this port only feed a reset synchronizer?")
     x.add_argument("--port", required=True)
     x = add("check-crossing", cmd_check_crossing, "structural check: are the endpoints of a cross-clock cluster two-flop synchronizers?")
@@ -298,6 +347,9 @@ def main(argv=None):
     except BrokenPipeError:   # output piped into `head`: not an error
         sys.stderr.close()
         sys.exit(0)
+    except (OSError, json.JSONDecodeError, subprocess.TimeoutExpired) as e:   # missing or malformed --ops / --json file; stalled Docker
+        out({"error": type(e).__name__, "message": str(e)})
+        sys.exit(2)
 
 
 if __name__ == "__main__":

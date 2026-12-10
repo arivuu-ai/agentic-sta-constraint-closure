@@ -17,7 +17,8 @@ Also built: hold-fixing ECO (`hold_delay`), a signoff check (`sta-loop signoff`:
 detailed route + extracted parasitics, re-timed), a two-pass tool-repair baseline
 (setup corner, then hold corner), a second design (`designs/aes`, top `crypt_top`),
 a transcript audit (`bench/audit.py`).
-Not built: ECO inside the detailed-routed design, a persistent STA session.
+Not built: ECO inside the detailed-routed design, a persistent STA session (measured: it would save at most
+0.4 s per corner of a 1.1 s run; see `src/sta_loop/opensta.py`).
 Known limits (measured, see `docs/results/`): the gates use global-route parasitics, and
 design-rule results do not hold after detailed route; the gate view cannot set aside
 endpoints caused by an error on a protected line; paths hidden by an exception in force
@@ -28,7 +29,8 @@ are not gated.
   tick-gated calibration/trim block + two-flop crossings to `clk_slow`.
 - Tools: Yosys via `yowasp-yosys` in `.venv`; OpenSTA 3.2.0 in Docker image
   `openroad/opensta`; OpenROAD in `openroad/orfs`. Both are launched only
-  from `src/sta_loop/opensta.py`.
+  from `src/sta_loop/opensta.py`. Each measurement starts fresh tool processes (no state is
+  kept between runs); the two corners run side by side (`STA_LOOP_SERIAL=1`: one at a time).
 - Library: Sky130 HD. Setup signoff at ss_100C_1v60, hold at ff_n40C_1v95.
 - Physical stage: placed, clock tree built, global-routed. Parasitics are a
   global-route estimate (SPEF), clocks are propagated. No detailed route, no
@@ -80,9 +82,10 @@ keep their parasitics.
 - Auto-trim: if the only failing gate is 5 and the newly violating nets feed
   cells the patch upsized, those resize ops are dropped and the patch is
   retried (up to 3 times); dropped ops are reported.
-- `whatif` measures timing with exceptions dropped (`--drop-line`), one line
-  replaced (`--replace-line`, protected lines included) and/or lines added
-  (`--add-line`), in one run. Analysis only; nothing is applied or proposed.
+- `whatif` measures timing with exceptions dropped (`--drop-line`), lines
+  replaced (`--replace-line` with `--with-text`, protected lines included) and/or lines added
+  (`--add-line`), in one run. Each option takes several values and can be repeated.
+  Analysis only; nothing is applied or proposed.
 
 Constraint changes are NEVER accepted on timing numbers. `propose-sdc`
 needs a proof made by the tool: `prove-mcp` PROVEN (formal, Yosys
