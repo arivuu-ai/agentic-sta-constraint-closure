@@ -59,7 +59,7 @@ an `unjustified_exception` finding citing its what-if run is recorded.
 - The loop never edits constraints and never runs `sta-loop approve`.
 
 ## Acceptance gates (`src/sta_loop/eco.py`)
-An ECO patch (resize, buffer tree, hold delay cells) is kept only if ALL hold; otherwise it is
+An ECO patch (resize, buffer tree, repeater, hold delay cells) is kept only if ALL hold; otherwise it is
 discarded and the workspace is unchanged:
 1. Every listed operation applied.
 2. Setup not worse at ss: no passing endpoint may start failing. An endpoint
@@ -76,10 +76,15 @@ discarded and the workspace is unchanged:
    in two views: the plain global-route estimate and the guard band.
 6. Function preserved: with buffers removed, every cell keeps its logic
    function and the same source on every input, and every output port the
-   same source. Resize targets must have identical pins and Liberty function.
+   same source (ports connected by `assign` included). Resize targets must
+   have identical pins and Liberty function.
 Before running, a patch is refused if it touches the clock network or
-changes a cell's function. ECO re-routes incrementally so untouched nets
-keep their parasitics.
+changes a cell's function. The tool then looks up every name of the patch
+before it edits anything; a name it cannot find refuses the patch (no record,
+no budget cost). ECO re-routes incrementally so untouched nets keep their parasitics.
+- Ops: `resize`; `buffer_net` (splits a net's loads, max_fanout >= 2); `repeater`
+  (one buffer directly after a net's driver, in front of all it feeds, output port
+  included: for nets too small to split); `hold_delay`.
 - Guard band (`run.DRV_GUARD_CAP_SCALE`, one constant): the global-route estimate
   under-states wire capacitance compared with extraction after detailed route, so
   design rules are also measured by OpenSTA with every wire capacitance of the
@@ -92,10 +97,13 @@ keep their parasitics.
   block a real fix. The record also keeps timing under the constraints in force.
 - Findings extend the gate view (`src/sta_loop/view.py`). Only the `whatif` runs a
   recorded finding cites are used, never its text; `status` shows what is in effect.
-  - Suspect exception: the exception lines that the what-if runs of an
-    `unjustified_exception` finding dropped or replaced are removed in a second view,
-    and gates 2 and 4 must hold there as well (an improvement there counts for gate 3).
-    An ECO cannot worsen a path such a line hides.
+  - Suspect exception: a second view treats the exception lines of an
+    `unjustified_exception` finding as its cited what-if run did: a line the run
+    dropped is removed, a line the run replaced carries the replacement text (the
+    constraint the finding argues for). If cited runs treat a line differently, the
+    alternative that is stricter on the unpatched design is used and the record says
+    so. Gates 2 and 4 must hold there as well (an improvement there counts for gate 3).
+    An ECO cannot worsen a path such a line hides; the base view always gates too.
   - Set-aside: a `constraint_bug_protected` finding citing a `whatif --replace-line`
     run that changes only the value on one protected line (clock, uncertainty,
     latency, I/O delay, transition, load, or the variable holding the value) sets
@@ -108,14 +116,20 @@ keep their parasitics.
     confirming the finding. Constraints in force are never changed.
 - Rejection account (`src/sta_loop/blame.py`): a rejected result names, per failed gate,
   the worst endpoints (slack before/after) or nets (pin, value, limit, driver) and the
-  patch ops structurally on them or loading them (`why_rejected_as_submitted`).
+  patch ops structurally on them or loading them (`why_rejected_as_submitted`). They are
+  taken from the view the gate failed in (base view, flagged view, set-aside endpoints,
+  plain estimate, guard band), and each names its view.
+- `current_netlist` in an ECO result and in `status` is the design in force. After an
+  accepted retry it is under `eco/E0x/trimN/`; `eco/E0x/netlist.v` is then the rejected
+  patch as submitted.
 - Retry (auto-trim): when gate 2, 4 or 5 fails, the patch is retried, at most 3 times,
   each retry through ALL gates unchanged. Ops linked to the failure are left out
   (a resize loading a net or path that got worse, a buffer or delay cell on it). If
   nothing links the patch to the failure, it is retried once whole with every cell
   outside the patch held in place during legalization (normally neighbours are shifted,
   which re-routes their wires and can move unrelated paths, clock nets included), then
-  in halves. Left-out ops are reported with the reason; no gate is ever relaxed.
+  in halves (halves also when every op is linked). Left-out ops are reported with the
+  reason; no gate is ever relaxed.
 - Budget, enforced by `eco`: an accepted patch costs 1 point, a rejected one 2, of 24;
   after 5 rejected patches in a row, or with no points left, `eco` refuses to run.
   Every result and `status` show the budget. A patch refused before it runs costs nothing.

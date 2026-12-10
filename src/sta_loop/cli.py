@@ -48,7 +48,9 @@ def cmd_init(a):
 
 def cmd_status(a):
     st = W.load(a.ws)
-    out({"workspace": st["workspace"], "design_revision": st["current"]["seq"], "sdc": st["sdc"], "timing": W.headline(st),
+    out({"workspace": st["workspace"], "design_revision": st["current"]["seq"], "current_netlist": st["current"]["netlist"],
+         "current_netlist_note": "the design in force; an ECO directory's own netlist.v can be a rejected attempt (the kept retry is under trimN/)",
+         "sdc": st["sdc"], "timing": W.headline(st),
          "eco": [{"id": e["id"], "accepted": e["accepted"]} for e in st["eco"]], "eco_budget": blame.budget(st["eco"]),
          "proofs": [{"id": p["id"], "kind": p["kind"], "verdict": p["verdict"]} for p in st["proofs"]],
          "proposals": [{"id": p["id"], "status": p["status"]} for p in st["proposals"]],
@@ -136,7 +138,8 @@ def cmd_net(a):
                         + (f"; it is a bus, name one bit: {' '.join(bits[:4])}{' ..' if len(bits) > 4 else ''}" if bits else "")})
             continue
         d = nl.driver.get(n)
-        row = {"net": n, "fanout": nl.fanout(n), "loads": [{"instance": i, "pin": p, "cell": nl.cell(i)} for i, p in nl.loads.get(n, [])][:a.loads]}
+        row = {"net": n, "fanout": nl.fanout(n), "loads": [{"instance": i, "pin": p, "cell": nl.cell(i)} for i, p in nl.loads.get(n, [])][:a.loads],
+               "output_ports": nl.out_ports(n)}
         if d is None or d[0] == "<port>":
             row["driver"] = {"port": d[1], "port_drive_constraints": drive(d[1])} if d else None
         else:
@@ -145,7 +148,9 @@ def cmd_net(a):
                              "input_nets": {p: {"net": x, "fanout": nl.fanout(x)} for p, x in nl.insts[d[0]][1].items()
                                             if pins.get(p, {}).get("dir") == "input"}}
         res.append(row)
-    out({"netlist": st["current"]["netlist"], "note": "structure only; no timing numbers", "nets": res})
+    out({"netlist": st["current"]["netlist"], "design_revision": st["current"].get("seq"),
+         "note": "structure only; no timing numbers. This is the design in force: accepted ECOs are in it, rejected patches and operations "
+                 "a retry left out are not. fanout counts cell inputs; output_ports are loads too", "nets": res})
 
 
 def _register(ws, st, kind, result):
@@ -329,7 +334,8 @@ def main(argv=None):
     h.add_argument("--proposal", required=True)
     h.add_argument("--approved-by", required=True)
     e = add("eco", cmd_eco, "apply a resize / buffer patch; kept only if every gate passes")
-    e.add_argument("--ops", required=True, help="JSON file: list of {op: resize, instance, cell} / {op: buffer_net, net, cell, max_fanout} / {op: hold_delay, pin, cell, count}")
+    e.add_argument("--ops", required=True, help="JSON file: list of {op: resize, instance, cell} / {op: buffer_net, net, cell, max_fanout} / "
+                   "{op: repeater, net, cell, position} / {op: hold_delay, pin, cell, count}")
     e.add_argument("--reason", required=True)
     e.add_argument("--no-trim", action="store_true", help="do not retry with the operations linked to a failed gate left out")
     v = add("variants", cmd_variants, "drive-strength variants of a library cell (valid resize targets)", ws=False)

@@ -71,6 +71,10 @@ def repair(db: Path, sdc: Path, out: Path) -> dict:
 ECO_TCL = DESIGN / "eco.tcl"
 
 
+class Unresolved(opensta.OpenSTAError):
+    """The tool could not find a cell, net or pin a patch names. Found before any edit: nothing was changed."""
+
+
 def eco(db: Path, sdc: Path, ops_tcl: Path, out: Path, tag: str, hold: str = "none") -> dict:
     """Apply listed resize / buffer operations to a placed design, legalize and re-route.
     hold="all": cells the patch does not resize are not moved by legalization."""
@@ -78,6 +82,9 @@ def eco(db: Path, sdc: Path, ops_tcl: Path, out: Path, tag: str, hold: str = "no
     log = opensta.run_openroad(ECO_TCL, out / "pnr.log", {
         "PNR_DB": rel(db), "PNR_SDC": rel(sdc), "PNR_LIB": rel(CORNERS[SETUP_CORNER]), "PNR_OUT": rel(out),
         "ECO_OPS": rel(ops_tcl), "ECO_TAG": tag, "ECO_HOLD": hold})
+    bad = [ln[18:] for ln in log.splitlines() if ln.startswith("@@ECO UNRESOLVED ")]
+    if bad:
+        raise Unresolved("; ".join(bad[:20]) + (f" .. ({len(bad)} in all)" if len(bad) > 20 else ""))
     areas = _areas(log)
     return _finish(out, {"kind": "eco", "source_db": rel(db), "area_before": areas[0], "area_after": areas[-1],
                          "ops_log": [ln[6:] for ln in log.splitlines() if ln.startswith("@@ECO ")]})

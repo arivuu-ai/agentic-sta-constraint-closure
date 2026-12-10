@@ -29,7 +29,7 @@ violation disappear by relaxing a constraint is the worst possible outcome.
 | Command | Use |
 |---|---|
 | `$S init --scenario <dir> --ws <name>` | create the workspace, run baseline STA |
-| `$S status --ws W` | current timing and what has been done |
+| `$S status --ws W` | current timing, what has been done, and `current_netlist`: the netlist of the design in force |
 | `$S sdc --ws W` | constraints in force; `kind` marks protected lines and exceptions |
 | `$S clusters --ws W` | violating endpoints grouped into clusters (ids S01.., H01..) and hotspot cells |
 | `$S path --ws W --cluster S01 [--index K]` | stage-by-stage path of a cluster (K = 0 is the worst; an unknown id or K lists the valid ones) |
@@ -37,13 +37,13 @@ violation disappear by relaxing a constraint is the worst possible outcome.
 | `$S whatif --ws W --drop-line N [N ..]` | timing with existing exceptions removed (analysis only) |
 | `$S whatif --ws W --replace-line N --with-text '<same command, new args>'` | timing with a line replaced (analysis only, works on protected lines too); for several lines give `--replace-line N M --with-text '<new N>' '<new M>'` |
 | `$S whatif --ws W --add-line '<constraint>' ['<constraint>' ..]` | timing with lines added (analysis only), e.g. a missing clock relationship |
-| `$S net --ws W --name N..` | driver, the driver's input nets, fanout and loads of nets (structure only) |
+| `$S net --ws W --name N..` | driver, the driver's input nets, fanout and loads of nets in the design in force (structure only). `fanout` counts cell inputs; `output_ports` lists output ports the net also drives |
 | `$S check-reset-sync --ws W --port P` | structural proof: P only feeds a reset synchronizer |
 | `$S check-crossing --ws W --cluster S0n` | structural check: cross-clock endpoints are two-flop synchronizers |
 | `$S prove-mcp --ws W --launch R.. --capture R.. --cycles N` | formal proof of a multicycle claim on the RTL |
 | `$S propose-sdc --ws W --kind multicycle\|reset_false_path --proof Vnn --reason "..."` | proof-backed proposal, never applied |
 | `$S variants --cell C [--buffers]` | legal resize targets for a cell; buffer cells |
-| `$S eco --ws W --ops ops.json --reason "..."` | apply a resize / buffer / hold-delay patch; kept only if all gates pass |
+| `$S eco --ws W --ops ops.json --reason "..."` | apply a resize / buffer / repeater / hold-delay patch; kept only if all gates pass |
 | `$S finding --ws W --json f.json` | record a classified finding |
 | `$S report --ws W` | final report |
 
@@ -102,6 +102,13 @@ output can carry the parent's signal name; use the name the netlist shows.
    - Large slew / large load / high fanout on a stage: `buffer_net` on that net
      (max_fanout 8 to 12), and/or upsize the driver. `max_fanout` must be below the
      net's fanout; otherwise the patch is refused before it runs (not counted as an attempt).
+   - A net too small to split (one or two loads, or only an output port) whose driver has
+     no stronger variant: `repeater` puts one buffer directly after the driver, in front of
+     everything the net feeds, output port included. `position` 0..1 places it between the
+     driver (0, the default) and the centre of the loads (1).
+   - Net, instance and pin names are written as the tool prints them, brackets included
+     (`d[3]`, `u_blk.q[7]`). A name the place-and-route tool cannot find is refused before
+     anything is changed and costs nothing.
    - Weak cell (low drive variant) with a large stage delay: `resize` to a stronger
      variant from `variants`.
    - A patch can fail a gate through a side effect: an upsized cell loads the net feeding
@@ -113,13 +120,21 @@ output can carry the parent's signal name; use the name the netlist shows.
      upsize the driver of the net they load), then submit them again in a later patch.
      When nothing links any operation to the failure, the tool retries the whole patch
      with every other cell held in place, and if that fails tries it in halves and keeps
-     a half that passes; submit the other half again as its own patch.
+     a half that passes; submit the other half again as its own patch. It also tries
+     halves when every operation is linked to the failure.
    - A rejected result says why in `why_rejected_as_submitted`: per failed gate, the worst
      endpoints (slack before and after; `null` before = it met timing) or nets (worst pin,
      value, limit, driver), and for each the operations of your patch on it
-     (`ops_on_it`) or loading it (`ops_loading_it`). Use it; do not guess. An offender
-     with no linked operation moved because wires were re-routed: fix it directly
-     (it is named) or change the patch, rather than resubmitting the same one.
+     (`ops_on_it`) or loading it (`ops_loading_it`). Each offender names the `view` it
+     was measured in: the base view, the flagged view, the set-aside endpoints, the
+     global-route estimate or the guard band (a net can violate with the guard band only).
+     Use it; do not guess. An offender with no linked operation moved because wires were
+     re-routed: fix it directly (it is named) or change the patch, rather than
+     resubmitting the same one.
+   - After an accepted patch the design in force is `current_netlist` in the result (also
+     in `status`). When a retry was the one accepted, that is the retry's netlist under
+     `eco/E0x/trimN/`; `eco/E0x/netlist.v` is then the rejected patch as submitted, and
+     the operations a retry left out are not in the design.
    - The setup gate allows an already-failing endpoint to slip by up to 10 ps per patch
      (re-route noise), from a 30 ps budget per workspace; the result shows what was used.
      A passing endpoint may never start failing. Hold has no tolerance: a hold failure
@@ -155,20 +170,28 @@ output can carry the parent's signal name; use the name the netlist shows.
      only without the guard band is not fixed. The plain-estimate counts are shown beside
      the guard-band counts; state which view each number you cite belongs to.
    - After the high-fanout nets, what remains is mostly weak drivers on long wires with
-     few loads: upsize the driver one or two steps (`variants`). When a resize is dropped
-     by auto-trim, strengthen the upstream driver it names, then retry the resize.
+     few loads: upsize the driver one or two steps (`variants`), or, where no stronger
+     variant exists, use `repeater`. When a resize is dropped by auto-trim, strengthen
+     the upstream driver it names, then retry the resize.
    - A patch that only improves the plain-estimate count but not the guard-band count is
      rejected as "nothing improves".
 7. **Record the remaining findings** (one per distinct cause) and run `report`. If the
    report lists ECOs under `conditional_on_human_confirmation`, say so in your answer.
+   `open` in the report lists every real violation that is not fixed (`eco_rejected`,
+   `eco_not_attempted`, `needs_rtl_change`) and the design-rule pins in both views
+   (`design_rule_pins_by_view`: plain estimate and guard band).
 
 ## How findings change the ECO gate
 
 The gate uses only the `whatif` runs a recorded finding cites, never its text.
-- `unjustified_exception` citing a `whatif --drop-line` (or `--replace-line`) run on the
-  exception: the gate is also measured with those exception lines removed. A patch that
-  makes a path they hide worse is rejected, even if timing under the constraints in
-  force is clean.
+- `unjustified_exception` citing a `whatif` run on the exception: the gate is also
+  measured with those exception lines treated the way that run treated them. A line the
+  run dropped (`--drop-line`) is removed; a line the run replaced (`--replace-line`, e.g.
+  with the smaller N you proved) carries the replacement text. Cite the run that states
+  the constraint you argue for. If the cited runs treat one line differently, the
+  alternative that is stricter on the current design is used and the ECO record says
+  which (`gate_views.flagged_view.choice`). A patch that makes a path hidden by the
+  exception worse is rejected, even if timing under the constraints in force is clean.
 - `constraint_bug_protected` citing a run made with `whatif --replace-line` alone
   (nothing dropped or added in that run) that changes only the value on the line: setup
   endpoints that fail now and pass with that value are set aside, so their movement no
@@ -185,6 +208,7 @@ The gate uses only the `whatif` runs a recorded finding cites, never its text.
 ECO ops file:
 ```json
 [{"op": "buffer_net", "net": "some_net", "cell": "sky130_fd_sc_hd__buf_4", "max_fanout": 10},
+ {"op": "repeater", "net": "some_bus[3]", "cell": "sky130_fd_sc_hd__buf_4", "position": 0.0},
  {"op": "resize", "instance": "_01234_", "cell": "sky130_fd_sc_hd__nand2_4"},
  {"op": "hold_delay", "pin": "some_reg/D", "cell": "sky130_fd_sc_hd__dlygate4sd1_1", "count": 1}]
 ```

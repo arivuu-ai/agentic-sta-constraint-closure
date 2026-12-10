@@ -458,3 +458,149 @@ def test_design_rule_gate_is_enforced_in_the_guard_band_view_too(tmp_path):
     # Runs without the guard band (older workspaces): the estimate decides, as before.
     g = g5(rep(["g1/Y"]), rep([]))
     assert g["something_improves"]["pass"] and g["no_new_design_rule_violations"]["guard_band"] is None
+
+
+def test_flagged_view_uses_the_text_the_cited_what_if_run_used(tmp_path, monkeypatch):
+    """A suspect exception is removed in the flagged view only if the cited run dropped it; a run that replaced it gives its text.
+    Runs that disagree: the alternative that is stricter on the unpatched design, and the record says so."""
+    mcp = lambda n: f"set_multicycle_path {n} -setup -from [get_cells x*] -to [get_cells y*]"
+    sub = lambda i, t: (lambda b: b[:i] + [t] + b[i + 1:])
+    st, view = _view_ws(tmp_path, monkeypatch, {"drop": lambda b: b[:6], "mcp2": sub(6, mcp(2)), "mcp3": sub(6, mcp(3))})
+    monkeypatch.setattr(view.W, "path", lambda ws: tmp_path / "w")
+
+    def pre(ws, st_, files, sdc, label):       # stand-in for OpenSTA: one path that needs 2.5 cycles of 10 ns
+        n = next((int(ln.split()[1]) for ln in sdc.read_text().splitlines() if ln.startswith("set_multicycle_path")), 1)
+        slack = round(10.0 * n - 25.0, 3)
+        head = {"wns_ns": min(slack, 0.0), "tns_ns": min(slack, 0.0), "worst_slack_ns": slack, "failing_endpoints": int(slack < 0), "failing_by_group": {}}
+        ok = {"wns_ns": 0.0, "tns_ns": 0.0, "worst_slack_ns": 0.1, "failing_endpoints": 0, "failing_by_group": {}}
+        return {"run_id": f"pre-mcp{n}", "corners": {"ss": {"setup": head, "check_setup": [], "warnings": [],
+                                                           "drv": {k: {"violating_pins": 0} for k in ("max_slew", "max_capacitance", "max_fanout")}},
+                                                    "ff": {"hold": ok}}}
+    monkeypatch.setattr(view, "_pre", pre)
+    monkeypatch.setattr(view, "rel", str)
+    X = "unjustified_exception"
+
+    def flagged(*runs):
+        x = view.prepare("w", st | {"findings": [_finding(i, X, [r]) for i, r in enumerate(runs, 1)]}, {}, {}, "E01")
+        return x, x["sdc"].read_text(), x["suspect_exception_lines"][0]
+    x, text, line = flagged("mcp2")                                # replaced by a (proven) smaller multicycle: gate against that, not single-cycle
+    assert mcp(2) in text and mcp(4) not in text and x["pre"]["run_id"] == "pre-mcp2"
+    assert line["in_flagged_view"] == "replaced" and line["replaced_by"] == mcp(2) and "flagged_choice" not in x
+    assert text.index(mcp(2)) < text.index("# gate view only") and "set_false_path -from [get_ports rst]" in text   # in place; other lines kept
+    x, text, line = flagged("drop")                                # dropped: removed, as before
+    assert "set_multicycle_path" not in text and line["in_flagged_view"] == "removed" and x["pre"]["run_id"] == "pre-mcp1"
+    assert view.plan(st | {"findings": [_finding(1, X, ["drop"]), _finding(2, X, ["mcp2"])]})["suspect_exception_lines"][0]["in_flagged_view"] == view.UNDECIDED
+    x, text, line = flagged("mcp2", "drop")                        # both cited: the stricter one (here removal), whatever the order
+    assert "set_multicycle_path" not in text and line["in_flagged_view"] == "removed" and "stricter" in line["chosen"]
+    assert [(a["pre_run_id"], a["chosen"], a["setup_worst_slack_ns"]) for a in x["flagged_choice"]["alternatives"]] == [("pre-mcp2", False, -5.0), ("pre-mcp1", True, -15.0)]
+    assert view.record("w", x, "E01")["flagged_view"]["choice"]["alternatives"][1]["chosen"]
+    x, text, line = flagged("mcp3", "mcp2")                        # two replacements: the stricter of the two, never the looser
+    assert mcp(2) in text and mcp(3) not in text and line["replaced_by"] == mcp(2)
+    assert x["flagged_choice"]["alternatives"][0]["setup_worst_slack_ns"] == 5.0   # a passing alternative is still compared by its slack
+    assert (tmp_path / "c.sdc").read_text().splitlines()[6] == mcp(4)             # constraints in force untouched
+
+
+ASSIGN = """module t (a, b, clk, d, y, z);
+ input a;
+ input b;
+ input clk;
+ input [1:0] d;
+ output y;
+ output [1:0] z;
+ wire n1;
+ wire \\u.q[0] ;
+ sky130_fd_sc_hd__nand2_1 g1 (.A(a), .B(d[1]), .Y(n1));
+ sky130_fd_sc_hd__inv_1 g2 (.A(n1), .Y(y));
+ sky130_fd_sc_hd__dfxtp_1 \\u.q[0]_reg  (.CLK(clk), .D(b), .Q(\\u.q[0] ));
+ assign z[0] = \\u.q[0] ;
+endmodule
+"""
+
+
+def test_output_ports_connected_by_assign_and_the_repeater_op(tmp_path):
+    nl = _nl(tmp_path, ASSIGN)
+    assert nl.assigns == {"z[0]": "u.q[0]"} and nl.out_ports("u.q[0]") == ["z[0]"] and nl.out_ports("y") == ["y"] and nl.fanout("u.q[0]") == 0
+    assert nl.root_driver("z[0]") == ("u.q[0]_reg", "Q") and nl.canonical()["<port>z[0]"] == ("u.q[0]_reg", "Q")
+    # the function gate sees an output port that is assigned from a net: rewiring it is a change, a buffer in front of it is not
+    assert _nl(tmp_path, ASSIGN.replace("assign z[0] = \\u.q[0] ;", "assign z[0] = n1;")).canonical() != nl.canonical()
+    buffered = ASSIGN.replace("assign z[0] = \\u.q[0] ;", "wire r1;\n sky130_fd_sc_hd__buf_4 rep1 (.A(\\u.q[0] ), .X(r1));\n assign z[0] = r1;")
+    assert _nl(tmp_path, buffered).canonical() == nl.canonical()
+    nl = _nl(tmp_path, ASSIGN)
+    st = {"sdc_original": str(tmp_path / "c.sdc")}
+    (tmp_path / "c.sdc").write_text("create_clock -name clk -period 10 [get_ports clk]\n")
+    buf = "sky130_fd_sc_hd__buf_4"
+    # a repeater needs no minimum fanout: a net with one cell load, with only an output port, or driven by a port-bus bit
+    assert eco.validate(st, nl, [{"op": "repeater", "net": "n1"}, {"op": "repeater", "net": "u.q[0]", "cell": buf, "position": 0.5},
+                                 {"op": "repeater", "net": "d[1]"}]) == [
+        f"eco_repeater {{n1}} {buf} 0.0", f"eco_repeater {{u.q\\[0\\]}} {buf} 0.5", f"eco_repeater {{d\\[1\\]}} {buf} 0.0"]
+    for bad in ({"net": "nope"}, {"net": "clk"}, {"net": "n1", "cell": "sky130_fd_sc_hd__inv_1"}, {"net": "n1", "position": 1.5}, {"net": "d[0]"}):
+        with pytest.raises(eco.EcoError):
+            eco.validate(st, nl, [{"op": "repeater"} | bad])
+    with pytest.raises(eco.EcoError, match="fanout already"):      # buffer_net still needs something to split
+        eco.validate(st, nl, [{"op": "buffer_net", "net": "n1", "max_fanout": 2}])
+
+
+def test_report_lists_rtl_only_violations_as_open_and_both_design_rule_views(tmp_path, monkeypatch):
+    from sta_loop import trace
+    monkeypatch.setattr(trace, "ROOT", tmp_path)
+    (tmp_path / "w").mkdir()
+    monkeypatch.setattr(ledger, "rel", str)
+
+    def run(rid, plain, guard):
+        pins = lambda n: {"max_slew": {"violating_pins": n}, "max_capacitance": {"violating_pins": 0}, "max_fanout": {"violating_pins": 0}}
+        head = {"wns_ns": 0.0, "tns_ns": 0.0, "worst_slack_ns": 0.1, "failing_endpoints": 0, "failing_by_group": {}}
+        ss = {"setup": head, "check_setup": [], "warnings": [], "violators": {"setup": [], "hold": []}, "drv": pins(plain)}
+        if guard is not None:
+            ss["drv_guard"] = pins(guard) | {"view": "guard band: test"}
+        (tmp_path / f"{rid}.json").write_text(json.dumps({"run_id": rid, "corners": {"ss": ss, "ff": {"hold": head, "violators": {"setup": [], "hold": []}}}}))
+        return {"run_id": rid, "report": str(tmp_path / f"{rid}.json"), "label": rid}
+    drv = lambda a, b: {"pass": True, "violating_pins": a} | ({"guard_band": {"violating_pins": b}} if b else {})
+    st = {"workspace": "w", "scenario": "x", "top": "t", "sdc": "c.sdc", "created": "now", "proofs": [], "proposals": [],
+          "runs": [run("r0", 100, 160), run("r1", 2, 19)], "baseline": {"run_id": "r0"}, "current": {"run_id": "r1"},
+          "eco": [{"id": "E01", "reason": "r", "operations": 1, "accepted": True, "pre_run_id": "r0", "post_run_id": "r1", "area_um2": [1, 1],
+                   "gates": {"no_new_design_rule_violations": drv([100, 2], [160, 19])}}],
+          "findings": [{"id": "F01", "class": "real_violation", "disposition": "needs_rtl_change", "title": "deep", "subject": "a -> b",
+                        "clusters": ["S01"], "explanation": "e", "evidence": {"runs": ["r0"], "proofs": [], "eco": [], "proposals": []}, "time": "2026-01-01T00:00:00"},
+                       {"id": "F02", "class": "design_rule", "disposition": "reported", "title": "t", "subject": "s", "clusters": [],
+                        "explanation": "e", "evidence": {"runs": ["r0"], "proofs": [], "eco": [], "proposals": []}, "time": "2026-01-01T00:00:01"}]}
+    rep = ledger.report(tmp_path / "w", st)["open"]
+    assert rep["real_violations_not_fixed"] == [{"finding": "F01", "disposition": "needs_rtl_change", "check": None, "endpoints": None, "still_failing": None,
+                                                 "rejected_eco": {}, "subject": "a -> b", "clusters": ["S01"], "cited_runs": ["r0"]}]
+    assert rep["design_rule_pins"]["max_slew"] == 2                                  # the key that was there keeps its meaning (plain estimate)
+    by = rep["design_rule_pins_by_view"]
+    assert (by["plain_estimate"]["max_slew"], by["plain_estimate"]["view"], by["guard_band"]["max_slew"], by["guard_band"]["view"]) == (2, "global-route estimate", 19, "guard band: test")
+    trace.build("w", st)
+    page = (tmp_path / "w" / "trace.html").read_text()
+    assert "Design-rule pins violating (guard band, enforced)</span><b>160 → 19</b>" in page and "(plain estimate)</span><b>100 → 2</b>" in page
+    assert "E01: 19 pins" in page and "the view the gate enforces" in page and "100 → 2 (plain estimate), 160 → 19 with guard band" in page
+    # a workspace recorded without the guard band renders as before
+    st["runs"], st["eco"][0]["gates"] = [run("r0", 100, None), run("r1", 2, None)], {"no_new_design_rule_violations": drv([100, 2], None)}
+    assert ledger.report(tmp_path / "w", st)["open"]["design_rule_pins_by_view"]["guard_band"] is None
+    trace.build("w", st)
+    page = (tmp_path / "w" / "trace.html").read_text()
+    assert "Design-rule pins violating</span><b>100 → 2</b>" in page and "guard band" not in page and "E01: 2 pins" in page
+
+
+@needs_bench
+@pytest.mark.tools
+def test_port_bus_nets_resolve_and_a_repeater_passes_the_gates(ws03, monkeypatch):
+    """In the tool: a net that is a bit of a top-level port bus is found (it was not, with its brackets escaped), a repeater
+    goes in on a net too small to split, and a name the tool cannot find is refused before anything is changed."""
+    st = W.load(ws03)
+    nl = N.read(ROOT / st["current"]["netlist"])
+    bus = sorted((n for n, d in nl.driver.items() if d[0] == "<port>" and "[" in n and nl.fanout(n) >= 3), key=nl.fanout)[-1]
+    low = sorted((n for n, d in nl.driver.items() if d[0] == "<port>" and "[" in n and nl.fanout(n) and n != bus), key=nl.fanout)[0]
+    before, n_eco = dict(st["current"]), len(st["eco"])
+    rec = eco.apply(ws03, st, [{"op": "buffer_net", "net": bus, "max_fanout": 2}, {"op": "repeater", "net": low}], "test", auto_trim=False)
+    assert [ln.split()[0] for ln in rec["ops_log"]] == ["OK", "OK"], rec["ops_log"]
+    assert rec["gates"]["ops_all_applied"]["pass"] and rec["gates"]["function_preserved"]["pass"]
+    nl1 = N.read(W.path(ws03) / "eco" / rec["id"] / "netlist.v")
+    assert nl1.fanout(low) == 1 and N.is_buffer(nl1.cell(nl1.loads[low][0][0])) and nl1.net_of(*nl.loads[low][0]) != low
+    assert nl1.root_driver(nl1.net_of(*nl.loads[low][0])) == ("<port>", low) and nl1.fanout(bus) <= 2
+    st = W.load(ws03)
+    n_eco, before = len(st["eco"]), dict(st["current"])
+    monkeypatch.setattr(eco, "_tcl_name", lambda name: "{no_such_" + name.replace("[", "_").replace("]", "_") + "}")
+    with pytest.raises(eco.EcoError, match="refused before it was applied"):
+        eco.apply(ws03, st, [{"op": "repeater", "net": low}], "test")
+    st = W.load(ws03)
+    assert len(st["eco"]) == n_eco and st["current"] == before

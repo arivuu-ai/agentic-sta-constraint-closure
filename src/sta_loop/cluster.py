@@ -92,7 +92,7 @@ def drv_clusters(report: dict, nl: N.Netlist, port_drive=None, guard: bool = Fal
                 inst, p = pin.split("/")
                 net = nl.net_of(inst, p) if inst in nl.insts else None
             else:
-                net = pin
+                net = nl.assigns.get(pin, pin)   # an output port bit: the net it is assigned from
             if net is None:
                 continue
             d = nets.setdefault(net, {"net": net, "max_slew_pins": 0, "max_capacitance_pins": 0, "worst_slew_slack_ns": 0.0,
@@ -107,6 +107,7 @@ def drv_clusters(report: dict, nl: N.Netlist, port_drive=None, guard: bool = Fal
     for net, d in nets.items():
         drv = nl.driver.get(net)
         d["fanout"] = nl.fanout(net)
+        d["output_ports"] = len(nl.out_ports(net))
         d["driver"] = None if drv is None else (f"port {drv[1]}" if drv[0] == "<port>" else f"{drv[0]}/{drv[1]}")
         d["driver_cell"] = nl.cell(drv[0]) if drv and drv[0] != "<port>" else None
         d["driver_kind"] = "undriven" if drv is None else "input_port" if drv[0] == "<port>" else "cell"

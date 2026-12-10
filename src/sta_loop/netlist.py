@@ -17,6 +17,7 @@ FF_RE = re.compile(r'^\s*ff \("\w+","\w+"\) \{(.*?)\}', re.M | re.S)
 ATTR_RE = re.compile(r'^\s*(\w+) : "?([^";]+)"?;', re.M)
 INST_RE = re.compile(r"^\s*(sky130_fd_sc_hd__\w+)\s+(\\\S+|\w+)\s*\((.*?)\);", re.M | re.S)
 CONN_RE = re.compile(r"\.(\w+)\(\s*(\\\S+|[^\s()]*)\s*\)")
+ASSIGN_RE = re.compile(r"^\s*assign\s+(\\\S+|[\w\[\]]+)\s*=\s*(\\\S+|[\w\[\]]+)\s*;", re.M)
 PORT_RE = re.compile(r"^\s*(input|output)\s+(?:\[(\d+):(\d+)\]\s+)?(\\\S+|\w+)\s*;", re.M)
 
 
@@ -84,6 +85,7 @@ class Netlist:
     ports: dict = field(default_factory=dict)      # bit name -> "input" | "output"
     driver: dict = field(default_factory=dict)     # net -> (inst, pin) or ("<port>", name)
     loads: dict = field(default_factory=dict)      # net -> [(inst, pin)]
+    assigns: dict = field(default_factory=dict)    # output port bit -> the net it is assigned from (`assign port = net;`)
 
     def cell(self, inst: str) -> str:
         return self.insts[inst][0]
@@ -95,6 +97,8 @@ class Netlist:
         """Follow buffers backwards to the real source of a net."""
         seen = set()
         while True:
+            if net not in self.driver and net in self.assigns:
+                net = self.assigns[net]
             d = self.driver.get(net)
             if d is None or d[0] == "<port>" or not is_buffer(self.cell(d[0])) or net in seen:
                 return d if d is not None else ("<undriven>", net)
@@ -104,6 +108,10 @@ class Netlist:
 
     def fanout(self, net: str) -> int:
         return len(self.loads.get(net, []))
+
+    def out_ports(self, net: str) -> list:
+        """Output ports this net drives (the port is the net itself, or is assigned from it)."""
+        return ([net] if self.ports.get(net) == "output" else []) + [p for p, n in self.assigns.items() if n == net and self.ports.get(p) == "output"]
 
     def canonical(self) -> dict:
         """Logic view with buffers removed: every non-buffer input pin and every output port,
@@ -135,6 +143,7 @@ def read(path: Path) -> Netlist:
     for p, d in nl.ports.items():
         if d == "input":
             nl.driver[p] = ("<port>", p)
+    nl.assigns = {_name(a): _name(b) for a, b in ASSIGN_RE.findall(text)}
     for cell, inst, body in INST_RE.findall(text):
         if cell not in lib:
             continue  # physical-only cell
