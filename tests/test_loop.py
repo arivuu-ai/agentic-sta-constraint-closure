@@ -213,3 +213,72 @@ def test_trace_page_renders_recorded_state(tmp_path, monkeypatch):
     res = trace.build("w", st)
     page = (tmp_path / "w" / "trace.html").read_text()
     assert res["findings"] == 1 and "&lt;deep&gt;" in page and "needs an RTL change" in page
+
+
+def _open_ws(tmp_path):
+    """A recorded workspace with two hold-failing endpoints, two rejected ECOs and one accepted (no tools)."""
+    def run(rid, ends):
+        hold = [{"endpoint": e, "slack_ns": s, "stages": [{"pin": "l_reg/Q", "cell": "dfxtp_1", "net": "n_" + e[0]}, {"pin": e, "cell": "dfxtp_1", "net": "n_" + e[0]}]}
+                for e, s in ends.items()]
+        (tmp_path / f"{rid}.json").write_text(json.dumps({"run_id": rid, "corners": {"ss": {"violators": {"setup": [], "hold": []}}, "ff": {"violators": {"setup": [], "hold": hold}}}}))
+        return {"run_id": rid, "report": str(tmp_path / f"{rid}.json")}
+
+    def attempt(eid, ops, accepted):
+        (tmp_path / f"{eid}.json").write_text(json.dumps(ops))
+        return {"id": eid, "ops": str(tmp_path / f"{eid}.json"), "accepted": accepted, "post_run_id": "post-" + eid,
+                "gates": {"setup_not_worse": {"pass": True}, "hold_not_worse": {"pass": accepted}}}
+    return {"workspace": "w", "runs": [run("r0", {"a_reg/D": -0.08, "b_reg/D": -0.02}), run("r1", {})], "proofs": [], "proposals": [], "findings": [],
+            "current": {"run_id": "r0"},
+            "eco": [attempt("E01", [{"op": "hold_delay", "pin": "a_reg/D"}], False), attempt("E02", [{"op": "buffer_net", "net": "other"}], False),
+                    attempt("E03", [{"op": "resize", "instance": "u9"}], True)]}
+
+
+def test_open_real_violation_is_recorded_as_not_fixed_and_checked(tmp_path, monkeypatch):
+    from bench import score
+    from sta_loop import trace
+    st = _open_ws(tmp_path)
+    f = {"class": "real_violation", "disposition": "eco_rejected", "title": "hold", "subject": "a_reg, b_reg", "explanation": "e",
+         "violation": {"run": "r0", "check": "hold"}, "evidence": {"runs": ["r0"], "eco": ["E01", "E02"]}}
+    part = {"run": "r0", "check": "hold", "endpoints": ["b_reg/D"]}
+
+    def refused(g):
+        with pytest.raises(ledger.LedgerError):
+            ledger.add(tmp_path, st, g)
+    refused(f | {"disposition": "eco_fixed"})                                        # fixed needs an accepted ECO
+    refused(f | {"disposition": "eco_partial"})
+    refused(f | {"class": "constraint_bug"})                                         # a constraint bug still needs its proof
+    refused(f | {"class": "constraint_bug", "disposition": "proposed_sdc"})
+    refused(f | {"violation": None})                                                 # no checkable endpoints
+    refused(f | {"violation": {"run": "r1", "check": "hold"}})                       # run not cited
+    refused(f | {"violation": {"run": "r0", "check": "hold", "endpoints": ["c_reg/D"]}})   # does not fail in that run
+    refused(f | {"violation": {"run": "r0", "check": "setup"}})                      # nothing fails setup there
+    refused(f | {"evidence": {"runs": ["r0"], "eco": ["E02"]}})                      # the rejected ECO did not act on these paths
+    refused(f | {"evidence": {"runs": ["r0"], "eco": ["E01", "E03"]}})               # cites an accepted ECO
+    refused(f | {"evidence": {"runs": ["r0"], "eco": []}})
+    refused(f | {"disposition": "eco_not_attempted", "evidence": {"runs": ["r0"]}, "no_eco_reason": "x"})   # E01 did try
+    refused(f | {"disposition": "eco_not_attempted", "evidence": {"runs": ["r0"]}, "violation": part})      # no reason given
+    assert not st["findings"]
+    rec = ledger.add(tmp_path, st, f)
+    assert rec["violation"] == {"run": "r0", "check": "hold", "corner": "ff", "endpoints": ["a_reg/D", "b_reg/D"], "worst_slack_ns": -0.08,
+                                "current_run": "r0", "still_failing": 2, "worst_slack_now_ns": -0.08}
+    assert rec["rejected_eco"] == [{"id": "E01", "failed_gates": ["hold_not_worse"], "gate_run_id": "post-E01", "ops_on_these_paths": 1},
+                                   {"id": "E02", "failed_gates": ["hold_not_worse"], "gate_run_id": "post-E02", "ops_on_these_paths": 0}]
+    na = ledger.add(tmp_path, st, f | {"disposition": "eco_not_attempted", "evidence": {"runs": ["r0"]}, "no_eco_reason": "why", "violation": part})
+    assert na["no_eco_reason"] == "why" and "rejected_eco" not in na and na["violation"]["still_failing"] == 1
+    assert [x["disposition"] for x in json.loads((tmp_path / "state.json").read_text())["findings"]] == ["eco_rejected", "eco_not_attempted"]
+
+    # the scorer accepts only the recorded rejected attempt on the seeded endpoints, never a claim alone
+    assert score._rejected_hold_attempt([rec], st, {"a_reg/D"})
+    assert not score._rejected_hold_attempt([rec], st, {"z_reg/D"})
+    assert not score._rejected_hold_attempt([na], st, {"a_reg/D", "b_reg/D"})
+    assert not score._rejected_hold_attempt([rec | {"disposition": "needs_rtl_change"}], st, {"a_reg/D"})
+    assert not score._rejected_hold_attempt([rec | {"evidence": {"eco": ["E03"]}}], st, {"u9"})
+
+    monkeypatch.setattr(trace, "ROOT", tmp_path)
+    (tmp_path / "w").mkdir()
+    trace.build("w", st | {"scenario": "x", "top": "t", "sdc": "c.sdc", "created": "now", "runs": [], "eco": []})
+    page = (tmp_path / "w" / "trace.html").read_text()
+    assert "still open" in page and "not fixed: every ECO tried was rejected" in page and "ECO E01 rejected by: Hold not worse" in page
+
+    st["current"]["run_id"] = "r1"                                                   # nothing fails any more: not an open violation
+    refused(f)

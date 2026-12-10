@@ -115,6 +115,10 @@ output can carry the parent's signal name; use the name the netlist shows.
      three patches in a row are rejected or gain under 0.05 ns of worst slack.
    - If violations remain and the path is a long chain of already-fast stages, the
      disposition is `needs_rtl_change`. Say so with the remaining slack and path depth.
+   - If the violation is real and ECO-fixable in kind, but every patch you tried on it was
+     rejected, it is still a finding: record it as `eco_rejected` (see the finding file).
+     A real violation is never left out of the ledger because its fix did not pass the
+     gate, and never recorded as fixed without an accepted ECO.
 6. **Design rules.** High-fanout nets are not buffered in this flow. Fix the worst nets
    from `drv` with `buffer_net` (and driver upsizing) under the same gate. Record one
    `design_rule` finding: `eco_fixed`, `eco_partial` or `reported`, with pin counts
@@ -131,7 +135,7 @@ ECO ops file:
 Finding file:
 ```json
 {"class": "constraint_bug | constraint_bug_protected | unjustified_exception | real_violation | design_rule",
- "disposition": "proposed_sdc | reported_protected | reported | eco_fixed | eco_partial | needs_rtl_change",
+ "disposition": "proposed_sdc | reported_protected | reported | eco_fixed | eco_partial | needs_rtl_change | eco_rejected | eco_not_attempted",
  "title": "one line",
  "subject": "the registers, ports, clocks or SDC line this is about, by name",
  "clusters": ["S01"],
@@ -140,7 +144,24 @@ Finding file:
 ```
 Allowed dispositions: `constraint_bug` → `proposed_sdc`; `constraint_bug_protected` →
 `reported_protected`; `unjustified_exception` → `reported`; `real_violation` →
-`eco_fixed`, `eco_partial`, `needs_rtl_change`; `design_rule` → `eco_fixed`, `eco_partial`, `reported`.
+`eco_fixed`, `eco_partial`, `needs_rtl_change`, `eco_rejected`, `eco_not_attempted`;
+`design_rule` → `eco_fixed`, `eco_partial`, `reported`.
+
+`eco_fixed` and `eco_partial` must cite an accepted ECO. A real violation that is still
+open is recorded as not fixed, and the tool checks the entry against the workspace:
+```json
+{"class": "real_violation", "disposition": "eco_rejected",
+ "violation": {"run": "<run id, also listed in evidence.runs>", "check": "setup | hold",
+               "endpoints": ["some_reg/D"]},
+ "evidence": {"runs": ["<run id>"], "eco": ["E03", "E04"]}, "...": "title, subject, explanation as above"}
+```
+- `violation.endpoints` must fail that check in that run (setup at ss, hold at ff); leave
+  it out to mean every failing endpoint of that check in that run. At least one must
+  still fail in the current run.
+- `eco_rejected`: `evidence.eco` lists only rejected attempts, and at least one of them
+  has an operation on those failing paths. The ledger adds the gates each one failed.
+- `eco_not_attempted`: no ECO attempt has an operation on those paths; `evidence.eco` is
+  empty and `"no_eco_reason": "..."` says why nothing was tried.
 
 ## Final answer
 

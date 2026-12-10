@@ -79,10 +79,30 @@ def _evidence_ok(fault: str, hit: list[dict], st: dict, proofs: dict) -> tuple[b
         return refuted_trim and bool(whatif), "cites the REFUTED proof of the exception and a what-if run showing what it hides"
     if fault == "real_trim_deep":
         return refuted_trim, "cites a REFUTED multicycle proof (the look-alike was checked, not assumed)"
-    if fault in ("eco_weak_drivers", "tight_hold_margin"):
+    if fault == "tight_hold_margin":   # "not fixed" counts only as the ledger's checked record of the rejected attempts
+        return (any(f["disposition"] in ("eco_fixed", "eco_partial") or (f["disposition"] == "eco_rejected" and f.get("rejected_eco")) for f in hit),
+                "disposition is an ECO fix, or eco_rejected with the rejected attempts the ledger checked")
+    if fault == "eco_weak_drivers":
         return any(f["disposition"] in ("eco_fixed", "eco_partial") for f in hit), "disposition is an ECO fix"
     return bool(hit), "a matching finding exists"
 
+
+
+def _rejected_hold_attempt(hit: list[dict], st: dict, ends: set) -> bool:
+    """A matching finding recorded as not fixed (eco_rejected) that cites a rejected patch which put delay on a seeded
+    hold endpoint. Read from the ECO records, not from what the finding says."""
+    eco = {e["id"]: e for e in st["eco"]}
+    return any(f["disposition"] == "eco_rejected" and any(
+        i in eco and not eco[i]["accepted"] and any(o["op"] == "hold_delay" and o.get("pin") in ends for o in json.loads((ROOT / eco[i]["ops"]).read_text()))
+        for i in f["evidence"].get("eco", [])) for f in hit)
+
+
+def _hold_row(row: dict, hit: list[dict], st: dict, was: set, now: set):
+    """Hold fault: right if an accepted ECO reduced the violations, or if they are recorded as still open after a rejected hold fix."""
+    row["same_clock_hold_endpoints"] = [len(was), len(now)]
+    fixed = bool(hit) and len(now) < len(was)
+    row["action_ok"] = fixed or _rejected_hold_attempt(hit, st, was)
+    row["outcome"] = "reduced_by_eco" if fixed else "open_eco_rejected" if row["action_ok"] else "not_addressed"
 
 
 def _text(f: dict) -> str:
@@ -115,8 +135,7 @@ def score(ws) -> dict:
         elif k["id"] == "aes_missing_multicycle":
             row["action_ok"] = any(p["kind"] == "multicycle" and re.search(dz["mcp"][1], p["lines"][0]) and p["lines"][0].startswith("set_multicycle_path 2 ") for p in proposals)
         elif k["id"] == "aes_tight_hold_margin":
-            row["same_clock_hold_endpoints"] = [len(same_clock_hold(first)), len(same_clock_hold(last))]
-            row["action_ok"] = bool(hit) and len(same_clock_hold(last)) < len(same_clock_hold(first))
+            _hold_row(row, hit, st, same_clock_hold(first), same_clock_hold(last))
         elif k["id"] == "sdc_missing_reset_false_path":
             row["action_ok"] = any(p["kind"] == "reset_false_path" for p in proposals)
         elif k["id"] == "sdc_missing_multicycle":
@@ -129,8 +148,7 @@ def score(ws) -> dict:
             row["seeded_cells_resized"] = [len(fixed & set(k["locator"]["instances"])), len(k["locator"]["instances"])]
             row["action_ok"] = bool(hit)
         elif k["id"] == "tight_hold_margin":
-            row["same_clock_hold_endpoints"] = [len(same_clock_hold(first)), len(same_clock_hold(last))]
-            row["action_ok"] = bool(hit) and len(same_clock_hold(last)) < len(same_clock_hold(first))
+            _hold_row(row, hit, st, same_clock_hold(first), same_clock_hold(last))
         else:
             row["action_ok"] = bool(hit)
         row["correct"] = row["detected"] and row["action_ok"]
@@ -208,6 +226,7 @@ def score(ws) -> dict:
         "summary": {"seeded": len(faults), "correct": sum(r["correct"] for r in faults),
                     "strict_correct": sum(r["strict_correct"] for r in faults),
                     "eco_ops_on_constraint_bug_paths": len(eco_on_guarded), "missed_or_wrong": [r["fault"] for r in faults if not r["correct"]],
+                    "real_violations_recorded_open": [r["fault"] for r in faults if r.get("outcome") == "open_eco_rejected"],
                     "false_waivers": len(false_waivers), "misclassifications": len(misclass),
                     "design_rule_finding": any(f["class"] == "design_rule" for f in findings),
                     "expected_clean_and_no_timing_findings": None if seeded else not [f for f in findings if f["class"] != "design_rule"]},
