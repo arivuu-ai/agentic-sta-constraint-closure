@@ -67,9 +67,9 @@ tr.grp th{background:var(--bg);font-weight:600;font-size:.85rem;color:var(--ink)
 <body>
 <main>
 <header>
-  <p class="meta">Proof of concept · results of 6 December 2026 · OpenSTA 3.2.0, OpenROAD, Yosys, Sky130 HD</p>
+  <p class="meta">Proof of concept · results of 6 December 2026, updated 10 December · OpenSTA 3.2.0, OpenROAD, Yosys, Sky130 HD</p>
   <h1>Agentic STA triage: what the blind runs show</h1>
-  <p class="lede">An agent loop around OpenSTA was given placed designs with seeded timing faults and asked to sort every failing path into one of three bins: the constraint is wrong, an ECO can fix it, or the RTL has to change. Across {{RUNS}} blind runs it classified {{CORRECT}} of {{SEEDED}} seeded faults correctly and waived no path it could not prove. Its ECO side is less dependable. {{DONE}} of {{RUNS}} runs cleared the design-rule violations as the loop measures them, the rest stalled on the loop's own acceptance gates, and a check with extracted parasitics shows the cleared ones are not clean after detailed routing.</p>
+  <p class="lede">An agent loop around OpenSTA was given placed designs with seeded timing faults and asked to sort every failing path into one of three bins: the constraint is wrong, an ECO can fix it, or the RTL has to change. Across {{RUNS}} blind runs it classified {{CORRECT}} of {{SEEDED}} seeded faults correctly and waived no path it could not prove. Its ECO side is less dependable. {{DONE}} of {{RUNS}} runs cleared the design-rule violations as the loop measures them, the rest stalled on the loop's own acceptance gates, and a check with extracted parasitics shows the cleared ones are not clean after detailed routing. The section that follows reports what changed on 10 December.</p>
 </header>
 
 <section>
@@ -80,6 +80,8 @@ tr.grp th{background:var(--bg);font-weight:600;font-size:.85rem;color:var(--ink)
     <div class="tile w"><b>{{DONE}} of {{RUNS}}</b><span>runs that cleared design rules to the pad-limited 2 or 3 pins, under the global-route estimate only</span></div>
   </div>
 </section>
+
+{{V5}}
 
 <section>
   <h2>What was tested</h2>
@@ -174,7 +176,7 @@ tr.grp th{background:var(--bg);font-weight:600;font-size:.85rem;color:var(--ink)
     <li><b>The agent sees the project's rules.</b> The harness shows every agent the project instruction file. It was stripped of benchmark answers before these runs, but it still names the checks the loop has, which hints at what to look for.</li>
     <li><b>The second seed and the AES design were each run once.</b> Only the original ten scenarios have a repeat.</li>
     <li><b>One model, one prompt.</b> No other model or wording was tried.</li>
-    <li><b>Physical stage is early.</b> No power grid, no ECO inside a detailed-routed design, and the signoff check covers the ten original scenarios only.</li>
+    <li><b>Physical stage is early.</b> No power grid, no ECO inside a detailed-routed design, and the signoff check does not cover every run.</li>
     <li><b>Hold fixes land with no margin.</b> Where hold was fixed, the worst slack afterwards was 0.7 ps.</li>
   </ul>
 </section>
@@ -183,13 +185,13 @@ tr.grp th{background:var(--bg);font-weight:600;font-size:.85rem;color:var(--ink)
   <h2>What would make it credible on real designs</h2>
   <div class="two">
     <div class="card">
-      <h3>Doable without new data</h3>
+      <h3>Doable without new data (done on 10 December except the last, see the update above)</h3>
       <ul>
         <li>Let the gate set aside endpoints that are fully explained by a reported protected-line error, with the evidence recorded, so real fixes are not blocked.</li>
         <li>Measure hidden paths too: gate with wrong exceptions dropped as well as with proposals applied.</li>
         <li>Replace the fixed three-rejections stop with one that tells converging patches from thrashing ones.</li>
         <li>Let the ledger record a real violation whose ECO was rejected.</li>
-        <li>Run ECO and the gates on extracted parasitics. This is the first thing to fix: the loop currently optimises against an estimate that hides hundreds of real violations.</li>
+        <li>Run ECO and the gates on extracted parasitics. A margin on the estimate now stands in for this; extraction inside the loop is still not built.</li>
       </ul>
     </div>
     <div class="card">
