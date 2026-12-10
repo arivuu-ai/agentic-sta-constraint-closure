@@ -77,9 +77,19 @@ keep their parasitics.
 - Gate view: the gates are measured with pending proof-backed proposals
   applied (analysis only), so a path proven to be a constraint bug cannot
   block a real fix. The record also keeps timing under the constraints in force.
-- Auto-trim: if the only failing gate is 5 and the newly violating nets feed
-  cells the patch upsized, those resize ops are dropped and the patch is
-  retried (up to 3 times); dropped ops are reported.
+- Rejection account (`src/sta_loop/blame.py`): a rejected result names, per failed gate,
+  the worst endpoints (slack before/after) or nets (pin, value, limit, driver) and the
+  patch ops structurally on them or loading them (`why_rejected_as_submitted`).
+- Retry (auto-trim): when gate 2, 4 or 5 fails, the patch is retried, at most 3 times,
+  each retry through ALL gates unchanged. Ops linked to the failure are left out
+  (a resize loading a net or path that got worse, a buffer or delay cell on it). If
+  nothing links the patch to the failure, it is retried once whole with every cell
+  outside the patch held in place during legalization (normally neighbours are shifted,
+  which re-routes their wires and can move unrelated paths, clock nets included), then
+  in halves. Left-out ops are reported with the reason; no gate is ever relaxed.
+- Budget, enforced by `eco`: an accepted patch costs 1 point, a rejected one 2, of 24;
+  after 5 rejected patches in a row, or with no points left, `eco` refuses to run.
+  Every result and `status` show the budget. A patch refused before it runs costs nothing.
 - `whatif` measures timing with exceptions dropped (`--drop-line`), one line
   replaced (`--replace-line`, protected lines included) and/or lines added
   (`--add-line`), in one run. Analysis only; nothing is applied or proposed.
@@ -107,7 +117,8 @@ shown to every agent, so it stays free of benchmark answers).
 - `designs/` RTL, Liberty, `synth.ys.in`, `pnr.tcl`, `repair.tcl`, `eco.tcl`
 - `src/sta_loop/` `opensta.py` (tool launch), `synth.py`, `phys.py`, `run.py`
   (STA + parser), `netlist.py` (structure), `ws.py` (workspace),
-  `cluster.py`, `evidence.py`, `formal.py`, `sdc.py`, `eco.py`, `ledger.py`,
+  `cluster.py`, `evidence.py`, `formal.py`, `sdc.py`, `eco.py`, `blame.py`
+  (rejection account, retry plan, budget), `ledger.py`,
   `cli.py`
 - `.claude/skills/sta-triage/SKILL.md` the agent procedure
 - `bench/` `seed.py`, `score.py`, `golden/`; generated: `scenarios/`,

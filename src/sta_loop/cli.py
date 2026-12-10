@@ -3,7 +3,7 @@ import json
 import sys
 from pathlib import Path
 
-from . import cluster, eco, evidence, formal, ledger, netlist, run as run_mod, sdc, synth as synth_mod, ws as W
+from . import blame, cluster, eco, evidence, formal, ledger, netlist, run as run_mod, sdc, synth as synth_mod, ws as W
 from .opensta import OpenSTAError
 from .paths import ROOT, rel
 
@@ -48,7 +48,7 @@ def cmd_init(a):
 def cmd_status(a):
     st = W.load(a.ws)
     out({"workspace": st["workspace"], "design_revision": st["current"]["seq"], "sdc": st["sdc"], "timing": W.headline(st),
-         "eco": [{"id": e["id"], "accepted": e["accepted"]} for e in st["eco"]],
+         "eco": [{"id": e["id"], "accepted": e["accepted"]} for e in st["eco"]], "eco_budget": blame.budget(st["eco"]),
          "proofs": [{"id": p["id"], "kind": p["kind"], "verdict": p["verdict"]} for p in st["proofs"]],
          "proposals": [{"id": p["id"], "status": p["status"]} for p in st["proposals"]],
          "findings": [{"id": f["id"], "class": f["class"], "title": f["title"]} for f in st["findings"]]})
@@ -278,7 +278,7 @@ def main(argv=None):
     e = add("eco", cmd_eco, "apply a resize / buffer patch; kept only if every gate passes")
     e.add_argument("--ops", required=True, help="JSON file: list of {op: resize, instance, cell} / {op: buffer_net, net, cell, max_fanout} / {op: hold_delay, pin, cell, count}")
     e.add_argument("--reason", required=True)
-    e.add_argument("--no-trim", action="store_true", help="do not retry with offending resize ops dropped")
+    e.add_argument("--no-trim", action="store_true", help="do not retry with the operations linked to a failed gate left out")
     v = add("variants", cmd_variants, "drive-strength variants of a library cell (valid resize targets)", ws=False)
     v.add_argument("--cell", required=True)
     v.add_argument("--buffers", action="store_true", help="also list plain buffer cells")

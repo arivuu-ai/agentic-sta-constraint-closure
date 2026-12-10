@@ -97,22 +97,38 @@ output can carry the parent's signal name; use the name the netlist shows.
      net's fanout; otherwise the patch is refused before it runs (not counted as an attempt).
    - Weak cell (low drive variant) with a large stage delay: `resize` to a stronger
      variant from `variants`.
-   - Upsizing a cell raises the load on the net feeding it. If that makes a clean net
-     violate, the tool drops those resize ops and retries; the result lists them under
-     `auto_trim` (full list with the upstream net and its driver in the file named by
-     `all_dropped_ops`). Fix their input nets first (buffer or upsize the upstream
-     driver), then resize them in a later patch.
+   - A patch can fail a gate through a side effect: an upsized cell loads the net feeding
+     it, a buffer or delay cell changes a path that shares a net with it. When the failure
+     can be linked to specific operations, the tool leaves those out and retries (at most
+     3 times; every retry passes through all gates unchanged). The result lists them under
+     `auto_trim.dropped_ops`, each with `dropped_because` (full list in the file named by
+     `all_dropped_ops`). They are not applied: deal with the reason first (e.g. buffer or
+     upsize the driver of the net they load), then submit them again in a later patch.
+     When nothing links any operation to the failure, the tool retries the whole patch
+     with every other cell held in place, and if that fails tries it in halves and keeps
+     a half that passes; submit the other half again as its own patch.
+   - A rejected result says why in `why_rejected_as_submitted`: per failed gate, the worst
+     endpoints (slack before and after; `null` before = it met timing) or nets (worst pin,
+     value, limit, driver), and for each the operations of your patch on it
+     (`ops_on_it`) or loading it (`ops_loading_it`). Use it; do not guess. An offender
+     with no linked operation moved because wires were re-routed: fix it directly
+     (it is named) or change the patch, rather than resubmitting the same one.
    - The setup gate allows an already-failing endpoint to slip by up to 10 ps per patch
      (re-route noise), from a 30 ps budget per workspace; the result shows what was used.
      A passing endpoint may never start failing. Hold has no tolerance: a hold failure
      cannot be recovered by lowering the clock frequency.
    - Hold: `hold_delay` inserts 1 to 4 delay cells in front of a flop data pin. The hold
-     gate has no tolerance, and re-routing can push an endpoint with almost no margin
-     over the edge: look at the rejected result's `new_violating_endpoints` and include
-     them. Check that setup still passes on the delayed endpoints (the gate does).
-   - Keep patches focused (one idea each). A rejected patch is discarded and costs
-     nothing; read which gate failed and adjust. Stop after about 12 attempts, or when
-     three patches in a row are rejected or gain under 0.05 ns of worst slack.
+     gate has no tolerance. If an endpoint with almost no margin starts failing, the
+     rejected result names it: include it in the patch if it is a real same-clock path.
+     Check that setup still passes on the delayed endpoints (the gate does).
+   - Keep patches focused (one idea each). A rejected patch is discarded and the design is
+     unchanged, but it costs budget. The tool enforces the budget and every `eco` result
+     shows it (`budget`; in `status`, `eco_budget`): an accepted patch costs 1 point, a rejected one 2,
+     of 24; and after 5 rejected patches in a row no further patch is run. A patch refused
+     before it runs costs nothing. When `eco` refuses because the budget is exhausted,
+     stop: classify what remains and report it. Stop earlier on your own when what is left
+     is classified, or when accepted patches gain under 0.05 ns of worst slack and no
+     design-rule pins.
    - If violations remain and the path is a long chain of already-fast stages, the
      disposition is `needs_rtl_change`. Say so with the remaining slack and path depth.
 6. **Design rules.** High-fanout nets are not buffered in this flow. Fix the worst nets

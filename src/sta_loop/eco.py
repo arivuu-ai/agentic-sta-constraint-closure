@@ -8,7 +8,8 @@ import re
 import time
 from pathlib import Path
 
-from . import cluster, netlist as N, phys, run as R, sdc as S, ws as W
+from . import blame as B, cluster, netlist as N, phys, run as R, sdc as S, ws as W
+from .opensta import OpenSTAError
 from .paths import HOLD_CORNER, ROOT, SETUP_CORNER, rel
 
 EPS = 1e-4
@@ -19,6 +20,8 @@ EPS = 1e-4
 SETUP_TOL_NS = 0.010
 SETUP_TOL_BUDGET_NS = 0.030
 MAX_OPS = 400
+MAX_RETRIES = 3
+HOLD_FIRST, HOLD_ESCALATE = "none", True
 HOLD_CELLS = ("__buf_", "__dlygate4sd", "__dlymetal6s", "__clkdlybuf4s")
 
 
@@ -163,33 +166,36 @@ def _gate_view(ws, st: dict) -> tuple[Path, list[str]]:
     return f, [p["id"] for p in pend]
 
 
-def _blamed(ops: list[dict], nl0: N.Netlist, new_nets: list[str]) -> dict:
-    """Resize ops whose cell loads a net that became a violator (more input capacitance): op index -> those nets."""
-    bad, lib, res = set(new_nets), N.libinfo(), {}
-    for i, op in enumerate(ops):
-        if op.get("op") != "resize" or op["instance"] not in nl0.insts:
-            continue
-        cell, conns = nl0.insts[op["instance"]]
-        hit = sorted({n for p, n in conns.items() if lib[cell]["pins"].get(p, {}).get("dir") == "input"} & bad)
-        if hit:
-            res[i] = hit
-    return res
-
-
-def _attempt(ws, st: dict, ops: list[dict], out: Path, tag: str, nl0: N.Netlist, pre_gate: dict, gate_sdc: Path, label: str):
+def _attempt(ws, st: dict, ops: list[dict], out: Path, tag: str, nl0: N.Netlist, pre_gate: dict, gate_sdc: Path, label: str, hold: str = "none"):
     tcl = validate(st, nl0, ops)
     out.mkdir(parents=True, exist_ok=True)
     (out / "ops.json").write_text(json.dumps(ops, indent=1))
     (out / "ops.tcl").write_text("\n".join(tcl) + "\n")
-    ph = phys.eco(ROOT / st["current"]["db"], ROOT / st["sdc"], out / "ops.tcl", out, tag)
+    ph = phys.eco(ROOT / st["current"]["db"], ROOT / st["sdc"], out / "ops.tcl", out, tag, hold)
     nl1 = N.read(ROOT / ph["netlist"])
     post_gate = W.sta(ws, st, ph, gate_sdc, label)
     tol = max(0.0, min(SETUP_TOL_NS, SETUP_TOL_BUDGET_NS - st.get("setup_tolerance_used_ns", 0.0)))
     g = gate(pre_gate, post_gate, nl0.canonical() == nl1.canonical(), ph["ops_log"], nl0, nl1, tol)
-    return ph, post_gate, g
+    return ph, post_gate, g, nl1
+
+
+def _left_out(op: dict, why: list[dict]) -> dict:
+    """A dropped op with the reason, for the result and dropped_ops.json."""
+    if not why:
+        return op | {"dropped_because": "nothing links any operation to the failure, so the patch was tried in halves and this "
+                                        "half was left out; it is not known to be at fault: submit it again as its own patch"}
+    text = "; ".join(dict.fromkeys(f"{w['link']} {'net' if w['gate'].startswith('no_new') else 'the path to'} {w['what']} ({w['gate']})"
+                                   for w in why[:4]))
+    up = [w for w in why if w["link"] == "loads" and w["gate"] == "no_new_design_rule_violations"]
+    return op | {"dropped_because": text} | ({"upstream_nets": sorted({w["what"] for w in up}),
+                                              "upstream_drivers": sorted({w["driver"] for w in up if w["driver"]})} if up else {})
 
 
 def apply(ws, st: dict, ops: list[dict], reason: str, auto_trim: bool = True) -> dict:
+    bud = B.budget(st["eco"])
+    if bud["exhausted"]:
+        raise EcoError(f"ECO budget exhausted: {bud['exhausted_because']} ({bud['points_used']} of {bud['points_total']} points used). "
+                       "No further patch is run in this workspace. Record what remains as findings and run `report`.")
     cur = st["current"]
     nl0 = N.read(ROOT / cur["netlist"])
     validate(st, nl0, ops)
@@ -199,19 +205,60 @@ def apply(ws, st: dict, ops: list[dict], reason: str, auto_trim: bool = True) ->
     pre = W.report_of(st)
     pre_gate = W.sta(ws, st, cur, gate_sdc, f"eco-{eid}-pre") if pending else pre
 
-    dropped, tries = [], 0
+    # Retry with operations left out. Every attempt is a full run through every gate, unchanged; an attempt is
+    # only ever made with fewer of the submitted operations, never with a relaxed check.
+    # Legalisation escalates once, from shifting the patch's neighbours to holding every other cell in place,
+    # when a failure has no structural link to the patch (it then comes from cells and wires that were moved).
+    submitted, live, why_out, alts, steps, first, first_why, tries, hold = ops, list(range(len(ops))), {}, [], [], None, None, 0, HOLD_FIRST
     while True:
+        ops = [submitted[i] for i in live]
         out = base if tries == 0 else base / f"trim{tries}"
-        ph, post_gate, g = _attempt(ws, st, ops, out, f"{eid.lower()}t{tries}", nl0, pre_gate, gate_sdc, f"eco-{eid}" + (f"-trim{tries}" if tries else ""))
-        only_drv = not g["accepted"] and all(v["pass"] for k, v in g["gates"].items() if k != "no_new_design_rule_violations")
-        blame = _blamed(ops, nl0, g["gates"]["no_new_design_rule_violations"]["newly_violating_nets"]) if only_drv else []
-        if not (auto_trim and blame and tries < 3 and len(blame) < len(ops)
-                and g["gates"]["no_new_design_rule_violations"]["newly_violating_net_count"] <= 20):
+        try:
+            res = _attempt(ws, st, ops, out, f"{eid.lower()}t{tries}", nl0, pre_gate, gate_sdc, f"eco-{eid}" + (f"-trim{tries}" if tries else ""), hold)
+        except OpenSTAError as x:
+            if not tries:
+                raise
+            # A retry the tools could not complete (e.g. no legal placement or route for it) decides nothing:
+            # try the other half if there is one, otherwise the verdict of the last completed attempt stands.
+            steps.append({"attempt": tries, "operations": len(ops), "accepted": False, "other_cells": "held in place" if hold == "all" else "may be shifted",
+                          "tool_error": str(x).strip().splitlines()[-1][:200], "then": "retried with the other half" if alts and tries < MAX_RETRIES else None})
+            if alts and tries < MAX_RETRIES:
+                live, tries = alts.pop(0), tries + 1
+                continue
+            live, out, ops = done
             break
-        dropped += [ops[i] | {"dropped_because": "its larger input load made an upstream net violate", "upstream_nets": nets,
-                              "upstream_drivers": [nl0.driver[n][0] for n in nets if n in nl0.driver]} for i, nets in blame.items()]
-        ops = [op for i, op in enumerate(ops) if i not in blame]
-        tries += 1
+        ph, post_gate, g, nl1 = res
+        done = (live, out, ops)
+        first = first or (out, ops, ph, post_gate, g)
+        drop, split, nxt, quiet = {}, False, None, hold
+        if not g["accepted"]:
+            offs = B.offenders(pre_gate, post_gate, g["gates"], nl0, nl1)
+            drop, split = B.plan(g["gates"], offs, ops, nl0)
+            why = B.explain(offs, ops)
+            first_why = first_why or why
+            if auto_trim and tries < MAX_RETRIES:
+                if hold != "all" and HOLD_ESCALATE and B.unexplained(offs) and all(k in B.SIDE_EFFECT_GATES for k, v in g["gates"].items() if not v["pass"]):
+                    quiet = "all"
+                if drop or quiet != hold:
+                    nxt = [i for j, i in enumerate(live) if j not in drop]
+                    why_out.update({live[j]: w for j, w in drop.items()})
+                elif alts:
+                    nxt = alts.pop(0)
+                elif split:
+                    nxt, alts = live[:len(live) // 2], [live[len(live) // 2:]]
+        then = ([f"without {len(drop)} operation(s) linked to the failure"] if drop else []) + \
+               (["with every cell outside the patch held in place"] if quiet != hold else []) + \
+               ([f"with {len(nxt)} of these operations (halves)"] if nxt is not None and not drop and quiet == hold else [])
+        steps.append({"attempt": tries, "operations": len(ops), "accepted": g["accepted"], "post_run_id": post_gate["run_id"],
+                      "other_cells": "held in place" if hold == "all" else "may be shifted",
+                      "failed_gates": [k for k, v in g["gates"].items() if not v["pass"]],
+                      "then": None if g["accepted"] or nxt is None else "retried " + " and ".join(then)})
+        if nxt is None:
+            break
+        live, tries, hold = nxt, tries + 1, quiet
+    dropped = [_left_out(submitted[i], why_out.get(i, [])) for i in range(len(submitted)) if i not in set(live)] if tries else []
+    if not g["accepted"]:   # nothing is kept: the record is the patch as submitted, the retries are listed under auto_trim
+        out, ops, ph, post_gate, g = first
 
     if dropped:
         (base / "dropped_ops.json").write_text(json.dumps(dropped, indent=1))
@@ -225,13 +272,18 @@ def apply(ws, st: dict, ops: list[dict], reason: str, auto_trim: bool = True) ->
            "under_constraints_in_force": {"setup_wns_ns": [hp["setup"]["wns_ns"], hq["setup"]["wns_ns"]],
                                           "setup_tns_ns": [hp["setup"]["tns_ns"], hq["setup"]["tns_ns"]],
                                           "setup_failing_endpoints": [hp["setup"]["failing_endpoints"], hq["setup"]["failing_endpoints"]]},
-           "auto_trim": {"retries": tries, "dropped_count": len(dropped), "dropped_ops": dropped[:40],
-                         "all_dropped_ops": rel(base / "dropped_ops.json") if dropped else None},
+           "why_rejected_as_submitted": first_why,
+           "auto_trim": {"retries": tries, "attempts": steps, "dropped_count": len(dropped) if g["accepted"] else 0,
+                         "dropped_ops": dropped[:40] if g["accepted"] else [],
+                         "all_dropped_ops": rel(base / "dropped_ops.json") if dropped and g["accepted"] else None,
+                         "tried_without": None if g["accepted"] or not dropped else rel(base / "dropped_ops.json"),
+                         "note": "every attempt passes through all gates unchanged; operations are only ever left out"},
            "pre_run_id": pre["run_id"], "post_run_id": post["run_id"],
            "setup_tolerance": {"used_before_ns": st.get("setup_tolerance_used_ns", 0.0), "budget_ns": SETUP_TOL_BUDGET_NS},
            "area_um2": [ph["area_before"]["area_um2"], ph["area_after"]["area_um2"]], "pnr_log": ph["log"],
            "time": time.strftime("%Y-%m-%dT%H:%M:%S")}
     st["eco"].append(rec)
+    rec["budget"] = B.budget(st["eco"])
     # Layout databases and parasitics are large; keep them only for the design the workspace now points at.
     keep = out if g["accepted"] else None
     stale = [base] + sorted(base.glob("trim*")) + ([(ROOT / cur["db"]).parent] if g["accepted"] and (W.path(ws) / "eco") in (ROOT / cur["db"]).parents else [])

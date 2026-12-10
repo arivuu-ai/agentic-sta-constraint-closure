@@ -1,11 +1,12 @@
 # Apply an ECO (cell resizes, buffer trees on high-fanout nets) to a placed design,
 # legalize, re-route globally and re-estimate parasitics. No optimisation commands are run:
 # only the operations listed in ECO_OPS.
-# Inputs from the environment: PNR_DB PNR_SDC PNR_LIB PNR_OUT ECO_OPS ECO_TAG
+# Inputs from the environment: PNR_DB PNR_SDC PNR_LIB PNR_OUT ECO_OPS ECO_TAG ECO_HOLD (all | none)
 set plat /OpenROAD-flow-scripts/flow/platforms/sky130hd
 set out $::env(PNR_OUT)
 set ::eco_tag $::env(ECO_TAG)
 set ::eco_n 0
+set ::eco_resized {}
 
 read_lef $plat/lef/sky130_fd_sc_hd.tlef
 read_lef $plat/lef/sky130_fd_sc_hd_merged.lef
@@ -19,6 +20,7 @@ proc eco_resize {inst cell} {
     set c [get_cells $inst]
     if {[llength $c] != 1} { puts "@@ECO FAIL resize $inst: instance not found"; return }
     if {[catch {replace_cell $c $cell} r] || $r != 1} { puts "@@ECO FAIL resize $inst -> $cell: $r"; return }
+    lappend ::eco_resized [sta::sta_to_db_inst $c]
     puts "@@ECO OK resize $inst -> $cell"
 }
 
@@ -87,8 +89,22 @@ report_design_area
 set_global_routing_layer_adjustment met1-met5 0.2
 set_routing_layers -clock met3-met5 -signal met1-met5
 global_route -start_incremental
+# Legalising the patch's cells normally shifts their neighbours by a few sites. A shifted cell has its wires
+# re-routed, so timing can move on paths the patch never touched (clock nets included, when a flop or a clock
+# cell is shifted). With ECO_HOLD=all every cell the patch does not resize is held where it is, and only the
+# patch's own cells are moved into free sites: quieter for the rest of the design, a little worse for the
+# patch's own cells, which may land further away. ECO_HOLD=none is the plain legalisation.
+set eco_held {}
+if {$::env(ECO_HOLD) eq "all"} {
+    foreach inst [[ord::get_db_block] getInsts] {
+        if {[$inst getPlacementStatus] eq "PLACED"} { $inst setPlacementStatus FIRM; lappend eco_held $inst }
+    }
+}
 source $::env(ECO_OPS)
+if {[llength $eco_held]} { foreach inst $::eco_resized { $inst setPlacementStatus PLACED } }
+puts "@@PNR hold $::env(ECO_HOLD): [llength $eco_held] cells held, [llength $::eco_resized] resized"
 detailed_placement
+foreach inst $eco_held { $inst setPlacementStatus PLACED }
 check_placement
 global_route -end_incremental -congestion_iterations 50
 estimate_parasitics -global_routing -spef_file $out/parasitics.spef
