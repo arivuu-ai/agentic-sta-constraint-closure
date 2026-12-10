@@ -33,7 +33,7 @@ violation disappear by relaxing a constraint is the worst possible outcome.
 | `$S sdc --ws W` | constraints in force; `kind` marks protected lines and exceptions |
 | `$S clusters --ws W` | violating endpoints grouped into clusters (ids S01.., H01..) and hotspot cells |
 | `$S path --ws W --cluster S01 [--index K]` | stage-by-stage path of a cluster (K = 0 is the worst; an unknown id or K lists the valid ones) |
-| `$S drv --ws W [--top N]` | max-slew / max-capacitance violations grouped by net (default top 30). `driver_kind` is `cell`, `input_port` or `undriven`; for `input_port` there is no `driver_cell`, and `port_drive_constraints` lists the SDC lines (driving cell / input transition, protected) that set the port's drive |
+| `$S drv --ws W [--top N]` | max-slew / max-capacitance violations grouped by net (default top 30), in the guard-band view. `driver_kind` is `cell`, `input_port` or `undriven`; for `input_port` there is no `driver_cell`, and `port_drive_constraints` lists the SDC lines (driving cell / input transition, protected) that set the port's drive |
 | `$S whatif --ws W --drop-line N [N ..]` | timing with existing exceptions removed (analysis only) |
 | `$S whatif --ws W --replace-line N --with-text '<same command, new args>'` | timing with a line replaced (analysis only, works on protected lines too); for several lines give `--replace-line N M --with-text '<new N>' '<new M>'` |
 | `$S whatif --ws W --add-line '<constraint>' ['<constraint>' ..]` | timing with lines added (analysis only), e.g. a missing clock relationship |
@@ -133,6 +133,16 @@ output can carry the parent's signal name; use the name the netlist shows.
    from `drv` with `buffer_net` (and driver upsizing) under the same gate. Record one
    `design_rule` finding: `eco_fixed`, `eco_partial` or `reported`, with pin counts
    before and after.
+   - `drv` and the design-rule gate use a guard band: OpenSTA measures slew and load with
+     the wire capacitance of the routing estimate scaled up (the factor is in the `view`
+     field), because routed wires come out heavier than the estimate. A net that passes
+     only without the guard band is not fixed. The plain-estimate counts are shown beside
+     the guard-band counts; state which view each number you cite belongs to.
+   - After the high-fanout nets, what remains is mostly weak drivers on long wires with
+     few loads: upsize the driver one or two steps (`variants`). When a resize is dropped
+     by auto-trim, strengthen the upstream driver it names, then retry the resize.
+   - A patch that only improves the plain-estimate count but not the guard-band count is
+     rejected as "nothing improves".
 7. **Record the remaining findings** (one per distinct cause) and run `report`. If the
    report lists ECOs under `conditional_on_human_confirmation`, say so in your answer.
 

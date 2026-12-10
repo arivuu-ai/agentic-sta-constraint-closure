@@ -429,3 +429,32 @@ def test_set_aside_endpoints_stay_bounded_and_all_other_endpoints_are_gated_as_b
     # no finding flags a line: the verdict is the ordinary gate's, untouched
     g0 = eco.gate(pre0, slipped, True, [], nl, nl, 0.010)
     assert view.judge(None, g0, {"active": False}, "w", {}, {}, pre0, slipped, "t") is g0
+
+
+def test_design_rule_gate_is_enforced_in_the_guard_band_view_too(tmp_path):
+    """Gate 5 must pass in the plain estimate AND in the guard band; gate 3 counts design-rule pins in the guard band."""
+    nl = _nl(tmp_path, BASE)
+    def rep(est, guard=None):
+        def detail(name, pins):
+            f = tmp_path / f"{name}-{len(list(tmp_path.iterdir()))}.json"
+            f.write_text(json.dumps({"max_slew": [{"pin": p, "limit": 1.5, "value": 1.6, "slack": -0.1} for p in pins],
+                                     "max_capacitance": [], "max_fanout": []}))
+            return {"detail": str(f)}
+        ss = {"setup": {"wns_ns": 0.0, "tns_ns": 0.0, "failing_endpoints": 0}, "violators": {"setup": [], "hold": []}, "drv": detail("e", est)}
+        if guard is not None:
+            ss["drv_guard"] = detail("g", guard) | {"view": "guard band"}
+        return {"corners": {"ss": ss, "ff": {"hold": {"wns_ns": 0.0, "tns_ns": 0.0, "failing_endpoints": 0}, "violators": {"setup": [], "hold": []}}}}
+    g5 = lambda pre, post: eco.gate(pre, post, True, [], nl, nl)["gates"]
+    # Clean in the estimate before and after, but the guard band shows a net that newly violates: refused.
+    g = g5(rep([], ["g1/Y"]), rep([], ["g1/Y", "g2/Y"]))
+    assert not g["no_new_design_rule_violations"]["pass"] and g["no_new_design_rule_violations"]["guard_band"]["newly_violating_nets"] == ["y"]
+    assert g["no_new_design_rule_violations"]["violating_pins"] == [0, 0]            # the estimate numbers stay in the record
+    # A fix visible only in the guard band counts as an improvement and passes.
+    g = g5(rep([], ["g1/Y", "g2/Y"]), rep([], ["g1/Y"]))
+    assert g["no_new_design_rule_violations"]["pass"] and g["something_improves"]["pass"]
+    assert g["no_new_design_rule_violations"]["guard_band"]["violating_pins"] == [2, 1]
+    # Better in the estimate only is no longer enough for gate 3 once the guard band is measured.
+    assert not g5(rep(["g1/Y"], ["g1/Y"]), rep([], ["g1/Y"]))["something_improves"]["pass"]
+    # Runs without the guard band (older workspaces): the estimate decides, as before.
+    g = g5(rep(["g1/Y"]), rep([]))
+    assert g["something_improves"]["pass"] and g["no_new_design_rule_violations"]["guard_band"] is None

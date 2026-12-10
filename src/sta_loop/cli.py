@@ -105,9 +105,12 @@ def cmd_path(a):
 def cmd_drv(a):
     st = W.load(a.ws)
     rep = W.report_of(st)
-    d = cluster.drv_clusters(rep, netlist.read(ROOT / st["current"]["netlist"]), _port_drive(st))
+    # The guard-band view is the one gate 5 enforces; the plain estimate is kept beside it for reference.
+    guard = cluster.has_guard(rep)
+    d = cluster.drv_clusters(rep, netlist.read(ROOT / st["current"]["netlist"]), _port_drive(st), guard)
     d["nets"] = d["nets"][:a.top]
-    out({"run_id": rep["run_id"]} | d)
+    est = {"violating_pins_in_plain_estimate": {k: v["violating_pins"] for k, v in rep["corners"]["ss"]["drv"].items() if k != "detail"}} if guard else {}
+    out({"run_id": rep["run_id"]} | est | d)
 
 
 def cmd_sdc(a):

@@ -19,8 +19,9 @@ detailed route + extracted parasitics, re-timed), a two-pass tool-repair baselin
 a transcript audit (`bench/audit.py`).
 Not built: ECO inside the detailed-routed design, a persistent STA session (measured: it would save at most
 0.4 s per corner of a 1.1 s run; see `src/sta_loop/opensta.py`).
-Known limits (measured, see `docs/results/`): the gates use global-route parasitics, and
-design-rule results do not hold after detailed route; endpoints can be set aside only for a
+Known limits (measured, see `docs/results/`): the gates use global-route parasitics; design
+rules are held after detailed route only by a guard band (below), not by extraction in the loop,
+so a small residue of extracted violations remains; endpoints can be set aside only for a
 wrong value on one protected line (not for a missing or path-removing constraint such as
 clock groups) and only for setup; a path hidden by an exception in force is gated only once
 an `unjustified_exception` finding citing its what-if run is recorded.
@@ -64,19 +65,28 @@ discarded and the workspace is unchanged:
 2. Setup not worse at ss: no passing endpoint may start failing. An endpoint
    that was already failing may slip by at most 10 ps per patch (re-route
    noise), drawn from a budget of 30 ps per workspace; once spent, strict.
-3. Something improves: setup WNS/TNS, hold WNS/TNS, or the design-rule pin count.
+3. Something improves: setup WNS/TNS, hold WNS/TNS, or the design-rule pin count
+   (counted in the guard-band view).
 4. No new hold-violating endpoint and hold WNS not worse at ff. No
    tolerance: a hold failure does not depend on the clock period, so it
    cannot be recovered by running slower, and this loop has no hold-fixing ECO.
 5. No net that was clean violates max slew / max capacitance, and the total
    number of violating pins does not rise. (New buffer inputs on a net that
-   already violated count in the total, not as a new violation.)
+   already violated count in the total, not as a new violation.) This must hold
+   in two views: the plain global-route estimate and the guard band.
 6. Function preserved: with buffers removed, every cell keeps its logic
    function and the same source on every input, and every output port the
    same source. Resize targets must have identical pins and Liberty function.
 Before running, a patch is refused if it touches the clock network or
 changes a cell's function. ECO re-routes incrementally so untouched nets
 keep their parasitics.
+- Guard band (`run.DRV_GUARD_CAP_SCALE`, one constant): the global-route estimate
+  under-states wire capacitance compared with extraction after detailed route, so
+  design rules are also measured by OpenSTA with every wire capacitance of the
+  estimate scaled by that factor (pin capacitance, resistance and all timing
+  numbers untouched). `drv` lists the guard-band violators; every run report,
+  headline and ECO record keeps the plain-estimate counts beside them and names
+  the view. `sta-loop signoff` is the check against extracted parasitics.
 - Gate view: the gates are measured with pending proof-backed proposals
   applied (analysis only), so a path proven to be a constraint bug cannot
   block a real fix. The record also keeps timing under the constraints in force.

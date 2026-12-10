@@ -69,17 +69,21 @@ def hotspots(report: dict, nl: N.Netlist, top: int = 25) -> list[dict]:
              "fanout": nl.fanout(worst[i]["net"]) if worst[i]["net"] else None} for i, n in count.most_common(top)]
 
 
-def drv_rows(report: dict) -> dict:
-    """pin -> {kind: slack} for the setup corner, read from the run's drv.json."""
+def has_guard(report: dict) -> bool:
+    return "drv_guard" in report["corners"][SETUP_CORNER]
+
+
+def drv_rows(report: dict, guard: bool = False) -> dict:
+    """kind -> violating rows for the setup corner, read from the run's drv.json (or drv_guard.json: the guard-band view)."""
     import json
     from .paths import ROOT
-    detail = json.loads((ROOT / report["corners"][SETUP_CORNER]["drv"]["detail"]).read_text())
+    detail = json.loads((ROOT / report["corners"][SETUP_CORNER]["drv_guard" if guard else "drv"]["detail"]).read_text())
     return detail
 
 
-def drv_clusters(report: dict, nl: N.Netlist, port_drive=None) -> dict:
+def drv_clusters(report: dict, nl: N.Netlist, port_drive=None, guard: bool = False) -> dict:
     """`port_drive(port)` -> the SDC lines that set the drive of an input port (given by the caller)."""
-    detail = drv_rows(report)
+    detail = drv_rows(report, guard)
     nets = {}
     for kind in ("max_slew", "max_capacitance"):
         for row in detail[kind]:
@@ -113,7 +117,7 @@ def drv_clusters(report: dict, nl: N.Netlist, port_drive=None) -> dict:
     rows = sorted(nets.values(), key=lambda d: (-(d["max_slew_pins"] + d["max_capacitance_pins"]), d["worst_slew_slack_ns"]))
     for i, d in enumerate(rows, 1):
         d["id"] = f"D{i:03d}"
-    return {"corner": SETUP_CORNER,
+    return {"corner": SETUP_CORNER, "view": report["corners"][SETUP_CORNER]["drv_guard"]["view"] if guard else "global-route estimate",
             "violating_pins": {k: len(detail[k]) for k in ("max_slew", "max_capacitance", "max_fanout")},
             "nets_with_violations": len(rows), "nets": rows}
 

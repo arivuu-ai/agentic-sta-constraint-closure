@@ -36,7 +36,7 @@ def save(ws, st: dict):
 def sta(ws, st: dict, files: dict, sdc: Path, label: str) -> dict:
     """Run OpenSTA on `files` and register the run in the workspace."""
     rep = R.run(ROOT / files["netlist"], sdc, spef=ROOT / files["spef"], out_root=path(ws) / "runs",
-                label=label, top_paths=3, viol_stages=True, top=st.get("top", "soc_top"))
+                label=label, top_paths=3, viol_stages=True, top=st.get("top", "soc_top"), guard=True)
     st.setdefault("runs", []).append({"run_id": rep["run_id"], "report": rep["report"], "label": label})
     return rep
 

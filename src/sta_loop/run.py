@@ -24,6 +24,18 @@ PF = 1e12
 SUMMARY_RE = re.compile(r"^(tns|wns|worst slack) (max|min) (-?\d+\.\d+)$")
 DRV_ROW_RE = re.compile(r"^(\S+)\s+(-?\d+\.?\d*)\s+(-?\d+\.?\d*)\s+(-?\d+\.?\d*) \(VIOLATED\)$")
 DRV_SECTIONS = {"max slew": "max_slew", "max capacitance": "max_capacitance", "max fanout": "max_fanout"}
+DRV_REPORT = "report_check_types -max_slew -max_capacitance -max_fanout -violators -digits {d} -no_line_splits > {f}"
+# Guard band for design rules. The global-route estimate under-states wire capacitance compared with parasitics
+# extracted after detailed route (OpenRCX), so a net just inside its limit in the estimate often violates once
+# routed. Design rules are therefore also measured with every wire capacitance of the estimate multiplied by this
+# factor (pin capacitances, resistances and every timing number unchanged; scaling resistance too changed nothing).
+# Calibration, on two finished picorv32 runs whose designs were then routed and extracted: share of the nets
+# violating after extraction that the scaled estimate also flags: x1.0 2%, x1.15 65%, x1.2 84%, x1.3 88% and 96%,
+# x1.4 100% (one run), x1.5 98% and 100%; the number of flagged nets that do not violate after extraction grows
+# from about 70 at x1.3 to about 150 at x1.5. Extracted/estimated wire capacitance of the 10% largest nets:
+# median 1.12, 90th percentile 1.28. Re-measure when the platform, router settings or design family change.
+DRV_GUARD_CAP_SCALE = 1.3
+GUARD_VIEW = f"guard band: global-route estimate with wire capacitance x {DRV_GUARD_CAP_SCALE}"
 
 
 class ParseError(RuntimeError):
@@ -62,6 +74,29 @@ def side_by_side(keys, one, also=None) -> tuple[dict, object]:
     return out, extra.result() if extra else None
 
 
+def scale_spef(src: Path, dst: Path, cap_scale: float):
+    """Copy a SPEF with every capacitance (net totals and *CAP entries) multiplied by `cap_scale`."""
+    out, in_cap = [], False
+    for ln in Path(src).read_text().splitlines():
+        if ln.startswith("*"):
+            in_cap = ln.startswith("*CAP")
+            if ln.startswith("*D_NET"):
+                head, _, total = ln.rpartition(" ")
+                ln = f"{head} {float(total) * cap_scale:.6g}"
+        elif in_cap and ln.strip():
+            head, _, c = ln.rpartition(" ")
+            ln = f"{head} {float(c) * cap_scale:.6g}"
+        out.append(ln)
+    Path(dst).write_text("\n".join(out) + "\n")
+
+
+def guard_tcl(netlist: Path, sdc: Path, lib: Path, out_dir: Path, guard_spef: Path, top: str = TOP) -> str:
+    """Design rules only, under the guard-band parasitics. A session of its own: OpenSTA adds a second
+    read_spef to the parasitics already loaded instead of replacing them (measured), so it cannot share one."""
+    return "\n".join([f"read_liberty {rel(lib)}", f"read_verilog {rel(netlist)}", f"link_design {top}", f"read_sdc {rel(sdc)}",
+                      f"read_spef {rel(guard_spef)}", DRV_REPORT.format(d=DIGITS, f=f"{rel(out_dir)}/drv_guard.txt"), 'puts "@@DONE"', ""])
+
+
 def build_tcl(netlist: Path, sdc: Path, lib: Path, out_dir: Path, top_paths: int, spef: Path | None = None, top: str = TOP) -> str:
     o = rel(out_dir)
     return "\n".join([
@@ -79,7 +114,7 @@ def build_tcl(netlist: Path, sdc: Path, lib: Path, out_dir: Path, top_paths: int
         f"report_checks -path_delay min -slack_max 0 -group_path_count 1000000 -format json -digits 6 > {o}/viol_min.json",
         f"report_checks -path_delay max -group_path_count {top_paths} -format json -digits 6 > {o}/top_max.json",
         f"report_checks -path_delay min -group_path_count {top_paths} -format json -digits 6 > {o}/top_min.json",
-        f"report_check_types -max_slew -max_capacitance -max_fanout -violators -digits {DIGITS} -no_line_splits > {o}/drv.txt",
+        DRV_REPORT.format(d=DIGITS, f=f"{o}/drv.txt"),
         'puts "@@DONE"',
         "",
     ])
@@ -185,13 +220,22 @@ def _by_group(paths: list[dict]) -> dict:
 
 
 def run_corner(netlist: Path, sdc: Path, corner: str, out_dir: Path, top_paths: int = 10, spef: Path | None = None,
-               viol_stages: bool = False, top: str = TOP) -> dict:
+               viol_stages: bool = False, top: str = TOP, guard: bool = False) -> dict:
     lib = CORNERS[corner]
     out_dir.mkdir(parents=True, exist_ok=True)
     script = out_dir / "run.tcl"
+    guard_spef = out_dir / "guard.spef" if guard and spef and corner == SETUP_CORNER else None
     script.write_text(build_tcl(netlist, sdc, lib, out_dir, top_paths, spef, top))
     log_path = out_dir / "sta.log"
     log = opensta.run_tcl(script, log_path)
+    if guard_spef:
+        scale_spef(spef, guard_spef, DRV_GUARD_CAP_SCALE)
+        (out_dir / "guard.tcl").write_text(guard_tcl(netlist, sdc, lib, out_dir, guard_spef, top))
+        try:
+            if "@@DONE" not in opensta.run_tcl(out_dir / "guard.tcl", out_dir / "guard.log"):
+                raise ParseError(f"OpenSTA did not reach the end of {out_dir / 'guard.tcl'}")
+        finally:
+            guard_spef.unlink(missing_ok=True)   # large, and reproducible from the estimate + the factor
     if "@@DONE" not in log:
         raise ParseError(f"OpenSTA did not reach the end of {script}")
 
@@ -219,7 +263,15 @@ def run_corner(netlist: Path, sdc: Path, corner: str, out_dir: Path, top_paths: 
         s["failing_by_group"] = _by_group(v)
 
     (out_dir / "drv.json").write_text(json.dumps(drv, indent=1))
-    return {
+    extra = {}
+    if guard_spef:
+        gdrv = parse_drv((out_dir / "drv_guard.txt").read_text())
+        (out_dir / "drv_guard.json").write_text(json.dumps(gdrv, indent=1))
+        extra["drv_guard"] = {k: {"violating_pins": len(v), "worst": min(v, key=lambda r: r["slack"]) if v else None}
+                              for k, v in gdrv.items()} | {"detail": rel(out_dir / "drv_guard.json"), "view": GUARD_VIEW,
+                                                           "commands": rel(out_dir / "guard.tcl"), "log": rel(out_dir / "guard.log"),
+                                                           "wire_cap_scale": DRV_GUARD_CAP_SCALE}
+    return extra | {
         "corner": corner,
         "lib": {"path": rel(lib), "sha256": sha256(lib)},
         "commands": rel(script),
@@ -237,13 +289,14 @@ def run_corner(netlist: Path, sdc: Path, corner: str, out_dir: Path, top_paths: 
 
 
 def run(netlist: Path, sdc: Path, out_root: Path = BUILD / "runs", corners=(SETUP_CORNER, HOLD_CORNER),
-        top_paths: int = 10, label: str = "run", spef: Path | None = None, viol_stages: bool = False, top: str = TOP) -> dict:
+        top_paths: int = 10, label: str = "run", spef: Path | None = None, viol_stages: bool = False, top: str = TOP,
+        guard: bool = False) -> dict:
     netlist, sdc = Path(netlist).resolve(), Path(sdc).resolve()
     spef = Path(spef).resolve() if spef else None
     n_sha, s_sha = sha256(netlist), sha256(sdc)
     run_id = f"{label}-{time.strftime('%Y%m%dT%H%M%S')}-{n_sha[:6]}{s_sha[:6]}"
     out_dir = Path(out_root) / run_id
-    per_corner, version = side_by_side(list(corners), lambda c: run_corner(netlist, sdc, c, out_dir / c, top_paths, spef, viol_stages, top), tool_version)
+    per_corner, version = side_by_side(list(corners), lambda c: run_corner(netlist, sdc, c, out_dir / c, top_paths, spef, viol_stages, top, guard), tool_version)
     report = {
         "run_id": run_id,
         "tool": {"name": "OpenSTA", "version": version, "image": opensta.IMAGE},
@@ -265,7 +318,9 @@ def headline(report: dict) -> dict:
     """Signoff numbers: setup from the slow corner, hold from the fast corner."""
     c = report["corners"]
     su, ho = c[SETUP_CORNER], c[HOLD_CORNER]
-    return {
+    guard = {"drv_guard_violating_pins": {k: su["drv_guard"][k]["violating_pins"] for k in DRV_SECTIONS.values()}
+             | {"corner": SETUP_CORNER, "view": su["drv_guard"]["view"]}} if "drv_guard" in su else {}
+    return guard | {
         "run_id": report["run_id"],
         "setup": {k: su["setup"][k] for k in ("wns_ns", "tns_ns", "worst_slack_ns", "failing_endpoints", "failing_by_group")} | {"corner": SETUP_CORNER},
         "hold": {k: ho["hold"][k] for k in ("wns_ns", "tns_ns", "worst_slack_ns", "failing_endpoints", "failing_by_group")} | {"corner": HOLD_CORNER},
