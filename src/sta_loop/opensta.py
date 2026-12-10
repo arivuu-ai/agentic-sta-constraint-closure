@@ -17,7 +17,7 @@ from pathlib import Path
 
 from .paths import ROOT, rel
 
-IMAGE = os.environ.get("STA_LOOP_IMAGE", "openroad/opensta:latest")
+IMAGE = os.environ.get("STA_LOOP_IMAGE", "openroad/opensta@sha256:796803fdcc90e345cf6dde4dabb22aeb395b2a4f22794aaa190131e4c21ef23d")
 STA_BIN = "/OpenSTA/build/sta"
 
 
@@ -51,7 +51,7 @@ def run_tcl(script: Path, log: Path, timeout: int = 900) -> str:
     return out
 
 
-ORFS_IMAGE = os.environ.get("STA_LOOP_ORFS_IMAGE", "openroad/orfs:latest")
+ORFS_IMAGE = os.environ.get("STA_LOOP_ORFS_IMAGE", "openroad/orfs@sha256:be5461e2aef206922b50193c3535e5812fd91677cacd758efebec71072d9e094")
 OPENROAD_BIN = "/OpenROAD-flow-scripts/tools/install/OpenROAD/bin/openroad"
 
 
