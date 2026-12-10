@@ -21,7 +21,7 @@ Not built: ECO inside the detailed-routed design, a persistent STA session.
 Known limits (measured, see `docs/results/`): the gates use global-route parasitics, and
 design-rule results do not hold after detailed route; the gate view cannot set aside
 endpoints caused by an error on a protected line; paths hidden by an exception in force
-are not gated; the ledger cannot record a real violation whose ECO was rejected.
+are not gated.
 
 ## Sandbox
 - Design: `designs/picorv32/rtl/soc_top.v` = PicoRV32 + reset synchronizer +
@@ -95,6 +95,15 @@ which is a human action.
 Clock periods, clock uncertainty, input/output delays and transitions,
 driving cells, loads, clock groups, `set_case_analysis`, `set_disable_timing`.
 They cannot be proposed. Suspected errors are recorded as findings.
+
+## Findings ledger (`src/sta_loop/ledger.py`)
+Every finding cites run ids of its workspace. `constraint_bug` needs a proposal (so a
+proof); `eco_fixed` / `eco_partial` need an accepted ECO. A real violation that is still
+open is recorded as `eco_rejected` or `eco_not_attempted`, never as fixed: the entry names
+the failing endpoints of a cited run, and the ledger checks that they fail there and still
+fail now, that the cited ECOs were rejected and acted on those paths (or that no attempt
+did), and stores the gates each one failed. `report` lists these under
+`open.real_violations_not_fixed`.
 
 ## Benchmark
 `sta-loop bench` builds scenarios by seeding faults into the golden design

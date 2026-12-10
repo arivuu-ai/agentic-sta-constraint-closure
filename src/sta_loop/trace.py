@@ -31,6 +31,7 @@ DISP = {
     "proposed_sdc": "fix proposed, awaiting approval", "reported_protected": "reported, line left untouched",
     "reported": "reported", "eco_fixed": "fixed by ECO", "eco_partial": "partly fixed by ECO",
     "needs_rtl_change": "needs an RTL change",
+    "eco_rejected": "not fixed: every ECO tried was rejected", "eco_not_attempted": "not fixed: no ECO tried",
 }
 
 
@@ -160,9 +161,17 @@ def _finding(f):
     ev = f.get("evidence") or {}
     cites = " · ".join(E(", ".join(v)) for k, v in ev.items() if v and k != "runs")
     runs = ", ".join(ev.get("runs") or [])
+    names, opened, v = dict(GATES), "", f.get("violation")
+    if v:   # a real violation recorded as not fixed: what the ledger checked, not what the agent wrote
+        opened = (f"<p><span class='pill bad'>still open</span> {len(v['endpoints'])} {E(v['check'])} endpoint(s) failing in run {E(v['run'])}, "
+                  f"worst slack {v['worst_slack_ns']:.4f} ns; {v['still_failing']} still failing in run {E(v['current_run'])} when recorded.</p>")
+        opened += "".join(f"<p class='meta'>ECO {E(r['id'])} rejected by: {E(', '.join(names.get(g, g) for g in r['failed_gates']))} "
+                          f"({r['ops_on_these_paths']} operation(s) on these paths, run {E(r['gate_run_id'])})</p>" for r in f.get("rejected_eco", []))
+        if f.get("no_eco_reason"):
+            opened += f"<p class='meta'>No ECO tried: {E(f['no_eco_reason'])}</p>"
     return ("find", f"Finding {E(f['id'])}: {E(f.get('title', ''))}",
             f"<span class='pill'>{E(CLASS.get(f['class'], f['class']))}</span> <span class='meta'>{E(DISP.get(f['disposition'], f['disposition']))}</span>",
-            f"<p class='meta'>{E(f.get('subject', ''))}</p><p>{E(f.get('explanation', ''))}</p>"
+            f"<p class='meta'>{E(f.get('subject', ''))}</p><p>{E(f.get('explanation', ''))}</p>" + opened
             + (f"<p class='run'>evidence: {cites}</p>" if cites else "") + (f"<p class='run'>runs: {E(runs)}</p>" if runs else ""))
 
 

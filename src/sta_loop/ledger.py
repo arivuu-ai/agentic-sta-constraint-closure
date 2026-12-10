@@ -9,13 +9,73 @@ CLASSES = {
     "constraint_bug": {"proposed_sdc"},
     "constraint_bug_protected": {"reported_protected"},
     "unjustified_exception": {"reported"},
-    "real_violation": {"eco_fixed", "eco_partial", "needs_rtl_change"},
+    "real_violation": {"eco_fixed", "eco_partial", "needs_rtl_change", "eco_rejected", "eco_not_attempted"},
     "design_rule": {"eco_fixed", "eco_partial", "reported"},
 }
+# A real violation left open: recorded as not fixed, with evidence the tool checks against the workspace itself.
+OPEN = {"eco_rejected", "eco_not_attempted"}
+CORNER = {"setup": "ss", "hold": "ff"}
 
 
 class LedgerError(RuntimeError):
     pass
+
+
+def _failing(st: dict, run_id: str, check: str) -> dict:
+    """endpoint -> a failing path of `check` at its signoff corner, read from a run's report"""
+    return {p["endpoint"]: p for p in W.report_of(st, run_id)["corners"][CORNER[check]]["violators"][check]}
+
+
+def _touches(e: dict, paths: list[dict]) -> int:
+    """number of operations of ECO attempt `e` that act on the given failing paths"""
+    ends = {p["endpoint"] for p in paths}
+    stages = [s for p in paths for s in p.get("stages", [])]
+    cells = {s["pin"].rpartition("/")[0] for s in stages if s.get("cell")} - {""}
+    nets = {s["net"] for s in stages if s.get("net")}
+    return sum((o["op"] == "hold_delay" and o.get("pin") in ends) or (o["op"] == "resize" and o.get("instance") in cells)
+               or (o["op"] == "buffer_net" and o.get("net") in nets) for o in json.loads((ROOT / e["ops"]).read_text()))
+
+
+def _open_violation(st: dict, f: dict, ev: dict, disp: str) -> dict:
+    """Check a real violation recorded as not fixed. Every number stored here is read from a run report."""
+    v = f.get("violation") or {}
+    if v.get("run") not in ev["runs"] or v.get("check") not in CORNER:
+        raise LedgerError(f'{disp} needs "violation": {{"run": <a run id cited in evidence.runs>, "check": "setup" | "hold", '
+                          '"endpoints": [..]}} (leave endpoints out for every failing endpoint of that check in that run)')
+    was, now = _failing(st, v["run"], v["check"]), _failing(st, st["current"]["run_id"], v["check"])
+    names = list(v.get("endpoints") or was)
+    bad = [n for n in names if n not in was]
+    if bad or not names:
+        raise LedgerError(f"violation.endpoints: {bad[:5] or 'no endpoint'} failing {v['check']} at {CORNER[v['check']]} in run {v['run']}"
+                          + (" (these do not fail there)" if bad else ""))
+    still = [n for n in names if n in now]
+    if not still:
+        raise LedgerError(f"none of these endpoints fails {v['check']} in the current run {st['current']['run_id']}: "
+                          "the violation is not open; use eco_fixed and cite the accepted ECO")
+    paths = [was[n] for n in names]
+    touched = {e["id"]: n for e in st["eco"] if (n := _touches(e, paths))}
+    out = {"violation": {"run": v["run"], "check": v["check"], "corner": CORNER[v["check"]], "endpoints": names,
+                         "worst_slack_ns": min(p["slack_ns"] for p in paths), "current_run": st["current"]["run_id"],
+                         "still_failing": len(still), "worst_slack_now_ns": min(now[n]["slack_ns"] for n in still)}}
+    if disp == "eco_rejected":
+        eco = {e["id"]: e for e in st["eco"]}
+        acc = [i for i in ev["eco"] if eco[i]["accepted"]]
+        if acc:
+            raise LedgerError(f"eco_rejected cites accepted ECO {acc}: with an accepted patch the disposition is eco_partial or eco_fixed")
+        if not set(ev["eco"]) & set(touched):
+            raise LedgerError("eco_rejected must cite at least one rejected ECO id that has an operation on these failing paths "
+                              "(hold_delay on a listed endpoint pin, resize of a cell or buffer_net of a net on a listed path); "
+                              "if nothing was tried on them, use eco_not_attempted")
+        out["rejected_eco"] = [{"id": i, "failed_gates": [g for g, r in eco[i]["gates"].items() if not r["pass"]],
+                                "gate_run_id": (eco[i].get("gate_measured_under") or {}).get("post_run_id") or eco[i]["post_run_id"], "ops_on_these_paths": touched.get(i, 0)} for i in ev["eco"]]
+    else:
+        if touched:
+            raise LedgerError(f"eco_not_attempted, but ECO attempt(s) {sorted(touched)} have operations on these failing paths: "
+                              "cite them with eco_rejected (eco_partial / eco_fixed if one was accepted)")
+        if ev["eco"] or not str(f.get("no_eco_reason") or "").strip():
+            raise LedgerError('eco_not_attempted needs "no_eco_reason" (why no ECO was tried) and an empty evidence.eco')
+        out["no_eco_reason"] = str(f["no_eco_reason"])
+    return out
 
 
 def add(ws, st: dict, f: dict) -> dict:
@@ -48,6 +108,8 @@ def add(ws, st: dict, f: dict) -> dict:
             raise LedgerError("eco_fixed / eco_partial must cite at least one accepted ECO id (rejected attempts may be cited too)")
     rec = {"id": f"F{len(st['findings']) + 1:02d}", "class": cls, "disposition": disp, "title": f["title"], "subject": f["subject"],
            "clusters": f.get("clusters", []), "explanation": f["explanation"], "evidence": ev, "time": time.strftime("%Y-%m-%dT%H:%M:%S")}
+    if disp in OPEN:
+        rec |= _open_violation(st, f, ev, disp)
     st["findings"].append(rec)
     W.save(ws, st)
     return rec
@@ -67,6 +129,11 @@ def report(ws, st: dict) -> dict:
         "proofs": [{k: p[k] for k in ("id", "kind", "verdict", "result")} for p in st["proofs"]],
         "open": {"setup_failing_endpoints": cur["setup"]["failing_endpoints"], "hold_failing_endpoints": cur["hold"]["failing_endpoints"],
                  "design_rule_pins": cur["drv_violating_pins"],
+                 "real_violations_not_fixed": [
+                     {"finding": f["id"], "disposition": f["disposition"], "check": (v := f["violation"])["check"], "endpoints": len(v["endpoints"]),
+                      "still_failing": len(set(v["endpoints"]) & set(_failing(st, st["current"]["run_id"], v["check"]))),
+                      "rejected_eco": {r["id"]: r["failed_gates"] for r in f.get("rejected_eco", [])}}
+                     for f in st["findings"] if f["disposition"] in OPEN],
                  "proposals_awaiting_human": [p["id"] for p in st["proposals"] if p["status"] == "pending_human_approval"]},
     }
     (W.path(ws) / "report.json").write_text(json.dumps(rep, indent=1))
