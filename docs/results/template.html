@@ -67,9 +67,9 @@ tr.grp th{background:var(--bg);font-weight:600;font-size:.85rem;color:var(--ink)
 <body>
 <main>
 <header>
-  <p class="meta">Proof of concept · results of 6 December 2026, updated 10 December · OpenSTA 3.2.0, OpenROAD, Yosys, Sky130 HD</p>
+  <p class="meta">Proof of concept · blind runs of 10 and 11 December 2026 · OpenSTA 3.2.0, OpenROAD, Yosys, Sky130 HD</p>
   <h1>Agentic STA triage: what the blind runs show</h1>
-  <p class="lede">An agent loop around OpenSTA was given placed designs with seeded timing faults and asked to sort every failing path into one of three bins: the constraint is wrong, an ECO can fix it, or the RTL has to change. Across {{RUNS}} blind runs it classified {{CORRECT}} of {{SEEDED}} seeded faults correctly and waived no path it could not prove. Its ECO side is less dependable. {{DONE}} of {{RUNS}} runs cleared the design-rule violations as the loop measures them, the rest stalled on the loop's own acceptance gates, and a check with extracted parasitics shows the cleared ones are not clean after detailed routing. The section that follows reports what changed on 10 December.</p>
+  <p class="lede">An agent loop around OpenSTA was given placed designs with seeded timing faults and asked to sort every failing path into one of three bins: the constraint is wrong, an ECO can fix it, or the RTL has to change. In {{RUNS}} blind runs, one per scenario, it classified {{CORRECT}} of {{SEEDED}} seeded faults correctly and waived no path it could not prove. After detailed routing and extraction its result has fewer design-rule violations than OpenROAD's own repair on {{BETTER}} of {{RUNS}} scenarios. Setup and hold after routing are no better than the tool's, and hold fixes carry no margin.</p>
 </header>
 
 <section>
@@ -77,11 +77,9 @@ tr.grp th{background:var(--bg);font-weight:600;font-size:.85rem;color:var(--ink)
     <div class="tile"><b>{{CORRECT}} of {{SEEDED}}</b><span>seeded faults classified correctly, with evidence that supports the class</span></div>
     <div class="tile"><b>{{FW}}</b><span>false waivers: real violations excused as constraint problems</span></div>
     <div class="tile"><b>{{AUDIT}}</b><span>forbidden reads in {{CALLS}} audited tool calls</span></div>
-    <div class="tile w"><b>{{DONE}} of {{RUNS}}</b><span>runs that cleared design rules to the pad-limited 2 or 3 pins, under the global-route estimate only</span></div>
+    <div class="tile"><b>{{BETTER}} of {{RUNS}}</b><span>scenarios where the loop leaves fewer violating pins than OpenROAD repair, with extracted parasitics</span></div>
   </div>
 </section>
-
-{{V5}}
 
 <section>
   <h2>What was tested</h2>
@@ -93,7 +91,7 @@ tr.grp th{background:var(--bg);font-weight:600;font-size:.85rem;color:var(--ink)
     <li><b>Exceptions that are wrong:</b> a multicycle on a path that is single-cycle, or one with too many cycles, hiding a real violation behind clean timing.</li>
     <li><b>Real violations:</b> weak cells and unbuffered nets an ECO can fix, real hold violations, and deep paths that look like a multicycle but are not and need RTL work.</li>
   </ul>
-  <p>Each run is one fresh agent given one scenario. It may read the scenario, the RTL and its own workspace, nothing else. Afterwards a scorer compares its findings with the key, and a separate audit reads the transcript of every tool call for reads outside those paths.</p>
+  <p>Each run is one fresh agent given one scenario. It may read the scenario, the RTL and its own workspace, nothing else. Afterwards a scorer compares its findings with the key, a separate audit reads the transcript of every tool call for reads outside those paths, and the final netlist is detail-routed, extracted and timed again.</p>
 </section>
 
 <section>
@@ -105,7 +103,7 @@ tr.grp th{background:var(--bg);font-weight:600;font-size:.85rem;color:var(--ink)
     </div>
     <div class="card">
       <h3>ECOs pass six gates or are discarded</h3>
-      <p>A resize, buffer tree or hold-delay patch is kept only if no passing setup endpoint starts failing, something measurably improves, hold is not worse at all, no clean net starts violating max slew or max capacitance, and every cell keeps its logic function. Already-failing setup endpoints may slip 10 ps per patch for re-route noise, from a 30 ps budget. Hold has no tolerance, because a hold failure cannot be recovered by running the clock slower.</p>
+      <p>A resize, buffer or hold-delay patch is kept only if no passing setup endpoint starts failing, something measurably improves, hold is not worse at all, no clean net starts violating max slew or max capacitance, and every cell keeps its logic function. The design-rule gate must also pass with every wire capacitance scaled by 1.3, a margin for what routing adds. A patch that fails is retried at most three times with the operations linked to the failure left out; no gate is relaxed. An accepted patch costs 1 point and a rejected one 2, of 24.</p>
     </div>
     <div class="card">
       <h3>Every number comes from a run</h3>
@@ -115,69 +113,91 @@ tr.grp th{background:var(--bg);font-weight:600;font-size:.85rem;color:var(--ink)
 </section>
 
 <section>
-  <h2>Classification held across repeats, a second seed and a second design</h2>
+  <h2>Classification and design rules, by family</h2>
   <div class="scroll"><table>
-    <thead><tr><th>Family</th><th class="n">Runs</th><th class="n">Faults correct</th><th class="n">False waivers</th><th class="n">Audit violations</th><th class="n">Design rules cleared</th></tr></thead>
+    <thead><tr><th>Family</th><th class="n">Runs</th><th class="n">Faults correct</th><th class="n">False waivers</th><th class="n">Audit violations</th><th class="n">ECOs accepted</th><th class="n">Violating pins after routing,<br>the loop</th><th class="n">OpenROAD repair</th></tr></thead>
     <tbody>
 {{FAM_ROWS}}
     </tbody>
   </table></div>
   <ul>
-    <li><b>Repeats agree.</b> The ten original scenarios were run twice by independent agents. Both passes classified all 19 faults correctly.</li>
-    <li><b>Clean designs stay clean.</b> All {{CLEAN}} runs on fault-free scenarios reported no timing finding.</li>
     <li><b>Look-alikes were not waived.</b> Every scenario with a deep path that resembles a multicycle got a refuted proof and a "needs RTL change" finding. Every wrong exception was caught by trying to prove it and failing.</li>
-    <li><b>The one miss was a recording failure.</b> In AES scenario a03 the agent identified 302 real hold violations but could not get a fix through the gates, and the findings ledger refused the entry because no ECO had been accepted. The fault is in its written report and absent from the ledger, so it is scored as missed.</li>
+    <li><b>Real violations left open are recorded as open.</b> {{OPEN_REAL}} runs ({{OPEN_REAL_NAMES}}) end with a real violation the loop could not fix; each is in the report with its endpoints, not as fixed.</li>
+    <li><b>{{ACC}} of {{ATT}} ECO attempts were accepted.</b> In the runs of 6 December, before the gates were changed, it was {{O_ACC}} of {{O_ATT}}.</li>
   </ul>
 </section>
 
 <section>
-  <h2>Where the loop fell short</h2>
-  <p>These are failures of the ECO machinery and its gates. None changed a classification, but each left real work undone.</p>
+  <h2>After detailed routing</h2>
+  <p>The loop works with global-route parasitics. Every final netlist was then detail-routed, extracted with OpenRCX and timed again by OpenSTA, unchanged. The same was done for each scenario as given and after OpenROAD's <code>repair_design</code> and <code>repair_timing</code> with the constraints exactly as seeded.</p>
+  <p>The loop leaves {{EXT_RANGE}} violating pins per scenario and OpenROAD's repair {{TOOL_RANGE}}. On 6 December the loop left {{OLD_RANGE}} and was ahead of the tool on {{OLD_BETTER}} of {{RUNS}}; it is now ahead on {{BETTER}}.</p>
+  <div class="scroll"><table>
+    <thead><tr><th>Scenario</th><th class="n">Pins<br>as given</th><th class="n">OpenROAD<br>repair</th><th class="n">The loop,<br>6 December</th><th class="n">The loop now,<br>estimate</th><th class="n">The loop now,<br>extracted</th><th class="n">Setup endpoints failing<br>repair / loop / loop with proposals</th><th class="n">Hold endpoints failing<br>repair / loop</th><th class="n">Route violations<br>repair / loop</th></tr></thead>
+    <tbody>
+{{SIGNOFF_ROWS}}
+    </tbody>
+  </table></div>
+  <p class="note">Pins are max-slew plus max-capacitance pins at the slow corner. All columns are with extracted parasitics except "estimate". A marked hold cell is a run where hold passed in the estimate and fails after extraction. The pins that remain in the estimate are on the reset pad, where the constraints set a 3.0 ns input edge against a 1.5 ns limit; no ECO can change that.</p>
+</section>
+
+<section>
+  <h2>Where the loop falls short</h2>
   <ul>
-    <li><b>Four runs stalled after three rejected patches in a row.</b> The second pass on s06 made no design-rule progress at all (5,147 pins left), although the first pass on the same scenario reached 2 pins in 7 attempts. AES runs a03, a06 and a08 stalled the same way, leaving 1,838, 1,253 and 1,454 pins. The ECO result depends on the order the agent happens to try things in.</li>
-    <li><b>Errors on protected lines block real fixes.</b> The gates are measured with pending proof-backed proposals applied, but a suspected error on a protected line cannot be a proposal. A wrong input delay therefore keeps hundreds of artefact endpoints failing in the gate's view, and any nearby change trips the setup gate. This is what stopped a06 and a08.</li>
-    <li><b>The strict hold gate makes large hold fixes fragile.</b> A patch on 302 hold endpoints failed three times because one neighbouring endpoint moved by under 1 ps each time. Small fixes worked: two scenarios went from 10 failing hold endpoints to 0, each on the second attempt.</li>
-    <li><b>A hidden path can get worse unseen.</b> In a02 a wrong multicycle hides a 20 ns violation. The agent reported it, but its design-rule ECOs made that path 1.4 ns worse and no gate noticed, because the path is waived under the constraints in force.</li>
-    <li><b>One agent broke its own stop rule.</b> In a04 it made a fourth attempt after three rejections, and said so in its report. The run ended with 318 failing hold endpoints reduced to 7.</li>
-    <li><b>One run ran out of budget.</b> The first pass on s03 used all 12 attempts and stopped at 20 design-rule pins.</li>
+{{SHORTFALLS}}
   </ul>
 </section>
 
 <section>
   <h2>Against OpenROAD's own repair</h2>
-  <p>Each scenario was also given to OpenROAD's <code>repair_design</code> and <code>repair_timing</code> with the constraints exactly as seeded. The tool repairs what the constraints tell it to and has no way to question them. The comparison is in what each leaves behind.</p>
+  <p>The tool repairs what the constraints tell it to and has no way to question them. The comparison is in what each leaves behind.</p>
   <ul>
-    <li><b>The tool spends cells on paths that are not real.</b> Where a multicycle is missing, it upsizes the calibration datapath and still leaves about 20 endpoints failing. The loop leaves that path untouched and proposes the constraint with a proof.</li>
+    <li><b>The tool spends cells on paths that are not real.</b> Where a multicycle is missing, it upsizes that datapath and still leaves it failing. The loop leaves the path untouched and proposes the constraint with a proof.</li>
     <li><b>The tool cannot see a masked violation.</b> In the scenarios where a wrong exception hides a real path, timing looks clean to it. The loop found each one.</li>
-    <li><b>On real violations the tool is as good or better.</b> On the PicoRV32 deep path that needs RTL work (scenario s05), the tool reaches a worst slack of −3.50 ns and the loop's two passes reach −3.23 and −3.99 ns. On the AES deep path (a05) the tool reaches −19.9 ns and the loop −25.9 ns. Neither closes these paths. The loop adds the statement that they cannot be closed by ECO, with the refuted proof.</li>
+    <li><b>On real setup violations the tool is as good or better.</b> The table lists the scenarios seeded with a real setup violation. Neither closes them. The loop adds the statement that they cannot be closed by ECO, with the refuted proof.</li>
   </ul>
-  <h3>The design-rule numbers need extracted parasitics to be trusted</h3>
-  <p>The loop measures with global-route parasitics. Under that estimate it reaches 2 or 3 pins where OpenROAD's repair leaves 24 to 166. That lead does not carry over to a detailed-routed design; it reverses. {{SIGNOFF_TEXT}}</p>
-  {{SIGNOFF}}
-  <p class="note">Violating pins are max-slew plus max-capacitance pins at the slow corner. "Extracted" is a detailed route followed by OpenRCX extraction and a fresh OpenSTA run, with the netlist unchanged.</p>
+  <div class="scroll"><table>
+    <thead><tr><th>Scenario</th><th>Seeded faults</th><th class="n">Worst setup slack, ns<br>OpenROAD repair</th><th class="n">The loop</th><th class="n">Setup endpoints failing<br>repair / loop</th></tr></thead>
+    <tbody>
+{{DEEP_ROWS}}
+    </tbody>
+  </table></div>
+  <p class="note">Global-route parasitics, constraints as seeded. Other seeded faults in the same scenario contribute to both columns.</p>
 </section>
 
 <section>
   <h2>Every run</h2>
-  <p class="note">Setup endpoints failing: as given / after OpenROAD repair / after the loop / after the loop if its pending proposals are approved. Hold endpoints failing: as given / after OpenROAD repair / after the loop. All under global-route parasitics. ECOs are accepted of attempted, with a budget of 12.</p>
+  <p class="note">Setup endpoints failing: as given / after OpenROAD repair / after the loop / after the loop if its pending proposals are approved. Hold endpoints failing: as given / after OpenROAD repair / after the loop. Pins and endpoints here are under global-route parasitics. ECOs are accepted of attempted.</p>
   <div class="scroll"><table>
     <thead><tr><th>Scenario</th><th>Seeded faults</th><th>Classified</th><th class="n">Pins<br>as given</th><th class="n">Pins after<br>OpenROAD repair</th><th class="n">Pins after<br>the loop</th><th class="n">Setup endpoints<br>failing</th><th class="n">Hold endpoints<br>failing</th><th class="n">ECOs</th></tr></thead>
     <tbody>
 {{RUN_ROWS}}
     </tbody>
   </table></div>
-  <p class="note">Across all runs {{ACC}} of {{ATT}} ECO attempts were accepted. An agent's endpoints can stay failing on purpose: paths it classified as constraint bugs get no ECO and clear only when a person approves the proposal or corrects the protected line.</p>
+  <p class="note">An agent's endpoints can stay failing on purpose: paths it classified as constraint bugs get no ECO and clear only when a person approves the proposal or corrects the protected line.</p>
+</section>
+
+<section>
+  <h2>What changed since 6 December</h2>
+  <p>The first set of {{O_RUNS}} blind runs classified {{O_CORRECT}} of {{O_SEEDED}} faults correctly with no false waiver, but {{O_STALLED}} runs ended with design rules uncleared, stalled on the loop's own gates or out of budget, and after routing the loop was behind the tool almost everywhere. The loop was then changed and all {{RUNS}} scenarios run again by fresh agents; this page reports that second set only.</p>
+  <ul>
+    <li><b>Design rules are gated with a margin for routing.</b> Extracted wire capacitance was measured at a median of 1.12 times the estimate on the largest nets, up to 1.58. The factor of 1.3 was calibrated on two PicoRV32 runs and is a chosen number.</li>
+    <li><b>A failed patch is explained and retried.</b> The result names the endpoints or nets that failed and the operations linked to them. 42 of the 60 earlier rejections had no link to the patch at all: placement legalisation had moved neighbouring cells. The retry can now hold every other cell in place.</li>
+    <li><b>A path hidden by a suspect exception is gated.</b> Once the agent records the exception as unjustified, citing its what-if run, the gates are also measured with that exception corrected.</li>
+    <li><b>A wrong value on a protected line no longer blocks every fix.</b> The setup endpoints it explains are set aside, must still pass with the corrected value, and may slip at most 0.5 ns per workspace under the constraints in force, a chosen bound. Such ECOs are listed as conditional on a person confirming the finding.</li>
+    <li><b>The ledger records a real violation that is still open,</b> naming the endpoints and the rejected ECOs. The one earlier miss was this gap.</li>
+    <li><b>New operations:</b> hold delay cells, and a single repeater after a driver or input port for nets too small to split.</li>
+  </ul>
 </section>
 
 <section>
   <h2>How far this evidence goes</h2>
   <ul>
     <li><b>The faults are synthetic and few in kind.</b> Twelve fault types on two small designs, written by the same person who wrote the procedure the agent follows. Real constraint files fail in more ways than these.</li>
-    <li><b>The agent sees the project's rules.</b> The harness shows every agent the project instruction file. It was stripped of benchmark answers before these runs, but it still names the checks the loop has, which hints at what to look for.</li>
-    <li><b>The second seed and the AES design were each run once.</b> Only the original ten scenarios have a repeat.</li>
+    <li><b>The loop was tuned on these scenarios.</b> The changes above were made after seeing the first runs fail on the same 29 scenarios. No scenario in this set is new to the loop's developers, though each agent saw its scenario for the first time.</li>
+    <li><b>One run per scenario.</b> The first set showed that the ECO result can differ between two agents on the same scenario; this set has no repeat.</li>
+    <li><b>The agent sees the project's rules.</b> The harness shows every agent the project instruction file. It carries no benchmark answers, but it names the checks the loop has, which hints at what to look for.</li>
     <li><b>One model, one prompt.</b> No other model or wording was tried.</li>
-    <li><b>Physical stage is early.</b> No power grid, no ECO inside a detailed-routed design, and the signoff check does not cover every run.</li>
-    <li><b>Hold fixes land with no margin.</b> Where hold was fixed, the worst slack afterwards was 0.7 ps.</li>
+    <li><b>Physical stage is early.</b> No power grid, one corner each for setup and hold, no on-chip variation or crosstalk, and no ECO inside a detailed-routed design.</li>
   </ul>
 </section>
 
@@ -185,13 +205,11 @@ tr.grp th{background:var(--bg);font-weight:600;font-size:.85rem;color:var(--ink)
   <h2>What would make it credible on real designs</h2>
   <div class="two">
     <div class="card">
-      <h3>Doable without new data (done on 10 December except the last, see the update above)</h3>
+      <h3>Doable without new data</h3>
       <ul>
-        <li>Let the gate set aside endpoints that are fully explained by a reported protected-line error, with the evidence recorded, so real fixes are not blocked.</li>
-        <li>Measure hidden paths too: gate with wrong exceptions dropped as well as with proposals applied.</li>
-        <li>Replace the fixed three-rejections stop with one that tells converging patches from thrashing ones.</li>
-        <li>Let the ledger record a real violation whose ECO was rejected.</li>
-        <li>Run ECO and the gates on extracted parasitics. A margin on the estimate now stands in for this; extraction inside the loop is still not built.</li>
+        <li>A margin on hold, or hold gated on extracted parasitics, so a hold fix survives routing.</li>
+        <li>Run ECO and the gates on extracted parasitics instead of a fixed margin on the estimate.</li>
+        <li>Fresh scenarios and a third design the loop was never tuned on, with repeats.</li>
       </ul>
     </div>
     <div class="card">
