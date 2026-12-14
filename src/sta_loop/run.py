@@ -52,6 +52,24 @@ GUARD_VIEW = f"guard band: global-route estimate with wire capacitance x {DRV_GU
 HOLD_ROUTE_MARGIN_NS = 0.040
 HOLD_MARGIN_VIEW = f"hold routing margin: global-route estimate, hold slack required >= {HOLD_ROUTE_MARGIN_NS} ns"
 
+# One factor cannot close the gap (measured on 29 routed and extracted designs, docs/results/g4-extracted-design-rules.md):
+# the nets that violate only after extraction have extracted/estimated wire capacitance from 1.32 to 5.2, and a
+# factor that flags all of them (x4) also flags about 800 (picorv32) to 2500 (aes) clean nets per design. So a
+# workspace that has been through `sta-loop signoff` carries, per net, the ratio that signoff measured
+# (signoff.py): the guard band then uses max(DRV_GUARD_CAP_SCALE, measured ratio x signoff.ROUTE_VARIATION) for
+# that net. A per-net factor is never below DRV_GUARD_CAP_SCALE, so the calibrated view is at least as strict as
+# the plain guard band.
+
+
+def guard_view(guard_nets: dict | None) -> str:
+    """Name of the guard-band view; with factors measured by signoff, it says so."""
+    if not guard_nets or not guard_nets.get("nets"):
+        return GUARD_VIEW
+    n = sum(f > DRV_GUARD_CAP_SCALE for f in guard_nets["nets"].values())
+    margin = f" x {guard_nets['route_variation']} (route-to-route variation)" if guard_nets.get("route_variation") else ""
+    return (f"{GUARD_VIEW}, and on {n} nets the larger extracted/estimated ratio measured by "
+            f"signoff {' '.join(guard_nets.get('signoffs', []))}".rstrip() + margin)
+
 
 class ParseError(RuntimeError):
     pass
@@ -89,18 +107,23 @@ def side_by_side(keys, one, also=None) -> tuple[dict, object]:
     return out, extra.result() if extra else None
 
 
-def scale_spef(src: Path, dst: Path, cap_scale: float):
-    """Copy a SPEF with every capacitance (net totals and *CAP entries) multiplied by `cap_scale`."""
-    out, in_cap = [], False
+def scale_spef(src: Path, dst: Path, cap_scale: float, per_net: dict | None = None):
+    """Copy a SPEF with every capacitance (net totals and *CAP entries) multiplied by `cap_scale`.
+    `per_net` (net name -> factor) gives single nets a larger factor; one below `cap_scale` is ignored."""
+    out, in_cap, f, names, per_net = [], False, cap_scale, {}, per_net or {}
     for ln in Path(src).read_text().splitlines():
         if ln.startswith("*"):
             in_cap = ln.startswith("*CAP")
             if ln.startswith("*D_NET"):
                 head, _, total = ln.rpartition(" ")
-                ln = f"{head} {float(total) * cap_scale:.6g}"
+                net = head.split()[1]
+                f = max(cap_scale, per_net.get(names.get(net, net).replace("\\", ""), cap_scale))
+                ln = f"{head} {float(total) * f:.6g}"
+            elif per_net and ln[1:2].isdigit() and len(ln.split()) == 2:   # *NAME_MAP entry
+                names[ln.split()[0]] = ln.split()[1]
         elif in_cap and ln.strip():
             head, _, c = ln.rpartition(" ")
-            ln = f"{head} {float(c) * cap_scale:.6g}"
+            ln = f"{head} {float(c) * f:.6g}"
         out.append(ln)
     Path(dst).write_text("\n".join(out) + "\n")
 
@@ -238,7 +261,7 @@ def _by_group(paths: list[dict]) -> dict:
 
 
 def run_corner(netlist: Path, sdc: Path, corner: str, out_dir: Path, top_paths: int = 10, spef: Path | None = None,
-               viol_stages: bool = False, top: str = TOP, guard: bool = False) -> dict:
+               viol_stages: bool = False, top: str = TOP, guard: bool = False, guard_nets: dict | None = None) -> dict:
     lib = CORNERS[corner]
     out_dir.mkdir(parents=True, exist_ok=True)
     script = out_dir / "run.tcl"
@@ -248,7 +271,7 @@ def run_corner(netlist: Path, sdc: Path, corner: str, out_dir: Path, top_paths: 
     log_path = out_dir / "sta.log"
     log = opensta.run_tcl(script, log_path)
     if guard_spef:
-        scale_spef(spef, guard_spef, DRV_GUARD_CAP_SCALE)
+        scale_spef(spef, guard_spef, DRV_GUARD_CAP_SCALE, (guard_nets or {}).get("nets"))
         (out_dir / "guard.tcl").write_text(guard_tcl(netlist, sdc, lib, out_dir, guard_spef, top))
         try:
             if "@@DONE" not in opensta.run_tcl(out_dir / "guard.tcl", out_dir / "guard.log"):
@@ -287,9 +310,13 @@ def run_corner(netlist: Path, sdc: Path, corner: str, out_dir: Path, top_paths: 
         gdrv = parse_drv((out_dir / "drv_guard.txt").read_text())
         (out_dir / "drv_guard.json").write_text(json.dumps(gdrv, indent=1))
         extra["drv_guard"] = {k: {"violating_pins": len(v), "worst": min(v, key=lambda r: r["slack"]) if v else None}
-                              for k, v in gdrv.items()} | {"detail": rel(out_dir / "drv_guard.json"), "view": GUARD_VIEW,
+                              for k, v in gdrv.items()} | {"detail": rel(out_dir / "drv_guard.json"), "view": guard_view(guard_nets),
                                                            "commands": rel(out_dir / "guard.tcl"), "log": rel(out_dir / "guard.log"),
                                                            "wire_cap_scale": DRV_GUARD_CAP_SCALE}
+        if guard_nets and guard_nets.get("nets"):
+            extra["drv_guard"]["per_net_scale"] = {"nets": sum(f > DRV_GUARD_CAP_SCALE for f in guard_nets["nets"].values()), "largest": max(guard_nets["nets"].values()),
+                                                   "route_variation_margin": guard_nets.get("route_variation"),
+                                                   "measured_by_signoff": guard_nets.get("signoffs", []), "file": guard_nets.get("file")}
     if margin is not None:
         # Endpoints that pass hold with less than the routing margin. The failing ones stay in violators["hold"].
         failing = {p["endpoint"] for p in viol["hold"]}
@@ -319,13 +346,13 @@ def run_corner(netlist: Path, sdc: Path, corner: str, out_dir: Path, top_paths: 
 
 def run(netlist: Path, sdc: Path, out_root: Path = BUILD / "runs", corners=(SETUP_CORNER, HOLD_CORNER),
         top_paths: int = 10, label: str = "run", spef: Path | None = None, viol_stages: bool = False, top: str = TOP,
-        guard: bool = False) -> dict:
+        guard: bool = False, guard_nets: dict | None = None) -> dict:
     netlist, sdc = Path(netlist).resolve(), Path(sdc).resolve()
     spef = Path(spef).resolve() if spef else None
     n_sha, s_sha = sha256(netlist), sha256(sdc)
     run_id = f"{label}-{time.strftime('%Y%m%dT%H%M%S')}-{n_sha[:6]}{s_sha[:6]}"
     out_dir = Path(out_root) / run_id
-    per_corner, version = side_by_side(list(corners), lambda c: run_corner(netlist, sdc, c, out_dir / c, top_paths, spef, viol_stages, top, guard), tool_version)
+    per_corner, version = side_by_side(list(corners), lambda c: run_corner(netlist, sdc, c, out_dir / c, top_paths, spef, viol_stages, top, guard, guard_nets), tool_version)
     report = {
         "run_id": run_id,
         "tool": {"name": "OpenSTA", "version": version, "image": opensta.IMAGE},

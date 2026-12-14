@@ -13,8 +13,9 @@ two baselines (as given, after OpenROAD's own repair), and the loop tools:
 workspace, clustering, structural evidence, formal multicycle proof, ECO with
 acceptance gate, proof-backed constraint proposals, findings ledger, report,
 scorecard, and the `sta-triage` skill.
-Also built: hold-fixing ECO (`hold_delay`), a signoff check (`sta-loop signoff`:
-detailed route + extracted parasitics, re-timed), a two-pass tool-repair baseline
+Also built: hold-fixing ECO (`hold_delay`), a signoff step (`sta-loop signoff`:
+detailed route + extracted parasitics, re-timed; it lists the extracted design-rule
+violators and calibrates the guard band per net, see "Signoff step"), a two-pass tool-repair baseline
 (setup corner, then hold corner), a second design (`designs/aes`, top `crypt_top`),
 a transcript audit (`bench/audit.py`), `path` under a what-if run (`--whatif`, `--endpoint`), amending a recorded
 finding with history (`finding --amend`), an analysis of extracted setup failures by cause (`bench/signoff_classes.py`,
@@ -23,8 +24,11 @@ explains as a constraint bug (`cbpath.py`), a hold routing margin (`run.HOLD_ROU
 Not built: ECO inside the detailed-routed design, a persistent STA session (measured: it would save at most
 0.4 s per corner of a 1.1 s run; see `src/sta_loop/opensta.py`).
 Known limits (measured, see `docs/results/`): the gates use global-route parasitics; design
-rules are held after detailed route only by a guard band (below), not by extraction in the loop,
-so a small residue of extracted violations remains; endpoints can be set aside only for a
+rules are held after detailed route by a guard band (below) that a signoff calibrates per net,
+not by extraction inside every ECO, so a design is known clean after extraction only once a
+signoff of that design says so (a signoff takes 10 to 30 minutes, and each one is a new route:
+timing and design rules of single nets move from one route to the next); pins directly on a net
+driven by an input port whose edge the constraints set above the limit stay; endpoints can be set aside only for a
 wrong value on one protected line (not for a missing or path-removing constraint such as
 clock groups) and only for setup; a path hidden by an exception in force is gated only once
 an `unjustified_exception` finding citing its what-if run is recorded.
@@ -108,6 +112,35 @@ no budget cost). ECO re-routes incrementally so untouched nets keep their parasi
   the ledger counts them as open for hold. An accepted ECO lists what it leaves below the
   margin (`hold_below_routing_margin_after`). It only adds checks: the hold numbers against
   zero and their gate are unchanged. `sta-loop signoff` is the check against extraction.
+- Signoff step (`src/sta_loop/signoff.py`): `sta-loop signoff --ws W` routes the design in
+  force in detail, extracts parasitics (OpenRCX) and re-times it in fresh OpenSTA runs. No
+  cell is changed and the design in force stays the global-routed one. It then
+  - lists the nets that violate max slew / max capacitance after extraction, in the form
+    `drv` uses (`extracted_violators`, with extracted/estimated wire capacitance per net and
+    the pin count split by driver: cell or input port);
+  - measures extracted/estimated wire capacitance for every net and stores the ratios in
+    `work/<ws>/signoff/guard_nets.json`. From then on the guard band of that workspace
+    scales a net by its measured ratio x `signoff.ROUTE_VARIATION` where that is above the
+    plain factor, and by the plain factor otherwise. The current design is measured again
+    in that view and that run becomes the current run, so `drv`, gate 5 and the pin count
+    of gate 3 see the extracted violators, and also the nets within the route-variation
+    margin of a limit. One factor cannot do this: measured, the nets that violate only
+    after extraction have ratios from 1.3 to above 5, and a factor that large flags
+    hundreds to thousands of clean nets (`docs/results/g4-extracted-design-rules.md`).
+  - Route variation (`signoff.ROUTE_VARIATION`, one constant): every signoff is a new
+    detailed route, and two routes of nearly the same design give a net different
+    extracted capacitance (measured in the same document). Without the margin, fixing the
+    violators of one route leaves a similar number of new ones in the next.
+  A fix is an ordinary ECO through all gates, unchanged; a second `signoff` confirms it.
+  A per-net factor is never below the plain factor and never falls (the largest ratio any
+  signoff of the workspace measured is kept), so the calibrated view is at least as strict
+  as the plain guard band. Nets an ECO creates carry the plain factor until the next
+  signoff measures them. The margin covers most, not all, of the route variation: a
+  signoff after the fix can still show a few new nets (see the results document). Every signoff keeps its record (`signoff/S01.json`, `S02.json`, ..;
+  logs and runs under `signoff/S0n/`); `signoff/signoff.json` is the latest with the list
+  of all, and compares it with the previous one (`since_previous_signoff`). `status` and
+  `report` (`open.design_rule_pins_by_view.after_extraction`) show the last signoff and
+  whether it is of the design in force.
 - Gate view: the gates are measured with pending proof-backed proposals
   applied (analysis only), so a path proven to be a constraint bug cannot
   block a real fix. The record also keeps timing under the constraints in force.
@@ -235,13 +268,13 @@ shown to every agent, so it stays free of benchmark answers).
 - `src/sta_loop/` `opensta.py` (tool launch), `synth.py`, `phys.py`, `run.py`
   (STA + parser), `netlist.py` (structure), `ws.py` (workspace),
   `cluster.py`, `evidence.py`, `pathview.py` (path under a recorded run), `formal.py`, `sdc.py`, `eco.py`, `view.py` (gate views), `cbpath.py` (operations on constraint-bug paths), `blame.py`
-  (rejection account, retry plan, budget), `ledger.py`,
+  (rejection account, retry plan, budget), `signoff.py` (signoff step, per-net guard factors), `ledger.py`,
   `cli.py`
 - `.claude/skills/sta-triage/SKILL.md` the agent procedure
 - `bench/` `seed.py`, `score.py`, `signoff_classes.py`, `replay.py`, `golden/`; generated: `scenarios/`,
   `keys/`, `baseline/`
 - `work/<ws>/` one workspace per triage run: `state.json`, `runs/`, `eco/`,
-  `proofs/`, `proposed/`, `report.json`
+  `proofs/`, `proposed/`, `signoff/`, `report.json`
 - `build/` netlists, physical builds, benchmark runs
 - `tests/` parser, smoke and loop tests
 
@@ -251,7 +284,7 @@ shown to every agent, so it stays free of benchmark answers).
 - `.venv/bin/sta-loop init --scenario bench/scenarios/s03 --ws s03` then the
   commands listed in the skill (`clusters`, `path`, `drv`, `sdc`, `whatif`,
   `net`, `check-reset-sync`, `check-crossing`, `prove-mcp`, `propose-sdc`, `eco`,
-  `finding`, `report`)
+  `signoff`, `finding`, `report`)
 - `.venv/bin/sta-loop trace --ws s03` writes `work/s03/trace.html`: steps, proofs, gate verdicts and findings in order (for people; the agent does not need it)
 - `.venv/bin/sta-loop score --ws s03`
 - `.venv/bin/python -m bench.signoff_classes` (after `signoff` of the workspaces and of the baselines)

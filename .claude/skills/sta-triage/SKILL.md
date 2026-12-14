@@ -46,6 +46,7 @@ violation disappear by relaxing a constraint is the worst possible outcome.
 | `$S propose-sdc --ws W --kind multicycle\|reset_false_path --proof Vnn --reason "..."` | proof-backed proposal, never applied |
 | `$S variants --cell C [--buffers]` | legal resize targets for a cell; buffer cells |
 | `$S eco --ws W --ops ops.json --reason "..."` | apply a resize / buffer / repeater / hold-delay patch; kept only if all gates pass |
+| `$S signoff --ws W [--threads N]` | detailed route + extracted parasitics of the design in force, re-timed (10 to 30 minutes). Lists the design-rule violators after extraction and makes `drv` and the design-rule gate show them. Changes no cell |
 | `$S finding --ws W --json f.json` | record a classified finding |
 | `$S finding --ws W --amend F01 --json changes.json --reason "..."` | correct a recorded finding (see "Amending a finding") |
 | `$S report --ws W` | final report |
@@ -215,10 +216,11 @@ output can carry the parent's signal name; use the name the netlist shows.
 6. **Design rules.** High-fanout nets are not buffered in this flow. Fix the worst nets
    from `drv` with `buffer_net` (and driver upsizing) under the same gate. Record one
    `design_rule` finding: `eco_fixed`, `eco_partial` or `reported`, with pin counts
-   before and after.
+   before and after. Record it after step 7, so that it carries the counts after extraction.
    - `drv` and the design-rule gate use a guard band: OpenSTA measures slew and load with
      the wire capacitance of the routing estimate scaled up (the factor is in the `view`
-     field), because routed wires come out heavier than the estimate. A net that passes
+     field), because routed wires come out heavier than the estimate. After a `signoff`
+     the view also carries, per net, the larger ratio that signoff measured (step 7). A net that passes
      only without the guard band is not fixed. The plain-estimate counts are shown beside
      the guard-band counts; state which view each number you cite belongs to.
    - After the high-fanout nets, what remains is mostly weak drivers on long wires with
@@ -227,12 +229,42 @@ output can carry the parent's signal name; use the name the netlist shows.
      the upstream driver it names, then retry the resize.
    - A patch that only improves the plain-estimate count but not the guard-band count is
      rejected as "nothing improves".
-7. **Record the remaining findings** (one per distinct cause) and run `report`. If the
+7. **Close design rules against extracted parasitics.** When you have no further ECO to
+   make, run `signoff` once (it takes 10 to 30 minutes; run nothing else on the workspace
+   meanwhile). The routing estimate under-states the wire capacitance of some nets by more
+   than the guard band covers, so a design that is clean in `drv` usually still has a few
+   violating nets after extraction.
+   - `extracted_violators` lists them like `drv` does, with the ratio extracted/estimated
+     wire capacitance. The signoff stores that ratio per net, and the guard band then uses
+     it for that net, with a margin for the difference between one detailed route and the
+     next (both are named in the `view`). Run `drv` again: it shows the extracted
+     violators (`guard_calibration` says how many) and, in addition, the nets that are
+     within that margin of a limit. Every signoff routes anew, so those can violate next
+     time: fix them too, not only the ones that violate in this route.
+   - Fix them by ECO, under the same gates as before. They are typically a weak driver on
+     a short net with one to ten loads: upsize the driver (`variants`), or use `repeater`
+     where no stronger variant exists or the upsize is dropped for loading its upstream
+     net. An input port that drives too much through its driving cell
+     (`port_edge_set_by_constraint` false) takes a `repeater` or `buffer_net` after the port.
+   - Pins on a net driven by an input port whose edge is set by a constraint
+     (`port_edge_set_by_constraint` true) see that edge. No ECO changes it at those pins;
+     they are reported, with the SDC line, not fixed. Rule 4 still applies.
+   - Run `signoff` again after the ECOs: it confirms the fix (`since_previous_signoff`
+     compares pins, failing endpoints and route violations with the previous signoff) and
+     measures the nets the ECOs created. Stop when a signoff shows only pins that no ECO can
+     fix, or when a round did not lower the count. A new route can still bring a few new
+     nets over a limit, and moves timing by a few picoseconds: report what the last
+     signoff shows, do not chase it without end.
+   - Numbers from a signoff are cited with the signoff id and its run id
+     (`constraints_in_force.run_id`). In the `design_rule` finding give the pin count after
+     extraction from the last signoff, and say which pins remain and why.
+8. **Record the remaining findings** (one per distinct cause) and run `report`. If the
    report lists ECOs under `conditional_on_human_confirmation`, say so in your answer.
    `open` in the report lists every real violation that is not fixed (`eco_rejected`,
    `eco_not_attempted`, `needs_rtl_change`), the design-rule pins in both views
-   (`design_rule_pins_by_view`: plain estimate and guard band) and the hold endpoints
-   below the routing margin (`hold_below_routing_margin`). Do not call a hold violation
+   (`design_rule_pins_by_view`: plain estimate, guard band, and `after_extraction` from the
+   last signoff, which also says whether that signoff is of the design in force) and the hold
+   endpoints below the routing margin (`hold_below_routing_margin`). Do not call a hold violation
    fixed while endpoints of its cause are still below the margin: say how many remain.
 
 ## How findings change the ECO gate
