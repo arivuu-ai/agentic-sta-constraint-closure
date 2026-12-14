@@ -36,6 +36,21 @@ DRV_REPORT = "report_check_types -max_slew -max_capacitance -max_fanout -violato
 # median 1.12, 90th percentile 1.28. Re-measure when the platform, router settings or design family change.
 DRV_GUARD_CAP_SCALE = 1.3
 GUARD_VIEW = f"guard band: global-route estimate with wire capacitance x {DRV_GUARD_CAP_SCALE}"
+# Routing margin for hold. Hold slack measured on the global-route estimate moves when the design is detail-routed
+# and extracted, so an endpoint that passes hold by a few picoseconds in the estimate can fail afterwards. Hold is
+# therefore also required to be at least this large (in ns, at the hold corner, constraints untouched): an endpoint
+# below it is listed, clustered and gated like a failing one (eco.gate, gate 4). It only adds checks.
+# Calibration, on 29 finished workspaces (two designs) that were then routed and extracted, per endpoint, extracted
+# minus estimated hold slack at ff: of 20,080 endpoints with under 0.5 ns of estimated slack the median moved by
+# -1.9 ps, 1% lost more than 31.9 ps, the largest loss was 57.4 ps (on an endpoint with 480 ps of slack). Of the
+# 7,570 endpoints with under 250 ps, which are the ones a margin decides, the largest loss was 39.9 ps (35.3 ps
+# under 150 ps, 25.8 ps under 50 ps). All 33 endpoints that passed in the estimate and failed after extraction had
+# at most 16.2 ps of estimated slack; none had been touched by a patch (the 639 endpoints behind a delay cell kept
+# at least 24 ps). The margin is the largest loss seen under 250 ps, rounded up. In the 25 workspaces whose
+# constraints leave no endpoint near zero the smallest estimated hold slack is 85 ps, so the margin flags nothing
+# there. Re-measure when the platform, router settings or design family change.
+HOLD_ROUTE_MARGIN_NS = 0.040
+HOLD_MARGIN_VIEW = f"hold routing margin: global-route estimate, hold slack required >= {HOLD_ROUTE_MARGIN_NS} ns"
 
 
 class ParseError(RuntimeError):
@@ -97,7 +112,8 @@ def guard_tcl(netlist: Path, sdc: Path, lib: Path, out_dir: Path, guard_spef: Pa
                       f"read_spef {rel(guard_spef)}", DRV_REPORT.format(d=DIGITS, f=f"{rel(out_dir)}/drv_guard.txt"), 'puts "@@DONE"', ""])
 
 
-def build_tcl(netlist: Path, sdc: Path, lib: Path, out_dir: Path, top_paths: int, spef: Path | None = None, top: str = TOP) -> str:
+def build_tcl(netlist: Path, sdc: Path, lib: Path, out_dir: Path, top_paths: int, spef: Path | None = None, top: str = TOP,
+              hold_margin: float | None = None) -> str:
     o = rel(out_dir)
     return "\n".join([
         f"read_liberty {rel(lib)}",
@@ -115,6 +131,8 @@ def build_tcl(netlist: Path, sdc: Path, lib: Path, out_dir: Path, top_paths: int
         f"report_checks -path_delay max -group_path_count {top_paths} -format json -digits 6 > {o}/top_max.json",
         f"report_checks -path_delay min -group_path_count {top_paths} -format json -digits 6 > {o}/top_min.json",
         DRV_REPORT.format(d=DIGITS, f=f"{o}/drv.txt"),
+        *([f"report_checks -path_delay min -slack_max {hold_margin} -group_path_count 1000000 -format json -digits 6 > {o}/margin_min.json"]
+          if hold_margin is not None else []),
         'puts "@@DONE"',
         "",
     ])
@@ -225,7 +243,8 @@ def run_corner(netlist: Path, sdc: Path, corner: str, out_dir: Path, top_paths: 
     out_dir.mkdir(parents=True, exist_ok=True)
     script = out_dir / "run.tcl"
     guard_spef = out_dir / "guard.spef" if guard and spef and corner == SETUP_CORNER else None
-    script.write_text(build_tcl(netlist, sdc, lib, out_dir, top_paths, spef, top))
+    margin = HOLD_ROUTE_MARGIN_NS if guard and spef and corner == HOLD_CORNER else None
+    script.write_text(build_tcl(netlist, sdc, lib, out_dir, top_paths, spef, top, margin))
     log_path = out_dir / "sta.log"
     log = opensta.run_tcl(script, log_path)
     if guard_spef:
@@ -271,6 +290,16 @@ def run_corner(netlist: Path, sdc: Path, corner: str, out_dir: Path, top_paths: 
                               for k, v in gdrv.items()} | {"detail": rel(out_dir / "drv_guard.json"), "view": GUARD_VIEW,
                                                            "commands": rel(out_dir / "guard.tcl"), "log": rel(out_dir / "guard.log"),
                                                            "wire_cap_scale": DRV_GUARD_CAP_SCALE}
+    if margin is not None:
+        # Endpoints that pass hold with less than the routing margin. The failing ones stay in violators["hold"].
+        failing = {p["endpoint"] for p in viol["hold"]}
+        low = [parse_path(c, viol_stages) for c in load_checks(out_dir / "margin_min.json", warnings)]
+        if failing - {p["endpoint"] for p in low} or any(p["slack_ns"] >= margin for p in low):
+            raise ParseError(f"{corner}/hold: the list of endpoints below the routing margin disagrees with the violator list")
+        band = sorted((p for p in low if p["endpoint"] not in failing), key=lambda p: p["slack_ns"])
+        extra["hold_margin"] = {"required_slack_ns": margin, "view": HOLD_MARGIN_VIEW, "endpoints_below_margin": len(low),
+                                "of_which_failing": len(failing), "worst_slack_ns": min((p["slack_ns"] for p in low), default=None),
+                                "passing_below_margin": band}
     return extra | {
         "corner": corner,
         "lib": {"path": rel(lib), "sha256": sha256(lib)},
@@ -320,6 +349,8 @@ def headline(report: dict) -> dict:
     su, ho = c[SETUP_CORNER], c[HOLD_CORNER]
     guard = {"drv_guard_violating_pins": {k: su["drv_guard"][k]["violating_pins"] for k in DRV_SECTIONS.values()}
              | {"corner": SETUP_CORNER, "view": su["drv_guard"]["view"]}} if "drv_guard" in su else {}
+    if "hold_margin" in ho:
+        guard["hold_margin"] = {k: ho["hold_margin"][k] for k in ("required_slack_ns", "endpoints_below_margin", "of_which_failing", "worst_slack_ns", "view")} | {"corner": HOLD_CORNER}
     return guard | {
         "run_id": report["run_id"],
         "setup": {k: su["setup"][k] for k in ("wns_ns", "tns_ns", "worst_slack_ns", "failing_endpoints", "failing_by_group")} | {"corner": SETUP_CORNER},
@@ -328,3 +359,12 @@ def headline(report: dict) -> dict:
         "check_setup": su["check_setup"],
         "warnings": su["warnings"],
     }
+
+
+def below_hold_margin(report: dict) -> list[dict] | None:
+    """Hold paths of a run with less slack than the routing margin, failing ones included, worst first.
+    None for a run made without the margin view."""
+    ho = report["corners"][HOLD_CORNER]
+    if "hold_margin" not in ho:
+        return None
+    return sorted(ho["violators"]["hold"] + ho["hold_margin"]["passing_below_margin"], key=lambda p: p["slack_ns"])

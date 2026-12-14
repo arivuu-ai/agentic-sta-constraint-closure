@@ -95,7 +95,10 @@ def cmd_clusters(a):
     rep, nl, cl = _clusters(st)
     out({"run_id": rep["run_id"], "clusters": [cluster.public(c) for c in cl[:a.top]], "clusters_total": len(cl),
          "hotspots": cluster.hotspots(rep, nl, 15),
-         "note": "one cluster = violating endpoints of one register/port group in one clock relation. ids are valid for this run only."})
+         "hold_routing_margin": run_mod.headline(rep).get("hold_margin"),
+         "note": "one cluster = violating endpoints of one register/port group in one clock relation. ids are valid for this run only. "
+                 "Hold clusters (H..) also hold the endpoints that pass with less slack than the routing margin (required_slack_ns): "
+                 "failing_endpoints / passing_below_routing_margin split them, and every slack is the one OpenSTA reports against zero."})
 
 
 def cmd_path(a):

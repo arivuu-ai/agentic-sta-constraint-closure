@@ -22,11 +22,13 @@ class LedgerError(RuntimeError):
 
 
 def _failing(st: dict, run_id: str, check: str) -> dict:
-    """endpoint -> a failing path of `check` at its signoff corner, read from a run's report"""
+    """endpoint -> a failing path of `check` at its signoff corner, read from a run's report. For hold, an endpoint
+    with less slack than the routing margin counts as open too (run.HOLD_ROUTE_MARGIN_NS), when the run measured it."""
     rep = W.report_of(st, run_id)
     if "corners" not in rep:
         raise LedgerError(f"run {run_id} is a path query (one endpoint), not a timing run of the whole design: cite a full run here")
-    return {p["endpoint"]: p for p in rep["corners"][CORNER[check]]["violators"][check]}
+    low = R.below_hold_margin(rep) if check == "hold" else None
+    return {p["endpoint"]: p for p in (rep["corners"][CORNER[check]]["violators"][check] if low is None else low)}
 
 
 def _touches(e: dict, paths: list[dict]) -> int:
@@ -211,6 +213,10 @@ def report(ws, st: dict) -> dict:
         "proofs": [{k: p[k] for k in ("id", "kind", "verdict", "result")} for p in st["proofs"]],
         "eco_ops_on_constraint_bug_paths": cbpath.summary(st),
         "open": {"setup_failing_endpoints": cur["setup"]["failing_endpoints"], "hold_failing_endpoints": cur["hold"]["failing_endpoints"],
+                 "hold_below_routing_margin": (cur.get("hold_margin") or {}) | {
+                     "note": "endpoints_below_margin counts every endpoint with less hold slack than required_slack_ns in the global-route "
+                             "estimate, the failing ones included; one that passes with less is expected to fail after detailed route, so "
+                             "a hold fix is complete only when none is left. Empty for a run without this view."},
                  "design_rule_pins": cur["drv_violating_pins"],
                  "design_rule_pins_by_view": {
                      "plain_estimate": cur["drv_violating_pins"] | {"view": "global-route estimate"},

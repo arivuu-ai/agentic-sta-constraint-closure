@@ -83,6 +83,11 @@ def _gate_detail(key, g):
         out.append(f"WNS {_pair(g.get('wns_ns'), ' ns')}")
         if g.get("new_violating_endpoints"):
             out.append("newly failing: " + ", ".join(g["new_violating_endpoints"][:3]))
+        rm = g.get("routing_margin") or {}
+        if rm:
+            out.append(f"below the routing margin of {rm['required_slack_ns'] * 1000:.0f} ps {_pair(rm.get('endpoints_below_margin'))}")
+            if rm.get("newly_below_margin"):
+                out.append("lost the margin: " + ", ".join(rm["newly_below_margin"][:3]))
     if key == "no_new_design_rule_violations":
         gb = g.get("guard_band") or {}
         out.append(f"violating pins {_pair(g.get('violating_pins'))}" + (f" (plain estimate), {_pair(gb.get('violating_pins'))} with guard band" if gb else ""))

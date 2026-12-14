@@ -2,7 +2,7 @@
 import re
 from collections import Counter
 
-from . import netlist as N
+from . import netlist as N, run as R
 from .paths import HOLD_CORNER, SETUP_CORNER
 
 
@@ -21,7 +21,9 @@ def timing_clusters(report: dict, nl: N.Netlist | None = None) -> list[dict]:
     out = []
     for check, corner in (("setup", SETUP_CORNER), ("hold", HOLD_CORNER)):
         groups = {}
-        for p in report["corners"][corner]["violators"][check]:
+        low = R.below_hold_margin(report) if check == "hold" else None   # hold: endpoints below the routing margin count too
+        need = report["corners"][corner]["hold_margin"]["required_slack_ns"] if low is not None else None
+        for p in report["corners"][corner]["violators"][check] if low is None else low:
             key = (p["group"], p["launch_clock"], p["capture_clock"], stem(p["endpoint"]))
             groups.setdefault(key, []).append(p)
         cl = []
@@ -37,7 +39,11 @@ def timing_clusters(report: dict, nl: N.Netlist | None = None) -> list[dict]:
                 "endpoint_stem": estem, "endpoint_pins": sorted({_pin_kind(p["endpoint"]) for p in paths}),
                 "endpoints": len(paths),
                 "startpoint_stems": dict(Counter(stem(p["startpoint"]) for p in paths).most_common(6)),
-                "worst_slack_ns": w["slack_ns"], "tns_ns": round(sum(p["slack_ns"] for p in paths), 6),
+                "worst_slack_ns": w["slack_ns"], "tns_ns": round(sum(min(p["slack_ns"], 0.0) for p in paths), 6),
+                **({"required_slack_ns": need, "failing_endpoints": sum(1 for p in paths if p["slack_ns"] < 0),
+                    "passing_below_routing_margin": sum(1 for p in paths if p["slack_ns"] >= 0),
+                    "total_shortfall_to_margin_ns": round(sum(need - p["slack_ns"] for p in paths), 6),
+                    "endpoint_slacks_ns": {p["endpoint"]: p["slack_ns"] for p in paths}} if need is not None else {}),
                 "logic_depth": [min(p["depth"] for p in paths), max(p["depth"] for p in paths)],
                 "worst_path": {k: w[k] for k in ("startpoint", "endpoint", "slack_ns", "arrival_ns", "required_ns")},
                 "instances_on_every_path": len(shared),
@@ -46,7 +52,7 @@ def timing_clusters(report: dict, nl: N.Netlist | None = None) -> list[dict]:
                      "load_pf": s["load_pf"], "fanout": nl.fanout(s["net"]) if nl and s["net"] else None} for s in slow],
                 "_paths": paths, "_shared": shared,
             })
-        cl.sort(key=lambda c: c["tns_ns"])
+        cl.sort(key=lambda c: (c["tns_ns"], -c.get("total_shortfall_to_margin_ns", 0.0)))
         for i, c in enumerate(cl, 1):
             c["id"] = f"{'S' if check == 'setup' else 'H'}{i:02d}"
         out += cl
