@@ -22,7 +22,18 @@ SETUP_TOL_NS = 0.010
 SETUP_TOL_BUDGET_NS = 0.030
 MAX_OPS = 400
 MAX_RETRIES = 3
-HOLD_FIRST, HOLD_ESCALATE = "none", True
+# Legalization of the first attempt. A patch that only inserts cells (buffers, repeaters, delay cells) is first placed
+# with every other cell held in place; a patch with a resize is first placed with its neighbours free to shift, and is
+# retried with the others held only when a failure has no structural link to it. Basis: the 212 accepted patches of 29
+# recorded runs, replayed as first submitted from their recorded pre-patch designs (rebuilt, netlist and SPEF hashes
+# equal to the recorded ones). Holding the others on the first attempt: of the 73 insert-only patches all 73 passed
+# first time (25 had failed first time with neighbours shifting) and setup was not worse in total; of the 139 patches
+# with a resize, the ones that had passed first time lost setup slack (worst -0.23 ns, sum -0.71 ns over 65), because
+# an upsized cell that cannot push its neighbours is moved away. Re-measure when the design family or utilization changes.
+HOLD_FIRST, HOLD_FIRST_INSERT_ONLY, HOLD_ESCALATE = "none", "all", True
+# Design-rule check inside the place-and-route run (phys.eco): at most this many placements of one attempt stop on it
+# and are placed again without the resizes it names; the next one is placed without the check and goes to the gates.
+IN_RUN_CHECK, IN_RUN_ROUNDS = True, 4
 HOLD_CELLS = ("__buf_", "__dlygate4sd", "__dlymetal6s", "__clkdlybuf4s")
 
 
@@ -227,12 +238,32 @@ def _gate_view(ws, st: dict) -> tuple[Path, list[str]]:
     return f, [p["id"] for p in pend]
 
 
-def _attempt(ws, st: dict, ops: list[dict], out: Path, tag: str, nl0: N.Netlist, pre_gate: dict, gate_sdc: Path, label: str, hold: str = "none", views: dict | None = None):
-    tcl = validate(st, nl0, ops)
+def _attempt(ws, st: dict, ops: list[dict], out: Path, tag: str, nl0: N.Netlist, pre_gate: dict, gate_sdc: Path, label: str, hold: str = "none", views: dict | None = None,
+             in_run: bool = False):
+    """One attempt: place and route `ops`, then every gate. With `in_run`, a placement whose resizes push a clean net
+    over a design rule stops before anything is timed (phys.eco) and the patch is placed again without those resizes;
+    they are returned in ph["taken_out"] and the caller takes them out of the patch. What is gated is always a
+    complete placement of exactly the operations that remain."""
     out.mkdir(parents=True, exist_ok=True)
-    (out / "ops.json").write_text(json.dumps(ops, indent=1))
-    (out / "ops.tcl").write_text("\n".join(tcl) + "\n")
-    ph = phys.eco(ROOT / st["current"]["db"], ROOT / st["sdc"], out / "ops.tcl", out, tag, hold)
+    pre_drv, taken = None, []
+    if in_run and cluster.has_guard(pre_gate):
+        pre_drv = {"plain": set(B._drv_net_names(pre_gate, nl0)), "guard": set(B._drv_net_names(pre_gate, nl0, True))}
+    for rnd in range(IN_RUN_ROUNDS + 1):
+        tcl = validate(st, nl0, ops)
+        (out / "ops.json").write_text(json.dumps(ops, indent=1))
+        (out / "ops.tcl").write_text("\n".join(tcl) + "\n")
+        check = pre_drv is not None and rnd < IN_RUN_ROUNDS and len(ops) > 1 and any(o.get("op") == "resize" for o in ops)
+        ph = phys.eco(ROOT / st["current"]["db"], ROOT / st["sdc"], out / "ops.tcl", out, tag, hold, pre_drv if check else None, R.DRV_GUARD_CAP_SCALE)
+        if not ph.get("stopped"):
+            break
+        over = {r["instance"]: r for r in ph["over_limit"]}
+        if len(over) >= len(ops):   # nothing would be left: place the patch as it is and let the gates give the verdict
+            pre_drv = None
+            continue
+        shutil.copy(out / "pnr.log", out / f"pnr.in_run{rnd}.log")
+        taken += [r | {"placement": rnd, "log": rel(out / f"pnr.in_run{rnd}.log")} for r in over.values()]
+        ops = [o for o in ops if not (o.get("op") == "resize" and o["instance"] in over)]
+    ph["taken_out"] = taken
     nl1 = N.read(ROOT / ph["netlist"])
     post_gate = W.sta(ws, st, ph, gate_sdc, label)
     tol = max(0.0, min(SETUP_TOL_NS, SETUP_TOL_BUDGET_NS - st.get("setup_tolerance_used_ns", 0.0)))
@@ -247,6 +278,13 @@ def _left_out(op: dict, why: list[dict]) -> dict:
     if not why:
         return op | {"dropped_because": "structure singles out no operation (nothing links one to the failure, or every one is linked to it), so the "
                                         "patch was tried in halves and this half was left out; it is not known to be at fault: submit it again as its own patch"}
+    if why[0].get("in_run"):
+        w = why[0]
+        return op | {"dropped_because": f"left out inside the attempt, before the gates: with the patch placed and routed, net {w['what']} (driver {w['driver']}), "
+                                        f"which this cell loads or drives, was clean and violated max slew / max capacitance in the {w['in_run']} "
+                                        f"(design-rule check of the place-and-route run, {w['log']}); the patch was placed again without this resize. "
+                                        "Strengthen that driver in the same patch (resize it, or `repeater` / `buffer_net` on the net), then resize this cell",
+                     "upstream_nets": [w["what"]], "upstream_drivers": [w["driver"]] if w["driver"] else []}
     text = "; ".join(dict.fromkeys(f"{w['link']} {'net' if w['gate'].startswith('no_new') else 'the path to'} {w['what']} ({w['gate']})"
                                    for w in why[:4]))
     up = [w for w in why if w["link"] == "loads" and w["gate"] == "no_new_design_rule_violations"]
@@ -285,12 +323,15 @@ def apply(ws, st: dict, ops: list[dict], reason: str, auto_trim: bool = True) ->
     # only ever made with fewer of the submitted operations, never with a relaxed check.
     # Legalisation escalates once, from shifting the patch's neighbours to holding every other cell in place,
     # when a failure has no structural link to the patch (it then comes from cells and wires that were moved).
-    submitted, live, why_out, alts, steps, first, first_why, tries, hold = ops, list(range(len(ops))), {}, [], [], None, None, 0, HOLD_FIRST
+    submitted, live, why_out, alts, steps, first, first_why, tries, hold, reverted = ops, list(range(len(ops))), {}, [], [], None, None, 0, HOLD_FIRST, 0
+    if not any(o.get("op") == "resize" for o in ops):
+        hold = HOLD_FIRST_INSERT_ONLY
     while True:
         ops = [submitted[i] for i in live]
         out = base if tries == 0 else base / f"trim{tries}"
         try:
-            res = _attempt(ws, st, ops, out, f"{eid.lower()}t{tries}", nl0, pre_gate, gate_sdc, f"eco-{eid}" + (f"-trim{tries}" if tries else ""), hold, views)
+            res = _attempt(ws, st, ops, out, f"{eid.lower()}t{tries}", nl0, pre_gate, gate_sdc, f"eco-{eid}" + (f"-trim{tries}" if tries else ""), hold, views,
+                           auto_trim and IN_RUN_CHECK and len(ops) > 1)
         except OpenSTAError as x:
             if not tries:
                 if isinstance(x, phys.Unresolved):   # found by the tool before it changed anything: refused, not judged, no budget cost
@@ -308,6 +349,16 @@ def apply(ws, st: dict, ops: list[dict], reason: str, auto_trim: bool = True) ->
             live, out, ops = done
             break
         ph, post_gate, g, nl1 = res
+        back, nback = {r["instance"]: r for r in ph.get("taken_out", [])}, 0
+        if back:   # resizes the in-run check took out are not in the design that was gated: they leave the patch, with the reason
+            gone = {i for i, o in zip(live, ops) if o.get("op") == "resize" and o["instance"] in back}
+            for i in gone:
+                r, drv = back[submitted[i]["instance"]], nl0.driver.get(back[submitted[i]["instance"]]["net"])
+                why_out[i] = [{"link": "loads", "gate": "no_new_design_rule_violations", "what": r["net"], "in_run": B.GUARD if r["view"] == "guard" else B.ESTIMATE, "log": r["log"],
+                               "driver": None if drv is None else f"port {drv[1]}" if drv[0] == "<port>" else f"{drv[0]}/{drv[1]} ({nl0.cell(drv[0])})"}]
+            reverted, nback = reverted + len(gone), len(gone)
+            live = [i for i in live if i not in gone]
+            ops = [submitted[i] for i in live]
         done = (live, out, ops)
         first = first or (out, ops, ph, post_gate, g)
         drop, split, nxt, quiet = {}, False, None, hold
@@ -329,15 +380,15 @@ def apply(ws, st: dict, ops: list[dict], reason: str, auto_trim: bool = True) ->
         then = ([f"without {len(drop)} operation(s) linked to the failure"] if drop else []) + \
                (["with every cell outside the patch held in place"] if quiet != hold else []) + \
                ([f"with {len(nxt)} of these operations (halves)"] if nxt is not None and not drop and quiet == hold else [])
-        steps.append({"attempt": tries, "operations": len(ops), "accepted": g["accepted"], "post_run_id": post_gate["run_id"],
+        steps.append({"attempt": tries, "operations": len(ops), "left_out_in_run": nback, "accepted": g["accepted"], "post_run_id": post_gate["run_id"],
                       "other_cells": "held in place" if hold == "all" else "may be shifted",
                       "failed_gates": [k for k, v in g["gates"].items() if not v["pass"]],
                       "then": None if g["accepted"] or nxt is None else "retried " + " and ".join(then)})
         if nxt is None:
             break
         live, tries, hold = nxt, tries + 1, quiet
-    dropped = [_left_out(submitted[i], why_out.get(i, [])) for i in range(len(submitted)) if i not in set(live)] if tries else []
-    if not g["accepted"]:   # nothing is kept: the record is the patch as submitted, the retries are listed under auto_trim
+    dropped = [_left_out(submitted[i], why_out.get(i, [])) for i in range(len(submitted)) if i not in set(live)]
+    if not g["accepted"]:   # nothing is kept: the record is the first attempt, the retries are listed under auto_trim
         out, ops, ph, post_gate, g = first
 
     if dropped:
@@ -359,7 +410,10 @@ def apply(ws, st: dict, ops: list[dict], reason: str, auto_trim: bool = True) ->
                          "dropped_ops": dropped[:40] if g["accepted"] else [],
                          "all_dropped_ops": rel(base / "dropped_ops.json") if dropped and g["accepted"] else None,
                          "tried_without": None if g["accepted"] or not dropped else rel(base / "dropped_ops.json"),
-                         "note": "every attempt passes through all gates unchanged; operations are only ever left out"},
+                         "left_out_in_run": reverted,
+                         "note": "every attempt passes through all gates unchanged; operations are only ever left out. left_out_in_run: resizes left out "
+                                 "inside an attempt, before the gates, because the place-and-route run measured a clean net they load or drive over a "
+                                 "design rule once routed; the attempt was then placed again without them"},
            "pre_run_id": pre["run_id"], "post_run_id": post["run_id"],
            "setup_tolerance": {"used_before_ns": st.get("setup_tolerance_used_ns", 0.0), "budget_ns": SETUP_TOL_BUDGET_NS},
            "area_um2": [ph["area_before"]["area_um2"], ph["area_after"]["area_um2"]], "pnr_log": ph["log"],

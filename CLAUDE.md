@@ -138,13 +138,21 @@ no budget cost). ECO re-routes incrementally so untouched nets keep their parasi
 - `current_netlist` in an ECO result and in `status` is the design in force. After an
   accepted retry it is under `eco/E0x/trimN/`; `eco/E0x/netlist.v` is then the rejected
   patch as submitted.
+- Design-rule check inside the place-and-route run (resizes only; `designs/picorv32/eco.tcl`): once the patch is placed
+  and routed, OpenROAD measures max slew / max capacitance itself, in the plain estimate and with wire capacitance scaled
+  by the guard-band factor. If a resize is on or loads a net that was clean in the pre-patch OpenSTA run and violates
+  now, nothing is written and the patch is placed again without those resizes (at most 4 times within one attempt; no
+  OpenSTA run, no budget cost). They are reported as left out, with the net and its driver. This decides no gate: the
+  placement that is kept is timed by OpenSTA and passes through ALL gates unchanged. `--no-trim` turns it off.
+- First attempt: a patch that only inserts cells (buffers, repeaters, delay cells) is placed with every cell outside
+  the patch held in place during legalization; a patch with a resize is placed with its neighbours free to shift
+  (an upsized cell that cannot push its neighbours is moved away, which costs setup slack: measured, see `eco.py`).
 - Retry (auto-trim): when gate 2, 4 or 5 fails, the patch is retried, at most 3 times,
   each retry through ALL gates unchanged. Ops linked to the failure are left out
   (a resize loading a net or path that got worse, a buffer or delay cell on it). If
-  nothing links the patch to the failure, it is retried once whole with every cell
-  outside the patch held in place during legalization (normally neighbours are shifted,
-  which re-routes their wires and can move unrelated paths, clock nets included), then
-  in halves (halves also when every op is linked). Left-out ops are reported with the
+  nothing links the patch to the failure and its neighbours were free to shift, it is retried once whole with every
+  cell outside the patch held in place (shifted neighbours have their wires re-routed, which can move unrelated
+  paths, clock nets included), then in halves (halves also when every op is linked). Left-out ops are reported with the
   reason; no gate is ever relaxed.
 - Constraint-bug paths (`src/sta_loop/cbpath.py`), applied by `eco` before anything is run. For every patch the
   current design is timed in the *explained view*: constraints in force + pending proposals + what the `whatif` runs
