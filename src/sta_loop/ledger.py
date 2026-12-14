@@ -23,7 +23,10 @@ class LedgerError(RuntimeError):
 
 def _failing(st: dict, run_id: str, check: str) -> dict:
     """endpoint -> a failing path of `check` at its signoff corner, read from a run's report"""
-    return {p["endpoint"]: p for p in W.report_of(st, run_id)["corners"][CORNER[check]]["violators"][check]}
+    rep = W.report_of(st, run_id)
+    if "corners" not in rep:
+        raise LedgerError(f"run {run_id} is a path query (one endpoint), not a timing run of the whole design: cite a full run here")
+    return {p["endpoint"]: p for p in rep["corners"][CORNER[check]]["violators"][check]}
 
 
 def _touches(e: dict, paths: list[dict]) -> int:
@@ -78,7 +81,13 @@ def _open_violation(st: dict, f: dict, ev: dict, disp: str) -> dict:
     return out
 
 
-def add(ws, st: dict, f: dict) -> dict:
+FIELDS = ("class", "disposition", "title", "subject", "clusters", "explanation", "evidence", "violation", "no_eco_reason")
+EVIDENCE = ("runs", "proofs", "eco", "proposals")
+
+
+def _check(st: dict, f: dict) -> dict:
+    """Every ledger check on a finding as written by the agent; returns the entry to store (no id, no time).
+    Used for a new finding and, unchanged, for an amended one."""
     cls, disp = f.get("class"), f.get("disposition")
     if cls not in CLASSES:
         raise LedgerError(f"class must be one of {sorted(CLASSES)}")
@@ -87,7 +96,13 @@ def add(ws, st: dict, f: dict) -> dict:
     for k in ("title", "subject", "explanation"):
         if not f.get(k):
             raise LedgerError(f"missing field: {k}")
-    ev = {k: list(f.get("evidence", {}).get(k, [])) for k in ("runs", "proofs", "eco", "proposals")}
+    clusters = f.get("clusters", [])
+    if not isinstance(clusters, list) or not all(isinstance(c, str) and c.strip() for c in clusters):
+        raise LedgerError('clusters must be a list of cluster ids, e.g. ["S01", "H02"] (an empty list if the finding is about no timing cluster)')
+    evidence = f.get("evidence", {})
+    if not isinstance(evidence, dict) or not all(isinstance(evidence.get(k, []), list) for k in EVIDENCE):
+        raise LedgerError(f"evidence must be an object with lists of ids under {list(EVIDENCE)}")
+    ev = {k: list(evidence.get(k, [])) for k in EVIDENCE}
     known = {"runs": {r["run_id"] for r in st["runs"]}, "proofs": {p["id"] for p in st["proofs"]},
              "eco": {e["id"] for e in st["eco"]}, "proposals": {p["id"] for p in st["proposals"]}}
     for k, ids in ev.items():
@@ -106,13 +121,70 @@ def add(ws, st: dict, f: dict) -> dict:
         acc = {e["id"] for e in st["eco"] if e["accepted"]}
         if not set(ev["eco"]) & acc:
             raise LedgerError("eco_fixed / eco_partial must cite at least one accepted ECO id (rejected attempts may be cited too)")
-    rec = {"id": f"F{len(st['findings']) + 1:02d}", "class": cls, "disposition": disp, "title": f["title"], "subject": f["subject"],
-           "clusters": f.get("clusters", []), "explanation": f["explanation"], "evidence": ev, "time": time.strftime("%Y-%m-%dT%H:%M:%S")}
+    rec = {"class": cls, "disposition": disp, "title": f["title"], "subject": f["subject"],
+           "clusters": list(clusters), "explanation": f["explanation"], "evidence": ev}
     if disp in OPEN:
         rec |= _open_violation(st, f, ev, disp)
+    return rec
+
+
+def add(ws, st: dict, f: dict) -> dict:
+    rec = {"id": f"F{len(st['findings']) + 1:02d}"} | _check(st, f) | {"time": time.strftime("%Y-%m-%dT%H:%M:%S"), "revision": 1}
     st["findings"].append(rec)
     W.save(ws, st)
     return rec
+
+
+def _as_written(rec: dict) -> dict:
+    """A stored entry back in the form the agent writes (what `amend` merges the changes into)."""
+    f = {k: rec[k] for k in FIELDS if k in rec}
+    f["evidence"] = {k: list(v) for k, v in rec["evidence"].items()}
+    if "violation" in rec:
+        f["violation"] = {k: rec["violation"][k] for k in ("run", "check", "endpoints")}
+    return f
+
+
+def amend(ws, st: dict, fid: str, changes: dict, reason: str) -> dict:
+    """Change a recorded finding and keep its history. `changes` holds only the fields to change: a field given replaces
+    the recorded one; inside `evidence`, each list given replaces that list. The merged entry passes through every check
+    of a new finding (`_check`), against the workspace as it is now: a class or disposition can only be changed into one
+    whose requirements are met. The entry keeps its id and place; every earlier version stays under `history` with its time."""
+    i = next((i for i, f in enumerate(st["findings"]) if f["id"] == fid), None)
+    if i is None:
+        raise LedgerError(f"no finding {fid}; recorded findings: {' '.join(f['id'] for f in st['findings']) or 'none'}")
+    if not isinstance(changes, dict) or not changes:
+        raise LedgerError(f"the amendment file is a JSON object with the fields to change, any of: {', '.join(FIELDS)}")
+    bad = [k for k in changes if k not in FIELDS]
+    if bad:
+        raise LedgerError(f"unknown field(s) {bad}; an amendment can change: {', '.join(FIELDS)}")
+    if not str(reason or "").strip():
+        raise LedgerError("an amendment needs --reason (what is corrected and why)")
+    old = st["findings"][i]
+    f = _as_written(old)
+    for k, v in changes.items():
+        if k == "evidence":
+            if not isinstance(v, dict) or [x for x in v if x not in EVIDENCE]:
+                raise LedgerError(f"evidence must be an object with lists of ids under {list(EVIDENCE)}")
+            f["evidence"] = f["evidence"] | v
+        else:
+            f[k] = v
+    new = _check(st, f)
+    prev = {k: v for k, v in old.items() if k not in ("id", "history")}
+    prev.setdefault("revision", 1)
+    was, will = _as_written(prev), _as_written(new)
+    changed = [k for k in FIELDS if was.get(k) != will.get(k)]
+    if not changed:
+        raise LedgerError(f"the amendment changes nothing in {fid}")
+    now = time.strftime("%Y-%m-%dT%H:%M:%S")
+    rec = {"id": fid} | new | {"time": old.get("time"), "revision": prev["revision"] + 1, "amended": now, "amend_reason": str(reason).strip(),
+                               "amended_fields": changed, "history": old.get("history", []) + [prev]}
+    st["findings"][i] = rec
+    W.save(ws, st)
+    return rec
+
+
+def revision(f: dict) -> int:
+    return f.get("revision", 1)
 
 
 def report(ws, st: dict) -> dict:
@@ -126,8 +198,14 @@ def report(ws, st: dict) -> dict:
                     "does not confirm the finding, the set-aside endpoints are real violations and the ECO must be reviewed again. "
                     "Constraints in force were not changed.", "eco": view.conditions(st)},
         "findings": st["findings"],
+        "amended_findings": [{"finding": f["id"], "revision": revision(f), "amended": f["amended"], "reason": f["amend_reason"],
+                              "fields_changed_last": f["amended_fields"], "earlier_versions": len(f["history"])}
+                             for f in st["findings"] if revision(f) > 1],
         "proposals": [{k: p[k] for k in ("id", "kind", "status", "lines", "proof", "file")} | {"what_if_run": p["what_if"]["run_id"],
                        "what_if_setup": p["what_if"]["headline"]["setup"], "what_if_hold": p["what_if"]["headline"]["hold"]} for p in st["proposals"]],
+        "eco_gated_on_findings_amended_later": {
+            "note": "these ECOs were gated with a view derived from a finding whose class or cited evidence was amended afterwards; the ECO record keeps the view it was "
+                    "gated under (gate_views in state.json). Later ECOs are gated under the amended citations.", "eco": view.amended_since(st)},
         "eco": [{k: e[k] for k in ("id", "reason", "operations", "accepted", "pre_run_id", "post_run_id", "area_um2")} |
                 {"failed_gates": [g for g, v in e["gates"].items() if not v["pass"]]} for e in st["eco"]],
         "proofs": [{k: p[k] for k in ("id", "kind", "verdict", "result")} for p in st["proofs"]],

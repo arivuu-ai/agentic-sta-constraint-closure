@@ -106,6 +106,25 @@ class Netlist:
             inp = next(p for p, a in libinfo()[self.cell(d[0])]["pins"].items() if a["dir"] == "input")
             net = self.net_of(d[0], inp)
 
+    def sinks(self, net: str) -> dict:
+        """What a net really feeds, looking forward through buffers (the same cells `root_driver` and `canonical`
+        look through, delay cells included): the non-buffer input pins reached, the buffers passed on the way,
+        and the output ports reached. Structure only."""
+        loads, through, ports, todo, seen = [], [], [], [net], set()
+        while todo:
+            n = todo.pop()
+            if n in seen:
+                continue
+            seen.add(n)
+            ports += self.out_ports(n)
+            for inst, pin in self.loads.get(n, []):
+                if is_buffer(self.cell(inst)):
+                    through.append(inst)
+                    todo += [x for p, x in self.insts[inst][1].items() if libinfo()[self.cell(inst)]["pins"].get(p, {}).get("dir") == "output"]
+                else:
+                    loads.append((inst, pin))
+        return {"loads": loads, "through": through, "ports": ports}
+
     def fanout(self, net: str) -> int:
         return len(self.loads.get(net, []))
 

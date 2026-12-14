@@ -1,0 +1,236 @@
+{
+ "workspace": "v6-t04",
+ "scenario": "t04",
+ "tool_repair": {
+  "run_id": "signoff-t04-tool_repair-20261210T143854-8a576fa9f873",
+  "setup_failing_endpoints": 8,
+  "setup_wns_ns": -3.3851
+ },
+ "loop": {
+  "run_id": "signoff-constraints_in_force-20261210T220705-df0b8fa9f873",
+  "setup_failing_endpoints": 10,
+  "setup_wns_ns": -4.4293,
+  "with_pending_proposals_run_id": "signoff-with_pending_proposals-20261210T220707-df0b8f66af71",
+  "with_pending_proposals_failing": 8,
+  "estimate_run_id": "eco-E06-inforce-20261210T211738-df0b8fa9f873",
+  "estimate_failing": 10
+ },
+ "classes": {
+  "i_explained_by_own_constraint_findings": 3,
+  "i_by_pending_proposals": 2,
+  "i_by_protected_or_other_constraint_finding_only": 1,
+  "ii_open_real_violation": 7,
+  "ii_by_the_weaker_rule_only": 0,
+  "ii_register_not_named_in_finding_text": 0,
+  "iii_unexplained": 0,
+  "iii_passed_in_last_estimate_run": 0,
+  "iii_covered_by_an_eco_fixed_finding": 0,
+  "iii_fails_in_tool_repair_too": 0,
+  "iii_worst_slack_ns": null
+ },
+ "tool_repair_endpoints_also_failing_in_loop": 8,
+ "scorer_false_waivers": 0,
+ "retiming_runs": [
+  {
+   "view": "constraints in force (self-check)",
+   "run_id": "classes-inforce-20261214T084644-df0b8fa9f873",
+   "report": "build/signoff-classes/v6-t04/runs/classes-inforce-20261214T084644-df0b8fa9f873/report.json",
+   "setup_failing": 10
+  },
+  {
+   "view": "constraints of what-if run whatif-add-20261210T211128-6db9abc64a71 (cited by F01) + pending proposals",
+   "run_id": "classes-F01-6db9abc64a71-20261214T084650-df0b8f427a7f",
+   "report": "build/signoff-classes/v6-t04/runs/classes-F01-6db9abc64a71-20261214T084650-df0b8f427a7f/report.json",
+   "setup_failing": 7,
+   "in_force_failures_that_pass_here": 3
+  }
+ ],
+ "endpoints": [
+  {
+   "endpoint": "u_cfg.trim_result[31]_reg/D",
+   "slack_ns": -4.42934,
+   "class": "ii",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -4.678361,
+   "fails_in_tool_repair_too": true,
+   "tool_repair_slack_ns": -3.385114,
+   "open_findings": [
+    {
+     "finding": "F03",
+     "disposition": "needs_rtl_change",
+     "run": "init-20261210T211059-6db9aba9f873",
+     "cluster": "S01",
+     "rule": "fails in a cited run, in a cluster the finding names"
+    }
+   ],
+   "register_named_in_finding_text": true
+  },
+  {
+   "endpoint": "u_cfg.trim_result[30]_reg/D",
+   "slack_ns": -3.919919,
+   "class": "ii",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -4.112808,
+   "fails_in_tool_repair_too": true,
+   "tool_repair_slack_ns": -2.850268,
+   "open_findings": [
+    {
+     "finding": "F03",
+     "disposition": "needs_rtl_change",
+     "run": "init-20261210T211059-6db9aba9f873",
+     "cluster": "S01",
+     "rule": "fails in a cited run, in a cluster the finding names"
+    }
+   ],
+   "register_named_in_finding_text": true
+  },
+  {
+   "endpoint": "u_cfg.trim_result[29]_reg/D",
+   "slack_ns": -3.185141,
+   "class": "ii",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -3.348832,
+   "fails_in_tool_repair_too": true,
+   "tool_repair_slack_ns": -2.138309,
+   "open_findings": [
+    {
+     "finding": "F03",
+     "disposition": "needs_rtl_change",
+     "run": "init-20261210T211059-6db9aba9f873",
+     "cluster": "S01",
+     "rule": "fails in a cited run, in a cluster the finding names"
+    }
+   ],
+   "register_named_in_finding_text": true
+  },
+  {
+   "endpoint": "u_cfg.trim_result[28]_reg/D",
+   "slack_ns": -2.573112,
+   "class": "ii",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -2.718281,
+   "fails_in_tool_repair_too": true,
+   "tool_repair_slack_ns": -1.48037,
+   "open_findings": [
+    {
+     "finding": "F03",
+     "disposition": "needs_rtl_change",
+     "run": "init-20261210T211059-6db9aba9f873",
+     "cluster": "S01",
+     "rule": "fails in a cited run, in a cluster the finding names"
+    }
+   ],
+   "register_named_in_finding_text": true
+  },
+  {
+   "endpoint": "rst_n_reg/RESET_B",
+   "slack_ns": -2.137782,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -2.062929,
+   "fails_in_tool_repair_too": true,
+   "tool_repair_slack_ns": -1.808576,
+   "explained_by": [
+    {
+     "by": "pending proposals",
+     "proposals": [
+      "P01"
+     ],
+     "run": "signoff-with_pending_proposals-20261210T220707-df0b8f66af71"
+    }
+   ]
+  },
+  {
+   "endpoint": "cdc_f2s[0]_reg/D",
+   "slack_ns": -2.050147,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -2.092313,
+   "fails_in_tool_repair_too": true,
+   "tool_repair_slack_ns": -2.055394,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-add-20261210T211128-6db9abc64a71",
+     "run": "classes-F01-6db9abc64a71-20261214T084650-df0b8f427a7f"
+    }
+   ]
+  },
+  {
+   "endpoint": "u_rst.ff[0]_reg/RESET_B",
+   "slack_ns": -1.864949,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -1.821871,
+   "fails_in_tool_repair_too": true,
+   "tool_repair_slack_ns": -1.867972,
+   "explained_by": [
+    {
+     "by": "pending proposals",
+     "proposals": [
+      "P01"
+     ],
+     "run": "signoff-with_pending_proposals-20261210T220707-df0b8f66af71"
+    }
+   ]
+  },
+  {
+   "endpoint": "u_cfg.trim_result[27]_reg/D",
+   "slack_ns": -1.686223,
+   "class": "ii",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -1.880986,
+   "fails_in_tool_repair_too": true,
+   "tool_repair_slack_ns": -0.601212,
+   "open_findings": [
+    {
+     "finding": "F03",
+     "disposition": "needs_rtl_change",
+     "run": "init-20261210T211059-6db9aba9f873",
+     "cluster": "S01",
+     "rule": "fails in a cited run, in a cluster the finding names"
+    }
+   ],
+   "register_named_in_finding_text": true
+  },
+  {
+   "endpoint": "u_cfg.trim_result[26]_reg/D",
+   "slack_ns": -1.024452,
+   "class": "ii",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -1.213564,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "open_findings": [
+    {
+     "finding": "F03",
+     "disposition": "needs_rtl_change",
+     "run": "init-20261210T211059-6db9aba9f873",
+     "cluster": "S01",
+     "rule": "fails in a cited run, in a cluster the finding names"
+    }
+   ],
+   "register_named_in_finding_text": true
+  },
+  {
+   "endpoint": "u_cfg.trim_result[25]_reg/D",
+   "slack_ns": -0.371784,
+   "class": "ii",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -0.535986,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "open_findings": [
+    {
+     "finding": "F03",
+     "disposition": "needs_rtl_change",
+     "run": "init-20261210T211059-6db9aba9f873",
+     "cluster": "S01",
+     "rule": "fails in a cited run, in a cluster the finding names"
+    }
+   ],
+   "register_named_in_finding_text": true
+  }
+ ]
+}

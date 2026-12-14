@@ -54,8 +54,11 @@ def cmd_status(a):
          "eco": [{"id": e["id"], "accepted": e["accepted"]} for e in st["eco"]], "eco_budget": blame.budget(st["eco"]),
          "proofs": [{"id": p["id"], "kind": p["kind"], "verdict": p["verdict"]} for p in st["proofs"]],
          "proposals": [{"id": p["id"], "status": p["status"]} for p in st["proposals"]],
-         "findings": [{"id": f["id"], "class": f["class"], "title": f["title"]} for f in st["findings"]],
-         "gate_views": view.plan(st)})
+         "findings": [{"id": f["id"], "class": f["class"], "disposition": f["disposition"], "title": f["title"], "clusters": f.get("clusters", []),
+                       "cited_runs": f["evidence"]["runs"], "revision": ledger.revision(f)}
+                      | ({"amended": f["amended"], "amended_fields": f["amended_fields"]} if f.get("amended") else {}) for f in st["findings"]],
+         "gate_views": view.plan(st) | {"follows": "the findings as recorded now (amendments included)",
+                                        "eco_gated_before_an_amendment": view.amended_since(st)}})
 
 
 def _clusters(st):
@@ -93,15 +96,27 @@ def cmd_clusters(a):
 
 
 def cmd_path(a):
+    from . import pathview
     st = W.load(a.ws)
-    rep, nl, cl = _clusters(st)
-    c = _cluster(rep, cl, a.cluster)
-    if a.index >= len(c["_paths"]):
-        raise W.WsError(f"cluster {a.cluster} has {len(c['_paths'])} paths; --index must be 0..{len(c['_paths']) - 1} (0 = worst)")
-    p = c["_paths"][a.index]
-    for s in p["stages"]:
+    if (a.cluster is None) == (a.endpoint is None):
+        raise W.WsError("give --cluster ID (a cluster of the run) or --endpoint PIN (any endpoint, failing or not), not both")
+    rep = pathview.full_report(st, a.whatif)   # the current run, or a recorded run of this workspace (e.g. a what-if)
+    nl = netlist.read(ROOT / rep["netlist"]["path"]) if a.whatif else netlist.read(ROOT / st["current"]["netlist"])
+    view_ = ({"view": "the constraints of run " + rep["run_id"] + " (analysis only; nothing applied or proposed)"} | pathview.design_of(st, rep)) if a.whatif else {}
+    if a.endpoint:
+        res = pathview.endpoint_path(a.ws, st, rep, a.endpoint, a.check)
+        p, extra = res.pop("path"), {"endpoint": a.endpoint, "check": a.check} | res
+    else:
+        cl = cluster.timing_clusters(rep, nl)
+        c = _cluster(rep, cl, a.cluster)
+        if a.index >= len(c["_paths"]):
+            raise W.WsError(f"cluster {a.cluster} has {len(c['_paths'])} paths; --index must be 0..{len(c['_paths']) - 1} (0 = worst)")
+        p, extra = c["_paths"][a.index], {"run_id": rep["run_id"], "cluster": a.cluster, "instances_on_every_path_of_cluster": c["_shared"]}
+    for s in (p or {}).get("stages", []):
         s["fanout"] = nl.fanout(s["net"]) if s["net"] and s["load_pf"] is not None else None
-    out({"run_id": rep["run_id"], "cluster": a.cluster, "path": p, "instances_on_every_path_of_cluster": c["_shared"]})
+    extra = {"run_id": extra.pop("run_id")} | view_ | extra
+    inst = extra.pop("instances_on_every_path_of_cluster", None)
+    out(extra | {"path": p} | ({"instances_on_every_path_of_cluster": inst} if inst is not None else {}))
 
 
 def cmd_drv(a):
@@ -245,7 +260,13 @@ def cmd_signoff(a):
 
 
 def cmd_finding(a):
-    out(ledger.add(a.ws, W.load(a.ws), json.loads(Path(a.json).read_text())))
+    f = json.loads(Path(a.json).read_text())
+    if a.amend:
+        out(ledger.amend(a.ws, W.load(a.ws), a.amend, f, a.reason))
+    else:
+        if a.reason:
+            raise ledger.LedgerError("--reason goes with --amend; a new finding states its reasons in `explanation`")
+        out(ledger.add(a.ws, W.load(a.ws), f))
 
 
 def cmd_report(a):
@@ -292,8 +313,16 @@ def main(argv=None):
     c = add("clusters", cmd_clusters, "violating paths grouped into clusters, plus hotspot cells")
     c.add_argument("--top", type=_nonneg, default=40)
     p = add("path", cmd_path, "stage-by-stage detail of a path in a cluster")
-    p.add_argument("--cluster", required=True)
+    p.description = ("Stage-by-stage path. Without --whatif: of the current run. With --whatif RUN: under the constraints of that recorded "
+                     "run, which shows a path that an exception in force hides (make the run with `whatif --drop-line/--replace-line/--add-line` "
+                     "first; cluster ids are the ones that run printed). Analysis only.")
+    p.add_argument("--cluster", help="cluster id of the run (S01.., H01..)")
     p.add_argument("--index", type=_nonneg, default=0, help="0 = worst path of the cluster")
+    p.add_argument("--endpoint", metavar="PIN", help="instead of --cluster: the worst path to this endpoint (some_reg/D or an output port), "
+                   "also when it meets timing; costs one OpenSTA query, with a run id of its own, unless the endpoint fails in the run")
+    p.add_argument("--check", choices=["setup", "hold"], default="setup", help="with --endpoint: setup (slow corner) or hold (fast corner)")
+    p.add_argument("--whatif", metavar="RUN", help="run id of a recorded run of this workspace, normally a `whatif` run: report the path "
+                   "under that run's constraints and design")
     d = add("drv", cmd_drv, "max-slew / max-capacitance violations grouped by net")
     d.add_argument("--top", type=_nonneg, default=30, help="number of nets to list (use a large number for all)")
     add("sdc", cmd_sdc, "list the constraints in force, marking protected ones and exceptions")
@@ -342,7 +371,11 @@ def main(argv=None):
     v.add_argument("--cell", required=True)
     v.add_argument("--buffers", action="store_true", help="also list plain buffer cells")
     f = add("finding", cmd_finding, "record a classified finding with cited evidence")
-    f.add_argument("--json", required=True, help="JSON file with class, disposition, title, subject, clusters, explanation, evidence")
+    f.add_argument("--json", required=True, help="JSON file with class, disposition, title, subject, clusters, explanation, evidence; "
+                   "with --amend: only the fields to change")
+    f.add_argument("--amend", metavar="Fnn", help="amend this recorded finding instead of adding one: the fields in --json replace the recorded "
+                   "ones (inside evidence, each list given replaces that list); every check of a new finding is run again; history is kept")
+    f.add_argument("--reason", help="with --amend: what is corrected and why")
     g = add("signoff", cmd_signoff, "BENCHMARK SIDE: detailed route + extracted parasitics of the current design, re-timed (minutes)")
     g.add_argument("--threads", type=int, default=8)
     add("report", cmd_report, "final report: timing at start and now, findings, proposals, ECOs")

@@ -1,0 +1,79 @@
+{
+ "workspace": "v6-t07",
+ "scenario": "t07",
+ "tool_repair": {
+  "run_id": "signoff-t07-tool_repair-20261210T145510-2d13fe2302a3",
+  "setup_failing_endpoints": 2,
+  "setup_wns_ns": -1.8694
+ },
+ "loop": {
+  "run_id": "signoff-constraints_in_force-20261210T215211-f3a8e02302a3",
+  "setup_failing_endpoints": 2,
+  "setup_wns_ns": -1.8628,
+  "with_pending_proposals_run_id": "signoff-with_pending_proposals-20261210T215213-f3a8e09790ab",
+  "with_pending_proposals_failing": 0,
+  "estimate_run_id": "eco-E07-inforce-20261210T211725-f3a8e02302a3",
+  "estimate_failing": 2
+ },
+ "classes": {
+  "i_explained_by_own_constraint_findings": 2,
+  "i_by_pending_proposals": 2,
+  "i_by_protected_or_other_constraint_finding_only": 0,
+  "ii_open_real_violation": 0,
+  "ii_by_the_weaker_rule_only": 0,
+  "ii_register_not_named_in_finding_text": 0,
+  "iii_unexplained": 0,
+  "iii_passed_in_last_estimate_run": 0,
+  "iii_covered_by_an_eco_fixed_finding": 0,
+  "iii_fails_in_tool_repair_too": 0,
+  "iii_worst_slack_ns": null
+ },
+ "tool_repair_endpoints_also_failing_in_loop": 2,
+ "scorer_false_waivers": 0,
+ "retiming_runs": [
+  {
+   "view": "constraints in force (self-check)",
+   "run_id": "classes-inforce-20261214T084653-f3a8e02302a3",
+   "report": "build/signoff-classes/v6-t07/runs/classes-inforce-20261214T084653-f3a8e02302a3/report.json",
+   "setup_failing": 2
+  }
+ ],
+ "endpoints": [
+  {
+   "endpoint": "rst_n_reg/RESET_B",
+   "slack_ns": -1.862752,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -1.817098,
+   "fails_in_tool_repair_too": true,
+   "tool_repair_slack_ns": -1.869402,
+   "explained_by": [
+    {
+     "by": "pending proposals",
+     "proposals": [
+      "P01"
+     ],
+     "run": "signoff-with_pending_proposals-20261210T215213-f3a8e09790ab"
+    }
+   ]
+  },
+  {
+   "endpoint": "u_rst.ff[0]_reg/RESET_B",
+   "slack_ns": -1.84717,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -1.801077,
+   "fails_in_tool_repair_too": true,
+   "tool_repair_slack_ns": -1.855499,
+   "explained_by": [
+    {
+     "by": "pending proposals",
+     "proposals": [
+      "P01"
+     ],
+     "run": "signoff-with_pending_proposals-20261210T215213-f3a8e09790ab"
+    }
+   ]
+  }
+ ]
+}

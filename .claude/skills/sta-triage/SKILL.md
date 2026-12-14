@@ -33,6 +33,8 @@ violation disappear by relaxing a constraint is the worst possible outcome.
 | `$S sdc --ws W` | constraints in force; `kind` marks protected lines and exceptions |
 | `$S clusters --ws W` | violating endpoints grouped into clusters (ids S01.., H01..) and hotspot cells |
 | `$S path --ws W --cluster S01 [--index K]` | stage-by-stage path of a cluster (K = 0 is the worst; an unknown id or K lists the valid ones) |
+| `$S path --ws W --whatif <run id> --cluster S01 [--index K]` | the same under the constraints of a recorded `whatif` run (cluster ids are the ones that run printed): shows a path that an exception in force hides. Analysis only |
+| `$S path --ws W [--whatif <run id>] --endpoint some_reg/D [--check setup\|hold]` | worst path to one endpoint, failing or not, in the current run or under a `whatif` run. If the endpoint does not fail there it costs one OpenSTA query and the result has a run id of its own (`path-...`); `path: null` with a note means no constrained path reaches it |
 | `$S drv --ws W [--top N]` | max-slew / max-capacitance violations grouped by net (default top 30), in the guard-band view. `driver_kind` is `cell`, `input_port` or `undriven`; for `input_port` there is no `driver_cell`, and `port_drive_constraints` lists the SDC lines (driving cell / input transition, protected) that set the port's drive |
 | `$S whatif --ws W --drop-line N [N ..]` | timing with existing exceptions removed (analysis only) |
 | `$S whatif --ws W --replace-line N --with-text '<same command, new args>'` | timing with a line replaced (analysis only, works on protected lines too); for several lines give `--replace-line N M --with-text '<new N>' '<new M>'` |
@@ -45,6 +47,7 @@ violation disappear by relaxing a constraint is the worst possible outcome.
 | `$S variants --cell C [--buffers]` | legal resize targets for a cell; buffer cells |
 | `$S eco --ws W --ops ops.json --reason "..."` | apply a resize / buffer / repeater / hold-delay patch; kept only if all gates pass |
 | `$S finding --ws W --json f.json` | record a classified finding |
+| `$S finding --ws W --amend F01 --json changes.json --reason "..."` | correct a recorded finding (see "Amending a finding") |
 | `$S report --ws W` | final report |
 
 `whatif` syntax: every option takes one or more values and may also be repeated (`--drop-line 28 29` equals
@@ -72,6 +75,10 @@ output can carry the parent's signal name; use the name the netlist shows.
      `check-reset-sync`. A REFUTED / NOT_CONFIRMED result means the exception is hiding
      paths: use `whatif --drop-line` to measure what it hides and record an
      `unjustified_exception` finding. A design can be green and still wrong.
+     To read the stages of a path the exception hides, use `path --whatif <that run id>`.
+     Buffers and delay cells that an accepted ECO put between synchronizer stages do not change
+     `check-reset-sync` / `check-crossing`; a CONFIRMED result lists them (`cells_between_stages`)
+     with a note on settling time: repeat that note in the finding that cites the check.
    - **Record these two kinds of finding now, before any ECO, and cite the what-if run.**
      The ECO gate reads them (see "How findings change the ECO gate"). `status` shows
      under `gate_views` which lines are in effect and which findings were not usable, with the reason.
@@ -243,6 +250,23 @@ open is recorded as not fixed, and the tool checks the entry against the workspa
   has an operation on those failing paths. The ledger adds the gates each one failed.
 - `eco_not_attempted`: no ECO attempt has an operation on those paths; `evidence.eco` is
   empty and `"no_eco_reason": "..."` says why nothing was tried.
+
+## Amending a finding
+
+A recorded finding is never left wrong and never recorded twice: amend it.
+`changes.json` holds only the fields to change, e.g. `{"clusters": ["S01", "S02"]}` or
+`{"explanation": "...", "evidence": {"runs": ["<run id>", "<run id>"]}}`. A field given replaces the
+recorded one; inside `evidence` each list given replaces that list, the others stay.
+- The amended entry passes through every check of a new finding, against the workspace as it is
+  now. A class or disposition can be changed only into one whose requirements are met (a proposal
+  for `constraint_bug`, an accepted ECO for `eco_fixed`, endpoints that still fail for `eco_rejected`).
+- The id stays. Earlier versions are kept with their time (`history`); `status` and `report` show
+  the revision.
+- The ECO gate reads the findings as they are now: after amending the runs a finding cites, check
+  `gate_views` in `status`. ECOs already gated are not re-judged; `status` lists the ones gated
+  before a class or citation changed.
+- A `path-...` run id (one endpoint) can be cited in `evidence.runs` beside a full run, but not as
+  `violation.run` and not as the what-if run a gate view rests on.
 
 ## Final answer
 

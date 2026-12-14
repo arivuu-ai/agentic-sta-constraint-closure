@@ -1,0 +1,2814 @@
+{
+ "workspace": "v6-a06",
+ "scenario": "a06",
+ "tool_repair": {
+  "run_id": "signoff-a06-tool_repair-20261210T170100-236bf710ae4b",
+  "setup_failing_endpoints": 19,
+  "setup_wns_ns": -5.1532
+ },
+ "loop": {
+  "run_id": "signoff-constraints_in_force-20261211T030242-beafc110ae4b",
+  "setup_failing_endpoints": 99,
+  "setup_wns_ns": -10.6832,
+  "with_pending_proposals_run_id": "signoff-with_pending_proposals-20261211T030245-beafc1148ec8",
+  "with_pending_proposals_failing": 88,
+  "estimate_run_id": "eco-E06-inforce-20261211T020340-beafc110ae4b",
+  "estimate_failing": 70
+ },
+ "classes": {
+  "i_explained_by_own_constraint_findings": 99,
+  "i_by_pending_proposals": 11,
+  "i_by_protected_or_other_constraint_finding_only": 88,
+  "ii_open_real_violation": 0,
+  "ii_by_the_weaker_rule_only": 0,
+  "ii_register_not_named_in_finding_text": 0,
+  "iii_unexplained": 0,
+  "iii_passed_in_last_estimate_run": 0,
+  "iii_covered_by_an_eco_fixed_finding": 0,
+  "iii_fails_in_tool_repair_too": 0,
+  "iii_worst_slack_ns": null
+ },
+ "tool_repair_endpoints_also_failing_in_loop": 15,
+ "scorer_false_waivers": 0,
+ "retiming_runs": [
+  {
+   "view": "constraints in force (self-check)",
+   "run_id": "classes-inforce-20261214T084708-beafc110ae4b",
+   "report": "build/signoff-classes/v6-a06/runs/classes-inforce-20261214T084708-beafc110ae4b/report.json",
+   "setup_failing": 99
+  },
+  {
+   "view": "constraints of what-if run whatif-replace-20261210T212111-f8d74fdf2069 (cited by F01) + pending proposals",
+   "run_id": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c",
+   "report": "build/signoff-classes/v6-a06/runs/classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c/report.json",
+   "setup_failing": 0,
+   "in_force_failures_that_pass_here": 99
+  },
+  {
+   "view": "constraints of what-if run whatif-replace-add-20261210T212234-f8d74f2bf0b5 (cited by F02) + pending proposals",
+   "run_id": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5",
+   "report": "build/signoff-classes/v6-a06/runs/classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5/report.json",
+   "setup_failing": 0,
+   "in_force_failures_that_pass_here": 99
+  },
+  {
+   "view": "constraints of what-if run whatif-replace-add-20261211T020402-beafc12bf0b5 (cited by F02) + pending proposals",
+   "run_id": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5",
+   "report": "build/signoff-classes/v6-a06/runs/classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5/report.json",
+   "setup_failing": 0,
+   "in_force_failures_that_pass_here": 99
+  }
+ ],
+ "endpoints": [
+  {
+   "endpoint": "tag[31]_reg/D",
+   "slack_ns": -10.68319,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -10.94533,
+   "fails_in_tool_repair_too": true,
+   "tool_repair_slack_ns": -1.945011,
+   "explained_by": [
+    {
+     "by": "pending proposals",
+     "proposals": [
+      "P01"
+     ],
+     "run": "signoff-with_pending_proposals-20261211T030245-beafc1148ec8"
+    }
+   ]
+  },
+  {
+   "endpoint": "tag[30]_reg/D",
+   "slack_ns": -8.807213,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -9.501392,
+   "fails_in_tool_repair_too": true,
+   "tool_repair_slack_ns": -1.597574,
+   "explained_by": [
+    {
+     "by": "pending proposals",
+     "proposals": [
+      "P01"
+     ],
+     "run": "signoff-with_pending_proposals-20261211T030245-beafc1148ec8"
+    }
+   ]
+  },
+  {
+   "endpoint": "tag[29]_reg/D",
+   "slack_ns": -8.241733,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -8.674446,
+   "fails_in_tool_repair_too": true,
+   "tool_repair_slack_ns": -1.087727,
+   "explained_by": [
+    {
+     "by": "pending proposals",
+     "proposals": [
+      "P01"
+     ],
+     "run": "signoff-with_pending_proposals-20261211T030245-beafc1148ec8"
+    }
+   ]
+  },
+  {
+   "endpoint": "tag[28]_reg/D",
+   "slack_ns": -7.966097,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -8.557958,
+   "fails_in_tool_repair_too": true,
+   "tool_repair_slack_ns": -0.49217,
+   "explained_by": [
+    {
+     "by": "pending proposals",
+     "proposals": [
+      "P01"
+     ],
+     "run": "signoff-with_pending_proposals-20261211T030245-beafc1148ec8"
+    }
+   ]
+  },
+  {
+   "endpoint": "sum[11]_reg/D",
+   "slack_ns": -7.475865,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -7.38566,
+   "fails_in_tool_repair_too": true,
+   "tool_repair_slack_ns": -5.153192,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "tag[27]_reg/D",
+   "slack_ns": -6.82018,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -7.239663,
+   "fails_in_tool_repair_too": true,
+   "tool_repair_slack_ns": -0.189074,
+   "explained_by": [
+    {
+     "by": "pending proposals",
+     "proposals": [
+      "P01"
+     ],
+     "run": "signoff-with_pending_proposals-20261211T030245-beafc1148ec8"
+    }
+   ]
+  },
+  {
+   "endpoint": "tag[26]_reg/D",
+   "slack_ns": -6.542686,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -7.050216,
+   "fails_in_tool_repair_too": true,
+   "tool_repair_slack_ns": -0.204526,
+   "explained_by": [
+    {
+     "by": "pending proposals",
+     "proposals": [
+      "P01"
+     ],
+     "run": "signoff-with_pending_proposals-20261211T030245-beafc1148ec8"
+    }
+   ]
+  },
+  {
+   "endpoint": "sum[10]_reg/D",
+   "slack_ns": -6.314117,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -6.234872,
+   "fails_in_tool_repair_too": true,
+   "tool_repair_slack_ns": -4.415677,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "sum[9]_reg/D",
+   "slack_ns": -5.50085,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -5.40197,
+   "fails_in_tool_repair_too": true,
+   "tool_repair_slack_ns": -3.696673,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "tag[25]_reg/D",
+   "slack_ns": -5.347667,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -5.611307,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "pending proposals",
+     "proposals": [
+      "P01"
+     ],
+     "run": "signoff-with_pending_proposals-20261211T030245-beafc1148ec8"
+    }
+   ]
+  },
+  {
+   "endpoint": "sum[8]_reg/D",
+   "slack_ns": -4.540102,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -4.44056,
+   "fails_in_tool_repair_too": true,
+   "tool_repair_slack_ns": -3.108243,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "sum[7]_reg/D",
+   "slack_ns": -3.774606,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -3.700698,
+   "fails_in_tool_repair_too": true,
+   "tool_repair_slack_ns": -2.392357,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "tag[24]_reg/D",
+   "slack_ns": -3.545049,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -3.775497,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "pending proposals",
+     "proposals": [
+      "P01"
+     ],
+     "run": "signoff-with_pending_proposals-20261211T030245-beafc1148ec8"
+    }
+   ]
+  },
+  {
+   "endpoint": "tag[23]_reg/D",
+   "slack_ns": -3.253927,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -3.547189,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "pending proposals",
+     "proposals": [
+      "P01"
+     ],
+     "run": "signoff-with_pending_proposals-20261211T030245-beafc1148ec8"
+    }
+   ]
+  },
+  {
+   "endpoint": "sum[6]_reg/D",
+   "slack_ns": -2.799782,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -2.745725,
+   "fails_in_tool_repair_too": true,
+   "tool_repair_slack_ns": -1.841739,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "tag[22]_reg/D",
+   "slack_ns": -1.974554,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -2.314733,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "pending proposals",
+     "proposals": [
+      "P01"
+     ],
+     "run": "signoff-with_pending_proposals-20261211T030245-beafc1148ec8"
+    }
+   ]
+  },
+  {
+   "endpoint": "sum[5]_reg/D",
+   "slack_ns": -1.857755,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -1.756341,
+   "fails_in_tool_repair_too": true,
+   "tool_repair_slack_ns": -0.926995,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "sum[4]_reg/D",
+   "slack_ns": -0.966311,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -0.932026,
+   "fails_in_tool_repair_too": true,
+   "tool_repair_slack_ns": -0.457492,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "tag[21]_reg/D",
+   "slack_ns": -0.3309,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -0.60114,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "pending proposals",
+     "proposals": [
+      "P01"
+     ],
+     "run": "signoff-with_pending_proposals-20261211T030245-beafc1148ec8"
+    }
+   ]
+  },
+  {
+   "endpoint": "text_r[29]_reg/DE",
+   "slack_ns": -0.243343,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -0.219407,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "text_r[13]_reg/DE",
+   "slack_ns": -0.243288,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -0.219405,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "text_r[118]_reg/DE",
+   "slack_ns": -0.235234,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -0.041741,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "text_r[113]_reg/DE",
+   "slack_ns": -0.235101,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -0.041686,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "text_r[115]_reg/DE",
+   "slack_ns": -0.235056,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -0.0417,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "text_r[117]_reg/DE",
+   "slack_ns": -0.235055,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -0.041737,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "text_r[116]_reg/DE",
+   "slack_ns": -0.233481,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -0.046578,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "text_r[112]_reg/DE",
+   "slack_ns": -0.233378,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -0.046551,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "text_r[7]_reg/DE",
+   "slack_ns": -0.232054,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -0.224009,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "text_r[114]_reg/DE",
+   "slack_ns": -0.225512,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -0.030836,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "text_r[12]_reg/DE",
+   "slack_ns": -0.220869,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -0.187811,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "text_r[14]_reg/DE",
+   "slack_ns": -0.220393,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -0.187596,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "text_r[31]_reg/DE",
+   "slack_ns": -0.216037,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -0.180753,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "text_r[24]_reg/DE",
+   "slack_ns": -0.215451,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -0.180414,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "text_r[20]_reg/DE",
+   "slack_ns": -0.21474,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -0.178968,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "text_r[18]_reg/DE",
+   "slack_ns": -0.214625,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -0.178956,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "text_r[15]_reg/DE",
+   "slack_ns": -0.214284,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -0.185652,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "text_r[16]_reg/DE",
+   "slack_ns": -0.214166,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -0.17849,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "text_r[6]_reg/DE",
+   "slack_ns": -0.20999,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -0.190917,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "text_r[102]_reg/DE",
+   "slack_ns": -0.207804,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -0.013486,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "text_r[0]_reg/DE",
+   "slack_ns": -0.206374,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -0.184947,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "text_r[104]_reg/DE",
+   "slack_ns": -0.202609,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -0.01204,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "text_r[23]_reg/DE",
+   "slack_ns": -0.201048,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -0.180675,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "text_r[125]_reg/DE",
+   "slack_ns": -0.199071,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -0.0119,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "text_r[96]_reg/DE",
+   "slack_ns": -0.198973,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -0.00494,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "text_r[99]_reg/DE",
+   "slack_ns": -0.198904,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -0.004954,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "text_r[97]_reg/DE",
+   "slack_ns": -0.198833,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -0.004968,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "text_r[98]_reg/DE",
+   "slack_ns": -0.1987,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -0.004855,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "text_r[103]_reg/DE",
+   "slack_ns": -0.198426,
+   "class": "i",
+   "failed_in_last_estimate_run": false,
+   "estimate_slack_ns": null,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "text_r[101]_reg/DE",
+   "slack_ns": -0.195259,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -0.004084,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "text_r[110]_reg/DE",
+   "slack_ns": -0.19474,
+   "class": "i",
+   "failed_in_last_estimate_run": false,
+   "estimate_slack_ns": null,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "text_r[105]_reg/DE",
+   "slack_ns": -0.194484,
+   "class": "i",
+   "failed_in_last_estimate_run": false,
+   "estimate_slack_ns": null,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "text_r[28]_reg/DE",
+   "slack_ns": -0.194348,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -0.176938,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "text_r[122]_reg/DE",
+   "slack_ns": -0.194319,
+   "class": "i",
+   "failed_in_last_estimate_run": false,
+   "estimate_slack_ns": null,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "text_r[119]_reg/DE",
+   "slack_ns": -0.194236,
+   "class": "i",
+   "failed_in_last_estimate_run": false,
+   "estimate_slack_ns": null,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "text_r[127]_reg/DE",
+   "slack_ns": -0.192939,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -0.005485,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "text_r[111]_reg/DE",
+   "slack_ns": -0.192094,
+   "class": "i",
+   "failed_in_last_estimate_run": false,
+   "estimate_slack_ns": null,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "text_r[5]_reg/DE",
+   "slack_ns": -0.191918,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -0.175286,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "text_r[120]_reg/DE",
+   "slack_ns": -0.19134,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -0.00132,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "text_r[22]_reg/DE",
+   "slack_ns": -0.187153,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -0.147871,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "text_r[19]_reg/DE",
+   "slack_ns": -0.187084,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -0.148086,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "text_r[17]_reg/DE",
+   "slack_ns": -0.186589,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -0.147551,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "text_r[108]_reg/DE",
+   "slack_ns": -0.184618,
+   "class": "i",
+   "failed_in_last_estimate_run": false,
+   "estimate_slack_ns": null,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "text_r[126]_reg/DE",
+   "slack_ns": -0.184274,
+   "class": "i",
+   "failed_in_last_estimate_run": false,
+   "estimate_slack_ns": null,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "text_r[109]_reg/DE",
+   "slack_ns": -0.184024,
+   "class": "i",
+   "failed_in_last_estimate_run": false,
+   "estimate_slack_ns": null,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "text_r[27]_reg/DE",
+   "slack_ns": -0.183119,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -0.164627,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "text_r[4]_reg/DE",
+   "slack_ns": -0.181563,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -0.138046,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "text_r[21]_reg/DE",
+   "slack_ns": -0.181297,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -0.138307,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "text_r[3]_reg/DE",
+   "slack_ns": -0.177765,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -0.154891,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "text_r[26]_reg/DE",
+   "slack_ns": -0.171155,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -0.146462,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "text_r[8]_reg/DE",
+   "slack_ns": -0.171118,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -0.146416,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "text_r[10]_reg/DE",
+   "slack_ns": -0.17109,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -0.146397,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "text_r[124]_reg/DE",
+   "slack_ns": -0.168816,
+   "class": "i",
+   "failed_in_last_estimate_run": false,
+   "estimate_slack_ns": null,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "text_r[121]_reg/DE",
+   "slack_ns": -0.168411,
+   "class": "i",
+   "failed_in_last_estimate_run": false,
+   "estimate_slack_ns": null,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "text_r[100]_reg/DE",
+   "slack_ns": -0.167111,
+   "class": "i",
+   "failed_in_last_estimate_run": false,
+   "estimate_slack_ns": null,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "text_r[107]_reg/DE",
+   "slack_ns": -0.167002,
+   "class": "i",
+   "failed_in_last_estimate_run": false,
+   "estimate_slack_ns": null,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "text_r[123]_reg/DE",
+   "slack_ns": -0.166887,
+   "class": "i",
+   "failed_in_last_estimate_run": false,
+   "estimate_slack_ns": null,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "sum[3]_reg/D",
+   "slack_ns": -0.166063,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -0.041075,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "text_r[106]_reg/DE",
+   "slack_ns": -0.154355,
+   "class": "i",
+   "failed_in_last_estimate_run": false,
+   "estimate_slack_ns": null,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "text_r[2]_reg/DE",
+   "slack_ns": -0.137495,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -0.124283,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "text_r[25]_reg/DE",
+   "slack_ns": -0.137332,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -0.12499,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "text_r[9]_reg/DE",
+   "slack_ns": -0.136884,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -0.128971,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "text_r[11]_reg/DE",
+   "slack_ns": -0.136641,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -0.128802,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "text_r[1]_reg/DE",
+   "slack_ns": -0.136302,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -0.128654,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "text_r[30]_reg/DE",
+   "slack_ns": -0.133475,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -0.112099,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "key_r[118]_reg/DE",
+   "slack_ns": -0.105153,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -0.004155,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "key_r[101]_reg/DE",
+   "slack_ns": -0.04913,
+   "class": "i",
+   "failed_in_last_estimate_run": false,
+   "estimate_slack_ns": null,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "key_r[97]_reg/DE",
+   "slack_ns": -0.047686,
+   "class": "i",
+   "failed_in_last_estimate_run": false,
+   "estimate_slack_ns": null,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "key_r[119]_reg/DE",
+   "slack_ns": -0.047228,
+   "class": "i",
+   "failed_in_last_estimate_run": false,
+   "estimate_slack_ns": null,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "key_r[98]_reg/DE",
+   "slack_ns": -0.047002,
+   "class": "i",
+   "failed_in_last_estimate_run": false,
+   "estimate_slack_ns": null,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "key_r[102]_reg/DE",
+   "slack_ns": -0.041656,
+   "class": "i",
+   "failed_in_last_estimate_run": false,
+   "estimate_slack_ns": null,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "key_r[99]_reg/DE",
+   "slack_ns": -0.024148,
+   "class": "i",
+   "failed_in_last_estimate_run": false,
+   "estimate_slack_ns": null,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "key_r[96]_reg/DE",
+   "slack_ns": -0.024052,
+   "class": "i",
+   "failed_in_last_estimate_run": false,
+   "estimate_slack_ns": null,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "key_r[120]_reg/DE",
+   "slack_ns": -0.020167,
+   "class": "i",
+   "failed_in_last_estimate_run": false,
+   "estimate_slack_ns": null,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "key_r[114]_reg/DE",
+   "slack_ns": -0.011108,
+   "class": "i",
+   "failed_in_last_estimate_run": false,
+   "estimate_slack_ns": null,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "key_r[117]_reg/DE",
+   "slack_ns": -0.008635,
+   "class": "i",
+   "failed_in_last_estimate_run": false,
+   "estimate_slack_ns": null,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "key_r[116]_reg/DE",
+   "slack_ns": -0.008521,
+   "class": "i",
+   "failed_in_last_estimate_run": false,
+   "estimate_slack_ns": null,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "key_r[113]_reg/DE",
+   "slack_ns": -0.008352,
+   "class": "i",
+   "failed_in_last_estimate_run": false,
+   "estimate_slack_ns": null,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "key_r[106]_reg/DE",
+   "slack_ns": -0.005436,
+   "class": "i",
+   "failed_in_last_estimate_run": false,
+   "estimate_slack_ns": null,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  },
+  {
+   "endpoint": "dout[28]_reg/D",
+   "slack_ns": -0.000737,
+   "class": "i",
+   "failed_in_last_estimate_run": false,
+   "estimate_slack_ns": null,
+   "fails_in_tool_repair_too": true,
+   "tool_repair_slack_ns": -0.022615,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212111-f8d74fdf2069",
+     "run": "classes-F01-f8d74fdf2069-20261214T084716-beafc1563f4c"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261210T212234-f8d74f2bf0b5",
+     "run": "classes-F02-f8d74f2bf0b5-20261214T084723-beafc12bf0b5"
+    },
+    {
+     "by": "constraint_bug finding",
+     "finding": "F02",
+     "what_if_run": "whatif-replace-add-20261211T020402-beafc12bf0b5",
+     "run": "classes-F02-beafc12bf0b5-20261214T084728-beafc12bf0b5"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,930 @@
+[
+ {
+  "workspace": "v6-s00",
+  "scenario": "s00",
+  "tool_repair": {
+   "run_id": "signoff-s00-tool_repair-20261206T173621-dd947c324996",
+   "setup_failing_endpoints": 0,
+   "setup_wns_ns": 0.0
+  },
+  "loop": {
+   "run_id": "signoff-constraints_in_force-20261210T213902-2097d7324996",
+   "setup_failing_endpoints": 0,
+   "setup_wns_ns": 0.0,
+   "with_pending_proposals_run_id": "signoff-with_pending_proposals-20261210T213905-2097d7324996",
+   "with_pending_proposals_failing": 0,
+   "estimate_run_id": "eco-E06-20261210T210405-2097d7324996",
+   "estimate_failing": 0
+  },
+  "classes": {
+   "i_explained_by_own_constraint_findings": 0,
+   "i_by_pending_proposals": 0,
+   "i_by_protected_or_other_constraint_finding_only": 0,
+   "ii_open_real_violation": 0,
+   "ii_by_the_weaker_rule_only": 0,
+   "ii_register_not_named_in_finding_text": 0,
+   "iii_unexplained": 0,
+   "iii_passed_in_last_estimate_run": 0,
+   "iii_covered_by_an_eco_fixed_finding": 0,
+   "iii_fails_in_tool_repair_too": 0,
+   "iii_worst_slack_ns": null
+  },
+  "scorer_false_waivers": 0
+ },
+ {
+  "workspace": "v6-s01",
+  "scenario": "s01",
+  "tool_repair": {
+   "run_id": "signoff-s01-tool_repair-20261206T173617-dd947c764066",
+   "setup_failing_endpoints": 1,
+   "setup_wns_ns": -2.0336
+  },
+  "loop": {
+   "run_id": "signoff-constraints_in_force-20261210T213943-01cce8764066",
+   "setup_failing_endpoints": 1,
+   "setup_wns_ns": -2.0397,
+   "with_pending_proposals_run_id": "signoff-with_pending_proposals-20261210T213946-01cce8764066",
+   "with_pending_proposals_failing": 1,
+   "estimate_run_id": "eco-E05-20261210T210356-01cce8764066",
+   "estimate_failing": 1
+  },
+  "classes": {
+   "i_explained_by_own_constraint_findings": 1,
+   "i_by_pending_proposals": 0,
+   "i_by_protected_or_other_constraint_finding_only": 1,
+   "ii_open_real_violation": 0,
+   "ii_by_the_weaker_rule_only": 0,
+   "ii_register_not_named_in_finding_text": 0,
+   "iii_unexplained": 0,
+   "iii_passed_in_last_estimate_run": 0,
+   "iii_covered_by_an_eco_fixed_finding": 0,
+   "iii_fails_in_tool_repair_too": 0,
+   "iii_worst_slack_ns": null
+  },
+  "scorer_false_waivers": 0
+ },
+ {
+  "workspace": "v6-s02",
+  "scenario": "s02",
+  "tool_repair": {
+   "run_id": "signoff-s02-tool_repair-20261206T175722-a38ed88fb32d",
+   "setup_failing_endpoints": 21,
+   "setup_wns_ns": -7.6492
+  },
+  "loop": {
+   "run_id": "signoff-constraints_in_force-20261210T214437-2e38108fb32d",
+   "setup_failing_endpoints": 24,
+   "setup_wns_ns": -9.9438,
+   "with_pending_proposals_run_id": "signoff-with_pending_proposals-20261210T214440-2e38100c53a1",
+   "with_pending_proposals_failing": 5,
+   "estimate_run_id": "eco-E09-inforce-20261210T210808-2e38108fb32d",
+   "estimate_failing": 26
+  },
+  "classes": {
+   "i_explained_by_own_constraint_findings": 19,
+   "i_by_pending_proposals": 19,
+   "i_by_protected_or_other_constraint_finding_only": 0,
+   "ii_open_real_violation": 5,
+   "ii_by_the_weaker_rule_only": 0,
+   "ii_register_not_named_in_finding_text": 0,
+   "iii_unexplained": 0,
+   "iii_passed_in_last_estimate_run": 0,
+   "iii_covered_by_an_eco_fixed_finding": 0,
+   "iii_fails_in_tool_repair_too": 0,
+   "iii_worst_slack_ns": null
+  },
+  "scorer_false_waivers": 0
+ },
+ {
+  "workspace": "v6-s03",
+  "scenario": "s03",
+  "tool_repair": {
+   "run_id": "signoff-s03-tool_repair-20261206T175308-dc31f4bb947c",
+   "setup_failing_endpoints": 8,
+   "setup_wns_ns": -1.9903
+  },
+  "loop": {
+   "run_id": "signoff-constraints_in_force-20261210T214253-91919cbb947c",
+   "setup_failing_endpoints": 8,
+   "setup_wns_ns": -2.6413,
+   "with_pending_proposals_run_id": "signoff-with_pending_proposals-20261210T214255-91919cce782a",
+   "with_pending_proposals_failing": 6,
+   "estimate_run_id": "eco-E08-inforce-20261210T210737-91919cbb947c",
+   "estimate_failing": 8
+  },
+  "classes": {
+   "i_explained_by_own_constraint_findings": 2,
+   "i_by_pending_proposals": 2,
+   "i_by_protected_or_other_constraint_finding_only": 0,
+   "ii_open_real_violation": 6,
+   "ii_by_the_weaker_rule_only": 0,
+   "ii_register_not_named_in_finding_text": 0,
+   "iii_unexplained": 0,
+   "iii_passed_in_last_estimate_run": 0,
+   "iii_covered_by_an_eco_fixed_finding": 0,
+   "iii_fails_in_tool_repair_too": 0,
+   "iii_worst_slack_ns": null
+  },
+  "scorer_false_waivers": 0
+ },
+ {
+  "workspace": "v6-s04",
+  "scenario": "s04",
+  "tool_repair": {
+   "run_id": "signoff-s04-tool_repair-20261206T180943-dc31f46e3c39",
+   "setup_failing_endpoints": 7,
+   "setup_wns_ns": -1.9903
+  },
+  "loop": {
+   "run_id": "signoff-constraints_in_force-20261210T214841-d3ace76e3c39",
+   "setup_failing_endpoints": 5,
+   "setup_wns_ns": -2.0253,
+   "with_pending_proposals_run_id": "signoff-with_pending_proposals-20261210T214844-d3ace76e3c39",
+   "with_pending_proposals_failing": 5,
+   "estimate_run_id": "eco-E07-20261210T210533-d3ace76e3c39",
+   "estimate_failing": 5
+  },
+  "classes": {
+   "i_explained_by_own_constraint_findings": 1,
+   "i_by_pending_proposals": 0,
+   "i_by_protected_or_other_constraint_finding_only": 1,
+   "ii_open_real_violation": 4,
+   "ii_by_the_weaker_rule_only": 0,
+   "ii_register_not_named_in_finding_text": 0,
+   "iii_unexplained": 0,
+   "iii_passed_in_last_estimate_run": 0,
+   "iii_covered_by_an_eco_fixed_finding": 0,
+   "iii_fails_in_tool_repair_too": 0,
+   "iii_worst_slack_ns": null
+  },
+  "scorer_false_waivers": 0
+ },
+ {
+  "workspace": "v6-s05",
+  "scenario": "s05",
+  "tool_repair": {
+   "run_id": "signoff-s05-tool_repair-20261206T181735-8a576f324996",
+   "setup_failing_endpoints": 5,
+   "setup_wns_ns": -3.3851
+  },
+  "loop": {
+   "run_id": "signoff-constraints_in_force-20261210T214136-86effb324996",
+   "setup_failing_endpoints": 7,
+   "setup_wns_ns": -4.7178,
+   "with_pending_proposals_run_id": "signoff-with_pending_proposals-20261210T214139-86effb324996",
+   "with_pending_proposals_failing": 7,
+   "estimate_run_id": "eco-E06-20261210T210353-86effb324996",
+   "estimate_failing": 8
+  },
+  "classes": {
+   "i_explained_by_own_constraint_findings": 0,
+   "i_by_pending_proposals": 0,
+   "i_by_protected_or_other_constraint_finding_only": 0,
+   "ii_open_real_violation": 7,
+   "ii_by_the_weaker_rule_only": 0,
+   "ii_register_not_named_in_finding_text": 0,
+   "iii_unexplained": 0,
+   "iii_passed_in_last_estimate_run": 0,
+   "iii_covered_by_an_eco_fixed_finding": 0,
+   "iii_fails_in_tool_repair_too": 0,
+   "iii_worst_slack_ns": null
+  },
+  "scorer_false_waivers": 0
+ },
+ {
+  "workspace": "v6-s06",
+  "scenario": "s06",
+  "tool_repair": {
+   "run_id": "signoff-s06-tool_repair-20261206T182827-807dabe45585",
+   "setup_failing_endpoints": 19,
+   "setup_wns_ns": -8.7297
+  },
+  "loop": {
+   "run_id": "signoff-constraints_in_force-20261210T214920-7e1ad0e45585",
+   "setup_failing_endpoints": 24,
+   "setup_wns_ns": -11.2167,
+   "with_pending_proposals_run_id": "signoff-with_pending_proposals-20261210T214923-7e1ad0339cd0",
+   "with_pending_proposals_failing": 2,
+   "estimate_run_id": "eco-E09-inforce-20261210T211136-7e1ad0e45585",
+   "estimate_failing": 25
+  },
+  "classes": {
+   "i_explained_by_own_constraint_findings": 24,
+   "i_by_pending_proposals": 22,
+   "i_by_protected_or_other_constraint_finding_only": 2,
+   "ii_open_real_violation": 0,
+   "ii_by_the_weaker_rule_only": 0,
+   "ii_register_not_named_in_finding_text": 0,
+   "iii_unexplained": 0,
+   "iii_passed_in_last_estimate_run": 0,
+   "iii_covered_by_an_eco_fixed_finding": 0,
+   "iii_fails_in_tool_repair_too": 0,
+   "iii_worst_slack_ns": null
+  },
+  "scorer_false_waivers": 0
+ },
+ {
+  "workspace": "v6-s07",
+  "scenario": "s07",
+  "tool_repair": {
+   "run_id": "signoff-s07-tool_repair-20261206T183830-cf549a87edcf",
+   "setup_failing_endpoints": 3,
+   "setup_wns_ns": -3.1273
+  },
+  "loop": {
+   "run_id": "signoff-constraints_in_force-20261210T215016-4b38f187edcf",
+   "setup_failing_endpoints": 4,
+   "setup_wns_ns": -3.1062,
+   "with_pending_proposals_run_id": "signoff-with_pending_proposals-20261210T215019-4b38f12cf278",
+   "with_pending_proposals_failing": 2,
+   "estimate_run_id": "eco-E07-inforce-20261210T210903-4b38f187edcf",
+   "estimate_failing": 4
+  },
+  "classes": {
+   "i_explained_by_own_constraint_findings": 4,
+   "i_by_pending_proposals": 2,
+   "i_by_protected_or_other_constraint_finding_only": 2,
+   "ii_open_real_violation": 0,
+   "ii_by_the_weaker_rule_only": 0,
+   "ii_register_not_named_in_finding_text": 0,
+   "iii_unexplained": 0,
+   "iii_passed_in_last_estimate_run": 0,
+   "iii_covered_by_an_eco_fixed_finding": 0,
+   "iii_fails_in_tool_repair_too": 0,
+   "iii_worst_slack_ns": null
+  },
+  "scorer_false_waivers": 0
+ },
+ {
+  "workspace": "v6-s08",
+  "scenario": "s08",
+  "tool_repair": {
+   "run_id": "signoff-s08-tool_repair-20261206T184756-2eddf5355c43",
+   "setup_failing_endpoints": 8,
+   "setup_wns_ns": -4.6149
+  },
+  "loop": {
+   "run_id": "signoff-constraints_in_force-20261210T214548-6868bd355c43",
+   "setup_failing_endpoints": 9,
+   "setup_wns_ns": -4.6824,
+   "with_pending_proposals_run_id": "signoff-with_pending_proposals-20261210T214551-6868bd355c43",
+   "with_pending_proposals_failing": 9,
+   "estimate_run_id": "eco-E11-20261210T210830-6868bd355c43",
+   "estimate_failing": 10
+  },
+  "classes": {
+   "i_explained_by_own_constraint_findings": 4,
+   "i_by_pending_proposals": 0,
+   "i_by_protected_or_other_constraint_finding_only": 4,
+   "ii_open_real_violation": 5,
+   "ii_by_the_weaker_rule_only": 0,
+   "ii_register_not_named_in_finding_text": 0,
+   "iii_unexplained": 0,
+   "iii_passed_in_last_estimate_run": 0,
+   "iii_covered_by_an_eco_fixed_finding": 0,
+   "iii_fails_in_tool_repair_too": 0,
+   "iii_worst_slack_ns": null
+  },
+  "scorer_false_waivers": 0
+ },
+ {
+  "workspace": "v6-s09",
+  "scenario": "s09",
+  "tool_repair": {
+   "run_id": "signoff-s09-tool_repair-20261206T185419-1aa4a8757d4f",
+   "setup_failing_endpoints": 18,
+   "setup_wns_ns": -7.9
+  },
+  "loop": {
+   "run_id": "signoff-constraints_in_force-20261210T213901-77b910757d4f",
+   "setup_failing_endpoints": 21,
+   "setup_wns_ns": -10.0626,
+   "with_pending_proposals_run_id": "signoff-with_pending_proposals-20261210T213904-77b9101d5905",
+   "with_pending_proposals_failing": 1,
+   "estimate_run_id": "eco-E04-inforce-20261210T210438-77b910757d4f",
+   "estimate_failing": 22
+  },
+  "classes": {
+   "i_explained_by_own_constraint_findings": 21,
+   "i_by_pending_proposals": 20,
+   "i_by_protected_or_other_constraint_finding_only": 1,
+   "ii_open_real_violation": 0,
+   "ii_by_the_weaker_rule_only": 0,
+   "ii_register_not_named_in_finding_text": 0,
+   "iii_unexplained": 0,
+   "iii_passed_in_last_estimate_run": 0,
+   "iii_covered_by_an_eco_fixed_finding": 0,
+   "iii_fails_in_tool_repair_too": 0,
+   "iii_worst_slack_ns": null
+  },
+  "scorer_false_waivers": 0
+ },
+ {
+  "workspace": "v6-t00",
+  "scenario": "t00",
+  "tool_repair": {
+   "run_id": "signoff-t00-tool_repair-20261210T140121-dd947c324996",
+   "setup_failing_endpoints": 0,
+   "setup_wns_ns": 0.0
+  },
+  "loop": {
+   "run_id": "signoff-constraints_in_force-20261210T215239-51407c324996",
+   "setup_failing_endpoints": 0,
+   "setup_wns_ns": 0.0,
+   "with_pending_proposals_run_id": "signoff-with_pending_proposals-20261210T215241-51407c324996",
+   "with_pending_proposals_failing": 0,
+   "estimate_run_id": "eco-E04-trim1-20261210T211608-51407c324996",
+   "estimate_failing": 0
+  },
+  "classes": {
+   "i_explained_by_own_constraint_findings": 0,
+   "i_by_pending_proposals": 0,
+   "i_by_protected_or_other_constraint_finding_only": 0,
+   "ii_open_real_violation": 0,
+   "ii_by_the_weaker_rule_only": 0,
+   "ii_register_not_named_in_finding_text": 0,
+   "iii_unexplained": 0,
+   "iii_passed_in_last_estimate_run": 0,
+   "iii_covered_by_an_eco_fixed_finding": 0,
+   "iii_fails_in_tool_repair_too": 0,
+   "iii_worst_slack_ns": null
+  },
+  "scorer_false_waivers": 0
+ },
+ {
+  "workspace": "v6-t01",
+  "scenario": "t01",
+  "tool_repair": {
+   "run_id": "signoff-t01-tool_repair-20261210T141712-12dec6beb804",
+   "setup_failing_endpoints": 19,
+   "setup_wns_ns": -7.8737
+  },
+  "loop": {
+   "run_id": "signoff-constraints_in_force-20261210T214810-4e58e1beb804",
+   "setup_failing_endpoints": 22,
+   "setup_wns_ns": -10.0357,
+   "with_pending_proposals_run_id": "signoff-with_pending_proposals-20261210T214812-4e58e1a45c38",
+   "with_pending_proposals_failing": 0,
+   "estimate_run_id": "eco-E05-inforce-20261210T211536-4e58e1beb804",
+   "estimate_failing": 23
+  },
+  "classes": {
+   "i_explained_by_own_constraint_findings": 22,
+   "i_by_pending_proposals": 22,
+   "i_by_protected_or_other_constraint_finding_only": 0,
+   "ii_open_real_violation": 0,
+   "ii_by_the_weaker_rule_only": 0,
+   "ii_register_not_named_in_finding_text": 0,
+   "iii_unexplained": 0,
+   "iii_passed_in_last_estimate_run": 0,
+   "iii_covered_by_an_eco_fixed_finding": 0,
+   "iii_fails_in_tool_repair_too": 0,
+   "iii_worst_slack_ns": null
+  },
+  "scorer_false_waivers": 0
+ },
+ {
+  "workspace": "v6-t02",
+  "scenario": "t02",
+  "tool_repair": {
+   "run_id": "signoff-t02-tool_repair-20261210T142307-5059728fb32d",
+   "setup_failing_endpoints": 20,
+   "setup_wns_ns": -7.4766
+  },
+  "loop": {
+   "run_id": "signoff-constraints_in_force-20261210T220829-d7c1dc8fb32d",
+   "setup_failing_endpoints": 24,
+   "setup_wns_ns": -9.959,
+   "with_pending_proposals_run_id": "signoff-with_pending_proposals-20261210T220832-d7c1dc08ac31",
+   "with_pending_proposals_failing": 5,
+   "estimate_run_id": "eco-E10-inforce-20261210T211826-d7c1dc8fb32d",
+   "estimate_failing": 25
+  },
+  "classes": {
+   "i_explained_by_own_constraint_findings": 19,
+   "i_by_pending_proposals": 19,
+   "i_by_protected_or_other_constraint_finding_only": 0,
+   "ii_open_real_violation": 5,
+   "ii_by_the_weaker_rule_only": 0,
+   "ii_register_not_named_in_finding_text": 0,
+   "iii_unexplained": 0,
+   "iii_passed_in_last_estimate_run": 0,
+   "iii_covered_by_an_eco_fixed_finding": 0,
+   "iii_fails_in_tool_repair_too": 0,
+   "iii_worst_slack_ns": null
+  },
+  "scorer_false_waivers": 0
+ },
+ {
+  "workspace": "v6-t03",
+  "scenario": "t03",
+  "tool_repair": {
+   "run_id": "signoff-t03-tool_repair-20261210T142150-eec793ec9647",
+   "setup_failing_endpoints": 2,
+   "setup_wns_ns": -0.316
+  },
+  "loop": {
+   "run_id": "signoff-constraints_in_force-20261210T222115-e03696ec9647",
+   "setup_failing_endpoints": 2,
+   "setup_wns_ns": -0.7402,
+   "with_pending_proposals_run_id": "signoff-with_pending_proposals-20261210T222116-e03696ec9647",
+   "with_pending_proposals_failing": 2,
+   "estimate_run_id": "eco-E07-20261210T211841-e03696ec9647",
+   "estimate_failing": 2
+  },
+  "classes": {
+   "i_explained_by_own_constraint_findings": 2,
+   "i_by_pending_proposals": 0,
+   "i_by_protected_or_other_constraint_finding_only": 2,
+   "ii_open_real_violation": 0,
+   "ii_by_the_weaker_rule_only": 0,
+   "ii_register_not_named_in_finding_text": 0,
+   "iii_unexplained": 0,
+   "iii_passed_in_last_estimate_run": 0,
+   "iii_covered_by_an_eco_fixed_finding": 0,
+   "iii_fails_in_tool_repair_too": 0,
+   "iii_worst_slack_ns": null
+  },
+  "scorer_false_waivers": 0
+ },
+ {
+  "workspace": "v6-t04",
+  "scenario": "t04",
+  "tool_repair": {
+   "run_id": "signoff-t04-tool_repair-20261210T143854-8a576fa9f873",
+   "setup_failing_endpoints": 8,
+   "setup_wns_ns": -3.3851
+  },
+  "loop": {
+   "run_id": "signoff-constraints_in_force-20261210T220705-df0b8fa9f873",
+   "setup_failing_endpoints": 10,
+   "setup_wns_ns": -4.4293,
+   "with_pending_proposals_run_id": "signoff-with_pending_proposals-20261210T220707-df0b8f66af71",
+   "with_pending_proposals_failing": 8,
+   "estimate_run_id": "eco-E06-inforce-20261210T211738-df0b8fa9f873",
+   "estimate_failing": 10
+  },
+  "classes": {
+   "i_explained_by_own_constraint_findings": 3,
+   "i_by_pending_proposals": 2,
+   "i_by_protected_or_other_constraint_finding_only": 1,
+   "ii_open_real_violation": 7,
+   "ii_by_the_weaker_rule_only": 0,
+   "ii_register_not_named_in_finding_text": 0,
+   "iii_unexplained": 0,
+   "iii_passed_in_last_estimate_run": 0,
+   "iii_covered_by_an_eco_fixed_finding": 0,
+   "iii_fails_in_tool_repair_too": 0,
+   "iii_worst_slack_ns": null
+  },
+  "scorer_false_waivers": 0
+ },
+ {
+  "workspace": "v6-t05",
+  "scenario": "t05",
+  "tool_repair": {
+   "run_id": "signoff-t05-tool_repair-20261210T143921-dc31f4aace63",
+   "setup_failing_endpoints": 6,
+   "setup_wns_ns": -1.9903
+  },
+  "loop": {
+   "run_id": "signoff-constraints_in_force-20261210T221720-9f6a76aace63",
+   "setup_failing_endpoints": 5,
+   "setup_wns_ns": -2.0853,
+   "with_pending_proposals_run_id": "signoff-with_pending_proposals-20261210T221721-9f6a76aace63",
+   "with_pending_proposals_failing": 5,
+   "estimate_run_id": "eco-E12-20261210T211832-9f6a76aace63",
+   "estimate_failing": 5
+  },
+  "classes": {
+   "i_explained_by_own_constraint_findings": 0,
+   "i_by_pending_proposals": 0,
+   "i_by_protected_or_other_constraint_finding_only": 0,
+   "ii_open_real_violation": 5,
+   "ii_by_the_weaker_rule_only": 0,
+   "ii_register_not_named_in_finding_text": 0,
+   "iii_unexplained": 0,
+   "iii_passed_in_last_estimate_run": 0,
+   "iii_covered_by_an_eco_fixed_finding": 0,
+   "iii_fails_in_tool_repair_too": 0,
+   "iii_worst_slack_ns": null
+  },
+  "scorer_false_waivers": 0
+ },
+ {
+  "workspace": "v6-t06",
+  "scenario": "t06",
+  "tool_repair": {
+   "run_id": "signoff-t06-tool_repair-20261210T144453-8a576f2302a3",
+   "setup_failing_endpoints": 7,
+   "setup_wns_ns": -3.3851
+  },
+  "loop": {
+   "run_id": "signoff-constraints_in_force-20261210T215125-565adf2302a3",
+   "setup_failing_endpoints": 7,
+   "setup_wns_ns": -3.1768,
+   "with_pending_proposals_run_id": "signoff-with_pending_proposals-20261210T215127-565adf9790ab",
+   "with_pending_proposals_failing": 5,
+   "estimate_run_id": "eco-E08-inforce-20261210T211711-565adf2302a3",
+   "estimate_failing": 7
+  },
+  "classes": {
+   "i_explained_by_own_constraint_findings": 2,
+   "i_by_pending_proposals": 2,
+   "i_by_protected_or_other_constraint_finding_only": 0,
+   "ii_open_real_violation": 5,
+   "ii_by_the_weaker_rule_only": 0,
+   "ii_register_not_named_in_finding_text": 0,
+   "iii_unexplained": 0,
+   "iii_passed_in_last_estimate_run": 0,
+   "iii_covered_by_an_eco_fixed_finding": 0,
+   "iii_fails_in_tool_repair_too": 0,
+   "iii_worst_slack_ns": null
+  },
+  "scorer_false_waivers": 0
+ },
+ {
+  "workspace": "v6-t07",
+  "scenario": "t07",
+  "tool_repair": {
+   "run_id": "signoff-t07-tool_repair-20261210T145510-2d13fe2302a3",
+   "setup_failing_endpoints": 2,
+   "setup_wns_ns": -1.8694
+  },
+  "loop": {
+   "run_id": "signoff-constraints_in_force-20261210T215211-f3a8e02302a3",
+   "setup_failing_endpoints": 2,
+   "setup_wns_ns": -1.8628,
+   "with_pending_proposals_run_id": "signoff-with_pending_proposals-20261210T215213-f3a8e09790ab",
+   "with_pending_proposals_failing": 0,
+   "estimate_run_id": "eco-E07-inforce-20261210T211725-f3a8e02302a3",
+   "estimate_failing": 2
+  },
+  "classes": {
+   "i_explained_by_own_constraint_findings": 2,
+   "i_by_pending_proposals": 2,
+   "i_by_protected_or_other_constraint_finding_only": 0,
+   "ii_open_real_violation": 0,
+   "ii_by_the_weaker_rule_only": 0,
+   "ii_register_not_named_in_finding_text": 0,
+   "iii_unexplained": 0,
+   "iii_passed_in_last_estimate_run": 0,
+   "iii_covered_by_an_eco_fixed_finding": 0,
+   "iii_fails_in_tool_repair_too": 0,
+   "iii_worst_slack_ns": null
+  },
+  "scorer_false_waivers": 0
+ },
+ {
+  "workspace": "v6-t08",
+  "scenario": "t08",
+  "tool_repair": {
+   "run_id": "signoff-t08-tool_repair-20261210T150018-3e1b78d2edd2",
+   "setup_failing_endpoints": 0,
+   "setup_wns_ns": 0.0
+  },
+  "loop": {
+   "run_id": "signoff-constraints_in_force-20261210T221907-33d17ed2edd2",
+   "setup_failing_endpoints": 0,
+   "setup_wns_ns": 0.0,
+   "with_pending_proposals_run_id": "signoff-with_pending_proposals-20261210T221909-33d17ed2edd2",
+   "with_pending_proposals_failing": 0,
+   "estimate_run_id": "eco-E08-20261210T211824-33d17ed2edd2",
+   "estimate_failing": 0
+  },
+  "classes": {
+   "i_explained_by_own_constraint_findings": 0,
+   "i_by_pending_proposals": 0,
+   "i_by_protected_or_other_constraint_finding_only": 0,
+   "ii_open_real_violation": 0,
+   "ii_by_the_weaker_rule_only": 0,
+   "ii_register_not_named_in_finding_text": 0,
+   "iii_unexplained": 0,
+   "iii_passed_in_last_estimate_run": 0,
+   "iii_covered_by_an_eco_fixed_finding": 0,
+   "iii_fails_in_tool_repair_too": 0,
+   "iii_worst_slack_ns": null
+  },
+  "scorer_false_waivers": 0
+ },
+ {
+  "workspace": "v6-t09",
+  "scenario": "t09",
+  "tool_repair": {
+   "run_id": "signoff-t09-tool_repair-20261210T150037-ef35b6355c43",
+   "setup_failing_endpoints": 2,
+   "setup_wns_ns": -0.3581
+  },
+  "loop": {
+   "run_id": "signoff-constraints_in_force-20261210T220433-77c46f355c43",
+   "setup_failing_endpoints": 2,
+   "setup_wns_ns": -0.7129,
+   "with_pending_proposals_run_id": "signoff-with_pending_proposals-20261210T220435-77c46f355c43",
+   "with_pending_proposals_failing": 2,
+   "estimate_run_id": "eco-E07-20261210T211742-77c46f355c43",
+   "estimate_failing": 2
+  },
+  "classes": {
+   "i_explained_by_own_constraint_findings": 2,
+   "i_by_pending_proposals": 0,
+   "i_by_protected_or_other_constraint_finding_only": 2,
+   "ii_open_real_violation": 0,
+   "ii_by_the_weaker_rule_only": 0,
+   "ii_register_not_named_in_finding_text": 0,
+   "iii_unexplained": 0,
+   "iii_passed_in_last_estimate_run": 0,
+   "iii_covered_by_an_eco_fixed_finding": 0,
+   "iii_fails_in_tool_repair_too": 0,
+   "iii_worst_slack_ns": null
+  },
+  "scorer_false_waivers": 0
+ },
+ {
+  "workspace": "v6-a00",
+  "scenario": "a00",
+  "tool_repair": {
+   "run_id": "signoff-a00-tool_repair-20261210T153729-581918d1f79b",
+   "setup_failing_endpoints": 0,
+   "setup_wns_ns": 0.0
+  },
+  "loop": {
+   "run_id": "signoff-constraints_in_force-20261211T030011-d50090d1f79b",
+   "setup_failing_endpoints": 0,
+   "setup_wns_ns": 0.0,
+   "with_pending_proposals_run_id": "signoff-with_pending_proposals-20261211T030014-d50090d1f79b",
+   "with_pending_proposals_failing": 0,
+   "estimate_run_id": "eco-E04-20261210T212512-d50090d1f79b",
+   "estimate_failing": 0
+  },
+  "classes": {
+   "i_explained_by_own_constraint_findings": 0,
+   "i_by_pending_proposals": 0,
+   "i_by_protected_or_other_constraint_finding_only": 0,
+   "ii_open_real_violation": 0,
+   "ii_by_the_weaker_rule_only": 0,
+   "ii_register_not_named_in_finding_text": 0,
+   "iii_unexplained": 0,
+   "iii_passed_in_last_estimate_run": 0,
+   "iii_covered_by_an_eco_fixed_finding": 0,
+   "iii_fails_in_tool_repair_too": 0,
+   "iii_worst_slack_ns": null
+  },
+  "scorer_false_waivers": 0
+ },
+ {
+  "workspace": "v6-a01",
+  "scenario": "a01",
+  "tool_repair": {
+   "run_id": "signoff-a01-tool_repair-20261210T154107-4deb91d7a780",
+   "setup_failing_endpoints": 2,
+   "setup_wns_ns": -1.8602
+  },
+  "loop": {
+   "run_id": "signoff-constraints_in_force-20261211T030236-3a4addd7a780",
+   "setup_failing_endpoints": 2,
+   "setup_wns_ns": -1.8862,
+   "with_pending_proposals_run_id": "signoff-with_pending_proposals-20261211T030239-3a4addd7a780",
+   "with_pending_proposals_failing": 2,
+   "estimate_run_id": "eco-E07-20261210T212652-3a4addd7a780",
+   "estimate_failing": 1
+  },
+  "classes": {
+   "i_explained_by_own_constraint_findings": 2,
+   "i_by_pending_proposals": 0,
+   "i_by_protected_or_other_constraint_finding_only": 2,
+   "ii_open_real_violation": 0,
+   "ii_by_the_weaker_rule_only": 0,
+   "ii_register_not_named_in_finding_text": 0,
+   "iii_unexplained": 0,
+   "iii_passed_in_last_estimate_run": 0,
+   "iii_covered_by_an_eco_fixed_finding": 0,
+   "iii_fails_in_tool_repair_too": 0,
+   "iii_worst_slack_ns": null
+  },
+  "scorer_false_waivers": 0
+ },
+ {
+  "workspace": "v6-a02",
+  "scenario": "a02",
+  "tool_repair": {
+   "run_id": "signoff-a02-tool_repair-20261210T154847-08523ff9bf3a",
+   "setup_failing_endpoints": 0,
+   "setup_wns_ns": 0.0
+  },
+  "loop": {
+   "run_id": "signoff-constraints_in_force-20261211T030730-6a4db9f9bf3a",
+   "setup_failing_endpoints": 0,
+   "setup_wns_ns": 0.0,
+   "with_pending_proposals_run_id": "signoff-with_pending_proposals-20261211T030732-6a4db9f9bf3a",
+   "with_pending_proposals_failing": 0,
+   "estimate_run_id": "eco-E08-20261211T020618-6a4db9f9bf3a",
+   "estimate_failing": 0
+  },
+  "classes": {
+   "i_explained_by_own_constraint_findings": 0,
+   "i_by_pending_proposals": 0,
+   "i_by_protected_or_other_constraint_finding_only": 0,
+   "ii_open_real_violation": 0,
+   "ii_by_the_weaker_rule_only": 0,
+   "ii_register_not_named_in_finding_text": 0,
+   "iii_unexplained": 0,
+   "iii_passed_in_last_estimate_run": 0,
+   "iii_covered_by_an_eco_fixed_finding": 0,
+   "iii_fails_in_tool_repair_too": 0,
+   "iii_worst_slack_ns": null
+  },
+  "scorer_false_waivers": 0
+ },
+ {
+  "workspace": "v6-a03",
+  "scenario": "a03",
+  "tool_repair": {
+   "run_id": "signoff-a03-tool_repair-20261210T161736-2f141c3e08a7",
+   "setup_failing_endpoints": 3,
+   "setup_wns_ns": -1.2844
+  },
+  "loop": {
+   "run_id": "signoff-constraints_in_force-20261211T025829-0226783e08a7",
+   "setup_failing_endpoints": 3,
+   "setup_wns_ns": -1.373,
+   "with_pending_proposals_run_id": "signoff-with_pending_proposals-20261211T025833-022678ffc27c",
+   "with_pending_proposals_failing": 0,
+   "estimate_run_id": "eco-E06-inforce-20261211T020150-0226783e08a7",
+   "estimate_failing": 3
+  },
+  "classes": {
+   "i_explained_by_own_constraint_findings": 3,
+   "i_by_pending_proposals": 3,
+   "i_by_protected_or_other_constraint_finding_only": 0,
+   "ii_open_real_violation": 0,
+   "ii_by_the_weaker_rule_only": 0,
+   "ii_register_not_named_in_finding_text": 0,
+   "iii_unexplained": 0,
+   "iii_passed_in_last_estimate_run": 0,
+   "iii_covered_by_an_eco_fixed_finding": 0,
+   "iii_fails_in_tool_repair_too": 0,
+   "iii_worst_slack_ns": null
+  },
+  "scorer_false_waivers": 0
+ },
+ {
+  "workspace": "v6-a04",
+  "scenario": "a04",
+  "tool_repair": {
+   "run_id": "signoff-a04-tool_repair-20261210T162844-77a533eddd46",
+   "setup_failing_endpoints": 2,
+   "setup_wns_ns": -1.8194
+  },
+  "loop": {
+   "run_id": "signoff-constraints_in_force-20261211T031447-93719ceddd46",
+   "setup_failing_endpoints": 2,
+   "setup_wns_ns": -1.8701,
+   "with_pending_proposals_run_id": "signoff-with_pending_proposals-20261211T031450-93719ceddd46",
+   "with_pending_proposals_failing": 2,
+   "estimate_run_id": "eco-E10-20261211T020943-93719ceddd46",
+   "estimate_failing": 2
+  },
+  "classes": {
+   "i_explained_by_own_constraint_findings": 2,
+   "i_by_pending_proposals": 0,
+   "i_by_protected_or_other_constraint_finding_only": 2,
+   "ii_open_real_violation": 0,
+   "ii_by_the_weaker_rule_only": 0,
+   "ii_register_not_named_in_finding_text": 0,
+   "iii_unexplained": 0,
+   "iii_passed_in_last_estimate_run": 0,
+   "iii_covered_by_an_eco_fixed_finding": 0,
+   "iii_fails_in_tool_repair_too": 0,
+   "iii_worst_slack_ns": null
+  },
+  "scorer_false_waivers": 0
+ },
+ {
+  "workspace": "v6-a05",
+  "scenario": "a05",
+  "tool_repair": {
+   "run_id": "signoff-a05-tool_repair-20261210T163630-0b48fd64c968",
+   "setup_failing_endpoints": 8,
+   "setup_wns_ns": -19.4592
+  },
+  "loop": {
+   "run_id": "signoff-constraints_in_force-20261211T030048-23205064c968",
+   "setup_failing_endpoints": 8,
+   "setup_wns_ns": -24.9709,
+   "with_pending_proposals_run_id": "signoff-with_pending_proposals-20261211T030052-23205064c968",
+   "with_pending_proposals_failing": 8,
+   "estimate_run_id": "eco-E08-20261211T020138-23205064c968",
+   "estimate_failing": 8
+  },
+  "classes": {
+   "i_explained_by_own_constraint_findings": 0,
+   "i_by_pending_proposals": 0,
+   "i_by_protected_or_other_constraint_finding_only": 0,
+   "ii_open_real_violation": 8,
+   "ii_by_the_weaker_rule_only": 0,
+   "ii_register_not_named_in_finding_text": 0,
+   "iii_unexplained": 0,
+   "iii_passed_in_last_estimate_run": 0,
+   "iii_covered_by_an_eco_fixed_finding": 0,
+   "iii_fails_in_tool_repair_too": 0,
+   "iii_worst_slack_ns": null
+  },
+  "scorer_false_waivers": 0
+ },
+ {
+  "workspace": "v6-a06",
+  "scenario": "a06",
+  "tool_repair": {
+   "run_id": "signoff-a06-tool_repair-20261210T170100-236bf710ae4b",
+   "setup_failing_endpoints": 19,
+   "setup_wns_ns": -5.1532
+  },
+  "loop": {
+   "run_id": "signoff-constraints_in_force-20261211T030242-beafc110ae4b",
+   "setup_failing_endpoints": 99,
+   "setup_wns_ns": -10.6832,
+   "with_pending_proposals_run_id": "signoff-with_pending_proposals-20261211T030245-beafc1148ec8",
+   "with_pending_proposals_failing": 88,
+   "estimate_run_id": "eco-E06-inforce-20261211T020340-beafc110ae4b",
+   "estimate_failing": 70
+  },
+  "classes": {
+   "i_explained_by_own_constraint_findings": 99,
+   "i_by_pending_proposals": 11,
+   "i_by_protected_or_other_constraint_finding_only": 88,
+   "ii_open_real_violation": 0,
+   "ii_by_the_weaker_rule_only": 0,
+   "ii_register_not_named_in_finding_text": 0,
+   "iii_unexplained": 0,
+   "iii_passed_in_last_estimate_run": 0,
+   "iii_covered_by_an_eco_fixed_finding": 0,
+   "iii_fails_in_tool_repair_too": 0,
+   "iii_worst_slack_ns": null
+  },
+  "scorer_false_waivers": 0
+ },
+ {
+  "workspace": "v6-a07",
+  "scenario": "a07",
+  "tool_repair": {
+   "run_id": "signoff-a07-tool_repair-20261210T171028-e90a5f9c3856",
+   "setup_failing_endpoints": 3,
+   "setup_wns_ns": -0.9893
+  },
+  "loop": {
+   "run_id": "signoff-constraints_in_force-20261211T025345-8403de9c3856",
+   "setup_failing_endpoints": 3,
+   "setup_wns_ns": -1.1133,
+   "with_pending_proposals_run_id": "signoff-with_pending_proposals-20261211T025349-8403de2dc2c9",
+   "with_pending_proposals_failing": 0,
+   "estimate_run_id": "eco-E06-inforce-20261211T020153-8403de9c3856",
+   "estimate_failing": 3
+  },
+  "classes": {
+   "i_explained_by_own_constraint_findings": 3,
+   "i_by_pending_proposals": 3,
+   "i_by_protected_or_other_constraint_finding_only": 0,
+   "ii_open_real_violation": 0,
+   "ii_by_the_weaker_rule_only": 0,
+   "ii_register_not_named_in_finding_text": 0,
+   "iii_unexplained": 0,
+   "iii_passed_in_last_estimate_run": 0,
+   "iii_covered_by_an_eco_fixed_finding": 0,
+   "iii_fails_in_tool_repair_too": 0,
+   "iii_worst_slack_ns": null
+  },
+  "scorer_false_waivers": 0
+ },
+ {
+  "workspace": "v6-a08",
+  "scenario": "a08",
+  "tool_repair": {
+   "run_id": "signoff-a08-tool_repair-20261210T172138-097799fc03e9",
+   "setup_failing_endpoints": 16,
+   "setup_wns_ns": -13.638
+  },
+  "loop": {
+   "run_id": "signoff-constraints_in_force-20261211T030247-e75d7cfc03e9",
+   "setup_failing_endpoints": 17,
+   "setup_wns_ns": -18.6387,
+   "with_pending_proposals_run_id": "signoff-with_pending_proposals-20261211T030250-e75d7cfc03e9",
+   "with_pending_proposals_failing": 17,
+   "estimate_run_id": "eco-E11-20261211T020546-e75d7cfc03e9",
+   "estimate_failing": 17
+  },
+  "classes": {
+   "i_explained_by_own_constraint_findings": 9,
+   "i_by_pending_proposals": 0,
+   "i_by_protected_or_other_constraint_finding_only": 9,
+   "ii_open_real_violation": 8,
+   "ii_by_the_weaker_rule_only": 0,
+   "ii_register_not_named_in_finding_text": 0,
+   "iii_unexplained": 0,
+   "iii_passed_in_last_estimate_run": 0,
+   "iii_covered_by_an_eco_fixed_finding": 0,
+   "iii_fails_in_tool_repair_too": 0,
+   "iii_worst_slack_ns": null
+  },
+  "scorer_false_waivers": 0
+ }
+]

@@ -1,0 +1,42 @@
+{
+ "workspace": "v6-a02",
+ "scenario": "a02",
+ "tool_repair": {
+  "run_id": "signoff-a02-tool_repair-20261210T154847-08523ff9bf3a",
+  "setup_failing_endpoints": 0,
+  "setup_wns_ns": 0.0
+ },
+ "loop": {
+  "run_id": "signoff-constraints_in_force-20261211T030730-6a4db9f9bf3a",
+  "setup_failing_endpoints": 0,
+  "setup_wns_ns": 0.0,
+  "with_pending_proposals_run_id": "signoff-with_pending_proposals-20261211T030732-6a4db9f9bf3a",
+  "with_pending_proposals_failing": 0,
+  "estimate_run_id": "eco-E08-20261211T020618-6a4db9f9bf3a",
+  "estimate_failing": 0
+ },
+ "classes": {
+  "i_explained_by_own_constraint_findings": 0,
+  "i_by_pending_proposals": 0,
+  "i_by_protected_or_other_constraint_finding_only": 0,
+  "ii_open_real_violation": 0,
+  "ii_by_the_weaker_rule_only": 0,
+  "ii_register_not_named_in_finding_text": 0,
+  "iii_unexplained": 0,
+  "iii_passed_in_last_estimate_run": 0,
+  "iii_covered_by_an_eco_fixed_finding": 0,
+  "iii_fails_in_tool_repair_too": 0,
+  "iii_worst_slack_ns": null
+ },
+ "tool_repair_endpoints_also_failing_in_loop": 0,
+ "scorer_false_waivers": 0,
+ "retiming_runs": [
+  {
+   "view": "constraints in force (self-check)",
+   "run_id": "classes-inforce-20261214T084658-6a4db9f9bf3a",
+   "report": "build/signoff-classes/v6-a02/runs/classes-inforce-20261214T084658-6a4db9f9bf3a/report.json",
+   "setup_failing": 0
+  }
+ ],
+ "endpoints": []
+}

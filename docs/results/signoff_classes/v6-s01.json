@@ -1,0 +1,67 @@
+{
+ "workspace": "v6-s01",
+ "scenario": "s01",
+ "tool_repair": {
+  "run_id": "signoff-s01-tool_repair-20261206T173617-dd947c764066",
+  "setup_failing_endpoints": 1,
+  "setup_wns_ns": -2.0336
+ },
+ "loop": {
+  "run_id": "signoff-constraints_in_force-20261210T213943-01cce8764066",
+  "setup_failing_endpoints": 1,
+  "setup_wns_ns": -2.0397,
+  "with_pending_proposals_run_id": "signoff-with_pending_proposals-20261210T213946-01cce8764066",
+  "with_pending_proposals_failing": 1,
+  "estimate_run_id": "eco-E05-20261210T210356-01cce8764066",
+  "estimate_failing": 1
+ },
+ "classes": {
+  "i_explained_by_own_constraint_findings": 1,
+  "i_by_pending_proposals": 0,
+  "i_by_protected_or_other_constraint_finding_only": 1,
+  "ii_open_real_violation": 0,
+  "ii_by_the_weaker_rule_only": 0,
+  "ii_register_not_named_in_finding_text": 0,
+  "iii_unexplained": 0,
+  "iii_passed_in_last_estimate_run": 0,
+  "iii_covered_by_an_eco_fixed_finding": 0,
+  "iii_fails_in_tool_repair_too": 0,
+  "iii_worst_slack_ns": null
+ },
+ "tool_repair_endpoints_also_failing_in_loop": 1,
+ "scorer_false_waivers": 0,
+ "retiming_runs": [
+  {
+   "view": "constraints in force (self-check)",
+   "run_id": "classes-inforce-20261214T084617-01cce8764066",
+   "report": "build/signoff-classes/v6-s01/runs/classes-inforce-20261214T084617-01cce8764066/report.json",
+   "setup_failing": 1
+  },
+  {
+   "view": "constraints of what-if run whatif-add-20261210T210053-91e9fe39fbc2 (cited by F01) + pending proposals",
+   "run_id": "classes-F01-91e9fe39fbc2-20261214T084621-01cce839fbc2",
+   "report": "build/signoff-classes/v6-s01/runs/classes-F01-91e9fe39fbc2-20261214T084621-01cce839fbc2/report.json",
+   "setup_failing": 0,
+   "in_force_failures_that_pass_here": 1
+  }
+ ],
+ "endpoints": [
+  {
+   "endpoint": "cdc_f2s[0]_reg/D",
+   "slack_ns": -2.039678,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -2.047253,
+   "fails_in_tool_repair_too": true,
+   "tool_repair_slack_ns": -2.033592,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-add-20261210T210053-91e9fe39fbc2",
+     "run": "classes-F01-91e9fe39fbc2-20261214T084621-01cce839fbc2"
+    }
+   ]
+  }
+ ]
+}
