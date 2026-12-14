@@ -251,12 +251,16 @@ output can carry the parent's signal name; use the name the netlist shows.
      they are reported, with the SDC line, not fixed. Rule 4 still applies.
    - Run `signoff` again after the ECOs: it confirms the fix (`since_previous_signoff`
      compares pins, failing endpoints and route violations with the previous signoff) and
-     measures the nets the ECOs created. Stop when a signoff shows only pins that no ECO can
-     fix, or when a round did not lower the count. A new route can still bring a few new
-     nets over a limit, and moves timing by a few picoseconds: report what the last
-     signoff shows, do not chase it without end.
+     measures the nets the ECOs created. Stop at the first signoff that shows only pins no
+     ECO can fix: do not make another ECO or run another signoff to confirm it. Stop also
+     when a round did not lower the count. Fix only nets that violate in the signoff, not
+     nets that are merely inside the margin: every ECO changes the route, and a new route
+     can bring a few new nets over a limit and moves timing by a few picoseconds. If the
+     last signoff is worse than the one before, say so and give both; do not chase it
+     without end.
    - Numbers from a signoff are cited with the signoff id and its run id
-     (`constraints_in_force.run_id`). In the `design_rule` finding give the pin count after
+     (`constraints_in_force.run_id`). In a finding, list the signoff ids under
+     `evidence.signoffs` (e.g. `["S01", "S02"]`); signoff run ids do not go in `evidence.runs`. In the `design_rule` finding give the pin count after
      extraction from the last signoff, and say which pins remain and why.
 8. **Record the remaining findings** (one per distinct cause) and run `report`. If the
    report lists ECOs under `conditional_on_human_confirmation`, say so in your answer.
@@ -307,7 +311,7 @@ Finding file:
  "subject": "the registers, ports, clocks or SDC line this is about, by name",
  "clusters": ["S01"],
  "explanation": "what is wrong, why this class, numbers with run ids",
- "evidence": {"runs": ["<run id>"], "proofs": ["V01"], "eco": ["E01"], "proposals": ["P01"]}}
+ "evidence": {"runs": ["<run id>"], "proofs": ["V01"], "eco": ["E01"], "proposals": ["P01"], "signoffs": ["S01"]}}
 ```
 Allowed dispositions: `constraint_bug` → `proposed_sdc`; `constraint_bug_protected` →
 `reported_protected`; `unjustified_exception` → `reported`; `real_violation` →

@@ -240,7 +240,7 @@ driving cells, loads, clock groups, `set_case_analysis`, `set_disable_timing`.
 They cannot be proposed. Suspected errors are recorded as findings.
 
 ## Findings ledger (`src/sta_loop/ledger.py`)
-Every finding cites run ids of its workspace. `constraint_bug` needs a proposal (so a
+Every finding cites run ids of its workspace. A signoff is cited by its id under `evidence.signoffs` (its runs are kept in the signoff record, not among the workspace runs). `constraint_bug` needs a proposal (so a
 proof); `eco_fixed` / `eco_partial` need an accepted ECO. A real violation that is still
 open is recorded as `eco_rejected` or `eco_not_attempted`, never as fixed: the entry names
 the failing endpoints of a cited run, and the ledger checks that they fail there and still

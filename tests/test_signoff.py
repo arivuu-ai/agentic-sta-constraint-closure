@@ -161,3 +161,27 @@ def test_opensta_sees_a_per_net_factor_on_that_net_only():
     a, b = plain["corners"]["ss"], cal["corners"]["ss"]
     assert a["drv"] == b["drv"] | {"detail": a["drv"]["detail"]} and a["setup"] == b["setup"]       # plain estimate and timing untouched
     assert b["drv_guard"]["per_net_scale"]["nets"] == 1 and "signoff S01" in b["drv_guard"]["view"] and "per_net_scale" not in a["drv_guard"]
+
+
+def test_a_finding_cites_a_signoff_by_id_and_not_by_its_run_ids():
+    from sta_loop import ledger
+    st = {"runs": [{"run_id": "r1"}], "proofs": [], "eco": [], "proposals": [], "signoffs": [{"id": "S01"}], "findings": []}
+    f = {"class": "design_rule", "disposition": "reported", "title": "t", "subject": "s", "clusters": [], "explanation": "e",
+         "evidence": {"runs": ["signoff-constraints_in_force-20260101T000000-aaaaaabbbbbb"]}}
+    with pytest.raises(ledger.LedgerError, match="evidence.signoffs"):
+        ledger._check(st, f)
+    f["evidence"] = {"runs": ["r1"], "signoffs": ["S02"]}
+    with pytest.raises(ledger.LedgerError, match="unknown ids"):
+        ledger._check(st, f)
+
+
+def test_audit_does_not_count_an_agents_own_saved_output(tmp_path):
+    from bench import audit
+    p = ".claude/projects/x/sess/tool-results/abc123.txt"
+    lines = [{"type": "user", "message": {"content": [{"type": "tool_result", "content": f"output saved to /home/u/{p}"}]}},
+             {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Bash", "input": {"command": f"cat /home/u/{p}"}}]}},
+             {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Bash", "input": {"command": "cat /home/u/.claude/projects/x/sess/tool-results/other.txt"}}]}}]
+    t = tmp_path / "t.jsonl"
+    t.write_text("\n".join(json.dumps(x) for x in lines))
+    r = audit.audit(t, "a00", "w")
+    assert r["own_saved_output_reads"] == 1 and r["violations"] == 1

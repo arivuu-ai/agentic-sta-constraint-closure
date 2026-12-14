@@ -84,7 +84,7 @@ def _open_violation(st: dict, f: dict, ev: dict, disp: str) -> dict:
 
 
 FIELDS = ("class", "disposition", "title", "subject", "clusters", "explanation", "evidence", "violation", "no_eco_reason")
-EVIDENCE = ("runs", "proofs", "eco", "proposals")
+EVIDENCE = ("runs", "proofs", "eco", "proposals", "signoffs")
 
 
 def _check(st: dict, f: dict) -> dict:
@@ -106,9 +106,13 @@ def _check(st: dict, f: dict) -> dict:
         raise LedgerError(f"evidence must be an object with lists of ids under {list(EVIDENCE)}")
     ev = {k: list(evidence.get(k, [])) for k in EVIDENCE}
     known = {"runs": {r["run_id"] for r in st["runs"]}, "proofs": {p["id"] for p in st["proofs"]},
-             "eco": {e["id"] for e in st["eco"]}, "proposals": {p["id"] for p in st["proposals"]}}
+             "eco": {e["id"] for e in st["eco"]}, "proposals": {p["id"] for p in st["proposals"]},
+             "signoffs": {s["id"] for s in st.get("signoffs", [])}}
     for k, ids in ev.items():
         bad = [i for i in ids if i not in known[k]]
+        if bad and k == "runs" and any(str(i).startswith("signoff-") and "-calibrated-" not in str(i) for i in bad):
+            raise LedgerError(f"evidence.runs cites {bad}: the runs of a signoff are kept in its own record, not among the workspace runs. "
+                              f"Cite the signoff by its id under evidence.signoffs (known: {sorted(known['signoffs'])}) and give the run id in the text")
         if bad:
             raise LedgerError(f"evidence.{k} cites unknown ids {bad}; evidence must come from this workspace")
     if not ev["runs"]:
