@@ -16,7 +16,7 @@ scorecard, and the `sta-triage` skill.
 Also built: hold-fixing ECO (`hold_delay`), a signoff check (`sta-loop signoff`:
 detailed route + extracted parasitics, re-timed), a two-pass tool-repair baseline
 (setup corner, then hold corner), a second design (`designs/aes`, top `crypt_top`),
-a transcript audit (`bench/audit.py`).
+a transcript audit (`bench/audit.py`), a hold routing margin (`run.HOLD_ROUTE_MARGIN_NS`).
 Not built: ECO inside the detailed-routed design, a persistent STA session (measured: it would save at most
 0.4 s per corner of a 1.1 s run; see `src/sta_loop/opensta.py`).
 Known limits (measured, see `docs/results/`): the gates use global-route parasitics; design
@@ -65,11 +65,14 @@ discarded and the workspace is unchanged:
 2. Setup not worse at ss: no passing endpoint may start failing. An endpoint
    that was already failing may slip by at most 10 ps per patch (re-route
    noise), drawn from a budget of 30 ps per workspace; once spent, strict.
-3. Something improves: setup WNS/TNS, hold WNS/TNS, or the design-rule pin count
-   (counted in the guard-band view).
+3. Something improves: setup WNS/TNS, hold WNS/TNS, hold below the routing margin
+   (worst slack or total shortfall), or the design-rule pin count (counted in the
+   guard-band view).
 4. No new hold-violating endpoint and hold WNS not worse at ff. No
    tolerance: a hold failure does not depend on the clock period, so it
-   cannot be recovered by running slower.
+   cannot be recovered by running slower. This must hold twice: with zero as the
+   required hold slack and with the hold routing margin as the required slack (no
+   endpoint that had the margin may lose it; the worst endpoint below it may not get worse).
 5. No net that was clean violates max slew / max capacitance, and the total
    number of violating pins does not rise. (New buffer inputs on a net that
    already violated count in the total, not as a new violation.) This must hold
@@ -92,6 +95,16 @@ no budget cost). ECO re-routes incrementally so untouched nets keep their parasi
   numbers untouched). `drv` lists the guard-band violators; every run report,
   headline and ECO record keeps the plain-estimate counts beside them and names
   the view. `sta-loop signoff` is the check against extracted parasitics.
+- Hold routing margin (`run.HOLD_ROUTE_MARGIN_NS`, one constant): hold slack measured on the
+  global-route estimate drops by up to a few tens of picoseconds after detailed route and
+  extraction, so an endpoint that passes by less is expected to fail there. Every workspace
+  run also lists the endpoints with less hold slack than the margin (same OpenSTA run, same
+  constraints, slack reported against zero). They appear in `status`, the headline
+  (`hold_margin`), `clusters` (hold clusters include them), gate 4 (`routing_margin`), the
+  rejection account (view "hold routing margin") and the report (`open.hold_below_routing_margin`);
+  the ledger counts them as open for hold. An accepted ECO lists what it leaves below the
+  margin (`hold_below_routing_margin_after`). It only adds checks: the hold numbers against
+  zero and their gate are unchanged. `sta-loop signoff` is the check against extraction.
 - Gate view: the gates are measured with pending proof-backed proposals
   applied (analysis only), so a path proven to be a constraint bug cannot
   block a real fix. The record also keeps timing under the constraints in force.

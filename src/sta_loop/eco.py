@@ -132,6 +132,24 @@ def _guard_drv(pre: dict, post: dict, nl0: N.Netlist, nl1: N.Netlist) -> dict | 
             "newly_violating_nets": new[:20], "newly_violating_net_count": len(new), "_new": new}
 
 
+def _hold_margin(pre: dict, post: dict) -> dict | None:
+    """Gate 4 again with the routing margin (run.HOLD_ROUTE_MARGIN_NS) as the required hold slack, when both runs
+    carry it: no endpoint that had the margin may lose it, and the worst endpoint below it may not get worse."""
+    low = [R.below_hold_margin(r) if isinstance(r.get("corners"), dict) else None for r in (pre, post)]
+    if None in low:
+        return None
+    hm = post["corners"][HOLD_CORNER]["hold_margin"]
+    m = hm["required_slack_ns"]
+    s0, s1 = ({p["endpoint"]: p["slack_ns"] for p in rows} for rows in low)
+    new = sorted(set(s1) - set(s0), key=lambda e: s1[e])
+    worst = [min(list(s.values()) + [m]) for s in (s0, s1)]
+    short = [round(sum(m - v for v in s.values()), 6) for s in (s0, s1)]
+    return {"view": hm["view"], "required_slack_ns": m, "pass": not new and worst[1] >= worst[0] - EPS,
+            "endpoints_below_margin": [len(s0), len(s1)], "worst_slack_ns": worst, "total_shortfall_ns": short,
+            "newly_below_margin": new[:20], "newly_below_margin_count": len(new),
+            "_better": worst[1] > worst[0] + EPS or short[1] < short[0] - EPS}
+
+
 def gate(pre: dict, post: dict, equivalent: bool, ops_log: list[str], nl0: N.Netlist, nl1: N.Netlist, tol: float = 0.0) -> dict:
     a, b = pre["corners"], post["corners"]
     s0, s1 = a[SETUP_CORNER]["setup"], b[SETUP_CORNER]["setup"]
@@ -152,6 +170,9 @@ def gate(pre: dict, post: dict, equivalent: bool, ops_log: list[str], nl0: N.Net
     gb = _guard_drv(pre, post, nl0, nl1)
     drv_better = len(d1) < len(d0) if gb is None else gb["violating_pins"][1] < gb["violating_pins"][0]
     all_new = sorted(set(new_nets) | set(gb.pop("_new") if gb else []))
+    # Hold is enforced twice as well: against zero (as before) and against the routing margin.
+    hm = _hold_margin(pre, post)
+    hold_better = bool(hm and hm.pop("_better"))
     failed_ops = [ln for ln in ops_log if ln.startswith("FAIL")]
     gates = {
         "ops_all_applied": {"pass": not failed_ops, "failed": failed_ops},
@@ -163,12 +184,17 @@ def gate(pre: dict, post: dict, equivalent: bool, ops_log: list[str], nl0: N.Net
                             "wns_ns": [s0["wns_ns"], s1["wns_ns"]], "tns_ns": [s0["tns_ns"], s1["tns_ns"]],
                             "failing_endpoints": [s0["failing_endpoints"], s1["failing_endpoints"]], "corner": SETUP_CORNER},
         "something_improves": {"pass": s1["wns_ns"] > s0["wns_ns"] + EPS or s1["tns_ns"] > s0["tns_ns"] + EPS or drv_better
-                               or h1["wns_ns"] > h0["wns_ns"] + EPS or h1["tns_ns"] > h0["tns_ns"] + EPS,
-                               "note": "setup WNS, setup TNS, hold WNS, hold TNS or the number of design-rule pins must improve",
+                               or h1["wns_ns"] > h0["wns_ns"] + EPS or h1["tns_ns"] > h0["tns_ns"] + EPS or hold_better,
+                               "note": "setup WNS, setup TNS, hold WNS, hold TNS, hold below the routing margin (worst slack or total "
+                                       "shortfall) or the number of design-rule pins must improve",
                                "design_rule_pins_counted_in": gb["view"] if gb else "global-route estimate"},
-        "hold_not_worse": {"pass": not (hold1 - hold0) and h1["wns_ns"] >= h0["wns_ns"] - EPS,
+        "hold_not_worse": {"pass": not (hold1 - hold0) and h1["wns_ns"] >= h0["wns_ns"] - EPS and (hm is None or hm["pass"]),
                            "wns_ns": [h0["wns_ns"], h1["wns_ns"]], "tns_ns": [h0["tns_ns"], h1["tns_ns"]],
-                           "failing_endpoints": [h0["failing_endpoints"], h1["failing_endpoints"]], "new_violating_endpoints": sorted(hold1 - hold0)[:20], "corner": HOLD_CORNER},
+                           "failing_endpoints": [h0["failing_endpoints"], h1["failing_endpoints"]], "new_violating_endpoints": sorted(hold1 - hold0)[:20], "corner": HOLD_CORNER,
+                           "routing_margin": hm,
+                           "note": "no new failing endpoint and the worst slack not worse, tested twice: with zero as the required hold slack "
+                                   "(wns_ns, tns_ns, failing_endpoints) and with the routing margin as the required slack (routing_margin: "
+                                   "margin for detailed route); both must pass. No tolerance in either"},
         "no_new_design_rule_violations": {
             "pass": not new_nets and len(d1) <= len(d0) and (gb is None or gb["pass"]),
             "violating_pins": [len(d0), len(d1)], "violating_nets": [len(n0), len(n1)],
@@ -325,6 +351,15 @@ def apply(ws, st: dict, ops: list[dict], reason: str, auto_trim: bool = True) ->
            "setup_tolerance": {"used_before_ns": st.get("setup_tolerance_used_ns", 0.0), "budget_ns": SETUP_TOL_BUDGET_NS},
            "area_um2": [ph["area_before"]["area_um2"], ph["area_after"]["area_um2"]], "pnr_log": ph["log"],
            "time": time.strftime("%Y-%m-%dT%H:%M:%S")}
+    low = R.below_hold_margin(post_gate) if g["accepted"] else None
+    if low is not None:   # what an accepted patch leaves below the routing margin: a hold fix is finished only when this is empty
+        pins = {o["pin"] for o in ops if o.get("op") == "hold_delay"}
+        rec["hold_below_routing_margin_after"] = {
+            "required_slack_ns": R.HOLD_ROUTE_MARGIN_NS, "run_id": post_gate["run_id"], "endpoints": len(low),
+            "of_which_failing": sum(1 for p in low if p["slack_ns"] < 0),
+            "delayed_by_this_patch_and_still_below": [{"endpoint": p["endpoint"], "slack_ns": p["slack_ns"]} for p in low if p["endpoint"] in pins][:40],
+            "note": "endpoints with less hold slack than the routing margin in the gate view after this patch; they are expected to "
+                    "fail hold after detailed route. `clusters` lists them"}
     st["eco"].append(rec)
     rec["budget"] = B.budget(st["eco"])
     # Layout databases and parasitics are large; keep them only for the design the workspace now points at.

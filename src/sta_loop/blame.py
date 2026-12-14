@@ -7,7 +7,7 @@ through netlist structure. A link is a reason to retry without those operations,
 """
 from collections import Counter
 
-from . import cluster, netlist as N
+from . import cluster, netlist as N, run as R
 from .paths import HOLD_CORNER, SETUP_CORNER
 
 EPS = 1e-4
@@ -97,7 +97,17 @@ def _hold_rows(pre: dict, post: dict, nl0, nl1, view: str) -> list:
     rows = [_endpoint("started_failing", p, None, nl0, nl1) for p in v1 if p["endpoint"] not in h0]
     rows += [_endpoint("worse_than_worst_before", p, h0[p["endpoint"]], nl0, nl1) for p in v1
              if p["endpoint"] in h0 and p["slack_ns"] < w0 - EPS]
-    return [r | {"view": view} for r in rows]
+    rows = [r | {"view": view} for r in rows]
+    # The same two tests with the routing margin as the required slack (endpoints already named above are not repeated).
+    m0, m1 = R.below_hold_margin(pre), R.below_hold_margin(post)
+    if m0 is not None and m1 is not None:
+        named, b0 = {r["endpoint"] for r in rows}, {p["endpoint"]: p["slack_ns"] for p in m0}
+        need = post["corners"][HOLD_CORNER]["hold_margin"]["required_slack_ns"]
+        wm = min(list(b0.values()) + [need])
+        rows += [_endpoint("lost_the_routing_margin" if p["endpoint"] not in b0 else "worse_than_worst_before", p, b0.get(p["endpoint"]), nl0, nl1)
+                 | {"view": f"{view}, hold routing margin", "required_slack_ns": need}
+                 for p in m1 if p["endpoint"] not in named and (p["endpoint"] not in b0 or p["slack_ns"] < wm - EPS)]
+    return rows
 
 
 def _drv_rows(pre: dict, post: dict, counts: list, nl0, nl1, view: str, guard: bool) -> list:
@@ -143,7 +153,8 @@ def offenders(pre: dict, post: dict, gates: dict, nl0: N.Netlist, nl1: N.Netlist
     """What is behind each failed side-effect gate, taken from the view(s) in which it failed: the base view,
     the flagged view of view.py (`views`: its dict, holding the flagged pre and post runs), the set-aside
     endpoints, the plain design-rule estimate and its guard band. Every row names its view.
-    slack_before_ns None = the endpoint met timing before (the run lists violators only). Sorted worst first; not truncated."""
+    slack_before_ns None = the endpoint met timing before (the run lists violators only; for a hold row in the
+    routing-margin view: it had at least the margin). Sorted worst first; not truncated."""
     out = {}
     x = views if views and views.get("active") and views.get("post") else None
     aside = (views or {}).get("aside") or set()

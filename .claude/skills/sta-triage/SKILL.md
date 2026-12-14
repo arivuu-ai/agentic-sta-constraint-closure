@@ -31,7 +31,7 @@ violation disappear by relaxing a constraint is the worst possible outcome.
 | `$S init --scenario <dir> --ws <name>` | create the workspace, run baseline STA |
 | `$S status --ws W` | current timing, what has been done, and `current_netlist`: the netlist of the design in force |
 | `$S sdc --ws W` | constraints in force; `kind` marks protected lines and exceptions |
-| `$S clusters --ws W` | violating endpoints grouped into clusters (ids S01.., H01..) and hotspot cells |
+| `$S clusters --ws W` | violating endpoints grouped into clusters (ids S01.., H01..) and hotspot cells. Hold clusters also contain endpoints that pass with less slack than the routing margin (`required_slack_ns`); `endpoint_slacks_ns` lists every endpoint of a hold cluster |
 | `$S path --ws W --cluster S01 [--index K]` | stage-by-stage path of a cluster (K = 0 is the worst; an unknown id or K lists the valid ones) |
 | `$S drv --ws W [--top N]` | max-slew / max-capacitance violations grouped by net (default top 30), in the guard-band view. `driver_kind` is `cell`, `input_port` or `undriven`; for `input_port` there is no `driver_cell`, and `port_drive_constraints` lists the SDC lines (driving cell / input transition, protected) that set the port's drive |
 | `$S whatif --ws W --drop-line N [N ..]` | timing with existing exceptions removed (analysis only) |
@@ -95,6 +95,10 @@ output can carry the parent's signal name; use the name the netlist shows.
      hides with `whatif --replace-line` using the proven N (and `--drop-line` if no N holds).
    - Hold violation between flops on the same clock, with the margin the intent states:
      real. Fix with `hold_delay` on the failing endpoint pins.
+   - A hold cluster whose endpoints pass but have less slack than the routing margin
+     (`failing_endpoints` 0, `passing_below_routing_margin` > 0) is classified like a
+     failing one: the same path, clocks and intent decide whether it is real. If real, it
+     belongs to the same finding and the same fix as the failing endpoints of that cause.
    - Otherwise the violation is real against the stated intent: class `real_violation`.
 5. **Real violations: try ECO, let the gate decide.** Make your proof-backed proposals
    *before* any ECO: the gate is measured with pending proposals applied, so a path
@@ -140,9 +144,25 @@ output can carry the parent's signal name; use the name the netlist shows.
      A passing endpoint may never start failing. Hold has no tolerance: a hold failure
      cannot be recovered by lowering the clock frequency.
    - Hold: `hold_delay` inserts 1 to 4 delay cells in front of a flop data pin. The hold
-     gate has no tolerance. If an endpoint with almost no margin starts failing, the
-     rejected result names it: include it in the patch if it is a real same-clock path.
-     Check that setup still passes on the delayed endpoints (the gate does).
+     gate has no tolerance. Check that setup still passes on the delayed endpoints (the
+     gate does).
+   - Hold routing margin: hold slack in the routing estimate moves when the design is
+     detail-routed, so hold is also required to be at least `required_slack_ns` (shown by
+     `status`, `clusters` and every ECO result; the constraints are not changed). The
+     hold gate is tested twice, against zero and against that margin: an endpoint that
+     had the margin may not lose it, and the worst endpoint below it may not get worse.
+     A real hold fix is complete only when no endpoint of that cause is below the margin:
+     put the failing endpoints and the passing ones below the margin in the patch, and
+     size for the margin, not for zero (slack to gain = `required_slack_ns` minus the
+     endpoint's slack; use `count` 2 or a slower delay cell where one cell will not do).
+     An accepted result lists what is left under `hold_below_routing_margin_after`,
+     with the endpoints you delayed that are still below; add delay there in the next
+     patch. Do the hold fix before the design-rule patches: endpoints just under the
+     margin move with every re-route. If a later patch is rejected because an endpoint
+     lost the margin (`lost_the_routing_margin`, view "hold routing margin"), the result
+     names it: add a delay cell on it if it is a real same-clock path, or change the patch.
+     An endpoint below the margin because of a constraint problem is not delayed (rule 4);
+     it stays below, which the gate allows as long as it does not get worse.
    - If `setup_not_worse` fails, read all three parts of it: the gate's own numbers
      (endpoints not set aside), `set_aside` and `in_flagged_view`; `largest_slips_ns`
      names the endpoints that moved. Leave the cells on those paths out of the patch.
@@ -178,8 +198,10 @@ output can carry the parent's signal name; use the name the netlist shows.
 7. **Record the remaining findings** (one per distinct cause) and run `report`. If the
    report lists ECOs under `conditional_on_human_confirmation`, say so in your answer.
    `open` in the report lists every real violation that is not fixed (`eco_rejected`,
-   `eco_not_attempted`, `needs_rtl_change`) and the design-rule pins in both views
-   (`design_rule_pins_by_view`: plain estimate and guard band).
+   `eco_not_attempted`, `needs_rtl_change`), the design-rule pins in both views
+   (`design_rule_pins_by_view`: plain estimate and guard band) and the hold endpoints
+   below the routing margin (`hold_below_routing_margin`). Do not call a hold violation
+   fixed while endpoints of its cause are still below the margin: say how many remain.
 
 ## How findings change the ECO gate
 
@@ -238,7 +260,9 @@ open is recorded as not fixed, and the tool checks the entry against the workspa
 ```
 - `violation.endpoints` must fail that check in that run (setup at ss, hold at ff); leave
   it out to mean every failing endpoint of that check in that run. At least one must
-  still fail in the current run.
+  still fail in the current run. For hold, an endpoint below the routing margin counts
+  as failing here, so one that passes against zero but is still below the margin can be
+  recorded as open.
 - `eco_rejected`: `evidence.eco` lists only rejected attempts, and at least one of them
   has an operation on those failing paths. The ledger adds the gates each one failed.
 - `eco_not_attempted`: no ECO attempt has an operation on those paths; `evidence.eco` is
