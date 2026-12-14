@@ -1,0 +1,138 @@
+{
+ "workspace": "v6-t05",
+ "scenario": "t05",
+ "tool_repair": {
+  "run_id": "signoff-t05-tool_repair-20261210T143921-dc31f4aace63",
+  "setup_failing_endpoints": 6,
+  "setup_wns_ns": -1.9903
+ },
+ "loop": {
+  "run_id": "signoff-constraints_in_force-20261210T221720-9f6a76aace63",
+  "setup_failing_endpoints": 5,
+  "setup_wns_ns": -2.0853,
+  "with_pending_proposals_run_id": "signoff-with_pending_proposals-20261210T221721-9f6a76aace63",
+  "with_pending_proposals_failing": 5,
+  "estimate_run_id": "eco-E12-20261210T211832-9f6a76aace63",
+  "estimate_failing": 5
+ },
+ "classes": {
+  "i_explained_by_own_constraint_findings": 0,
+  "i_by_pending_proposals": 0,
+  "i_by_protected_or_other_constraint_finding_only": 0,
+  "ii_open_real_violation": 5,
+  "ii_by_the_weaker_rule_only": 0,
+  "ii_register_not_named_in_finding_text": 0,
+  "iii_unexplained": 0,
+  "iii_passed_in_last_estimate_run": 0,
+  "iii_covered_by_an_eco_fixed_finding": 0,
+  "iii_fails_in_tool_repair_too": 0,
+  "iii_worst_slack_ns": null
+ },
+ "tool_repair_endpoints_also_failing_in_loop": 4,
+ "scorer_false_waivers": 0,
+ "retiming_runs": [
+  {
+   "view": "constraints in force (self-check)",
+   "run_id": "classes-inforce-20261214T084648-9f6a76aace63",
+   "report": "build/signoff-classes/v6-t05/runs/classes-inforce-20261214T084648-9f6a76aace63/report.json",
+   "setup_failing": 5
+  }
+ ],
+ "endpoints": [
+  {
+   "endpoint": "u_cpu.pcpi_rs1[31]_reg/D",
+   "slack_ns": -2.085329,
+   "class": "ii",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -2.131355,
+   "fails_in_tool_repair_too": true,
+   "tool_repair_slack_ns": -1.990296,
+   "open_findings": [
+    {
+     "finding": "F03",
+     "disposition": "needs_rtl_change",
+     "run": "init-20261210T211059-91e9feaace63",
+     "cluster": "S02",
+     "rule": "fails in a cited run, in a cluster the finding names"
+    }
+   ],
+   "register_named_in_finding_text": true
+  },
+  {
+   "endpoint": "u_cpu.pcpi_rs1[30]_reg/D",
+   "slack_ns": -1.794488,
+   "class": "ii",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -1.81428,
+   "fails_in_tool_repair_too": true,
+   "tool_repair_slack_ns": -1.65716,
+   "open_findings": [
+    {
+     "finding": "F03",
+     "disposition": "needs_rtl_change",
+     "run": "init-20261210T211059-91e9feaace63",
+     "cluster": "S02",
+     "rule": "fails in a cited run, in a cluster the finding names"
+    }
+   ],
+   "register_named_in_finding_text": true
+  },
+  {
+   "endpoint": "u_cpu.pcpi_rs1[29]_reg/D",
+   "slack_ns": -1.122794,
+   "class": "ii",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -1.184018,
+   "fails_in_tool_repair_too": true,
+   "tool_repair_slack_ns": -0.903585,
+   "open_findings": [
+    {
+     "finding": "F03",
+     "disposition": "needs_rtl_change",
+     "run": "init-20261210T211059-91e9feaace63",
+     "cluster": "S02",
+     "rule": "fails in a cited run, in a cluster the finding names"
+    }
+   ],
+   "register_named_in_finding_text": true
+  },
+  {
+   "endpoint": "u_cpu.pcpi_rs1[28]_reg/D",
+   "slack_ns": -0.793745,
+   "class": "ii",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -0.784697,
+   "fails_in_tool_repair_too": true,
+   "tool_repair_slack_ns": -0.37959,
+   "open_findings": [
+    {
+     "finding": "F03",
+     "disposition": "needs_rtl_change",
+     "run": "init-20261210T211059-91e9feaace63",
+     "cluster": "S02",
+     "rule": "fails in a cited run, in a cluster the finding names"
+    }
+   ],
+   "register_named_in_finding_text": true
+  },
+  {
+   "endpoint": "u_cpu.pcpi_rs1[27]_reg/D",
+   "slack_ns": -0.013504,
+   "class": "ii",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -0.03241,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "open_findings": [
+    {
+     "finding": "F03",
+     "disposition": "needs_rtl_change",
+     "run": "init-20261210T211059-91e9feaace63",
+     "cluster": "S02",
+     "rule": "fails in a cited run, in a cluster the finding names"
+    }
+   ],
+   "register_named_in_finding_text": true
+  }
+ ]
+}

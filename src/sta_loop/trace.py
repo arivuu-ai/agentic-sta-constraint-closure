@@ -181,6 +181,8 @@ def _finding(f):
     return ("find", f"Finding {E(f['id'])}: {E(f.get('title', ''))}",
             f"<span class='pill'>{E(CLASS.get(f['class'], f['class']))}</span> <span class='meta'>{E(DISP.get(f['disposition'], f['disposition']))}</span>",
             f"<p class='meta'>{E(f.get('subject', ''))}</p><p>{E(f.get('explanation', ''))}</p>" + opened
+            + (f"<p class='meta'>Amended {E(f['amended'])} (revision {f.get('revision')}; changed: {E(', '.join(f.get('amended_fields', [])))}): "
+               f"{E(f.get('amend_reason', ''))}. Shown as amended; earlier versions are kept in the ledger.</p>" if f.get("amended") else "")
             + (f"<p class='run'>evidence: {cites}</p>" if cites else "") + (f"<p class='run'>runs: {E(runs)}</p>" if runs else ""))
 
 

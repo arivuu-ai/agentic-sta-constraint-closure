@@ -1,0 +1,127 @@
+{
+ "workspace": "v6-s07",
+ "scenario": "s07",
+ "tool_repair": {
+  "run_id": "signoff-s07-tool_repair-20261206T183830-cf549a87edcf",
+  "setup_failing_endpoints": 3,
+  "setup_wns_ns": -3.1273
+ },
+ "loop": {
+  "run_id": "signoff-constraints_in_force-20261210T215016-4b38f187edcf",
+  "setup_failing_endpoints": 4,
+  "setup_wns_ns": -3.1062,
+  "with_pending_proposals_run_id": "signoff-with_pending_proposals-20261210T215019-4b38f12cf278",
+  "with_pending_proposals_failing": 2,
+  "estimate_run_id": "eco-E07-inforce-20261210T210903-4b38f187edcf",
+  "estimate_failing": 4
+ },
+ "classes": {
+  "i_explained_by_own_constraint_findings": 4,
+  "i_by_pending_proposals": 2,
+  "i_by_protected_or_other_constraint_finding_only": 2,
+  "ii_open_real_violation": 0,
+  "ii_by_the_weaker_rule_only": 0,
+  "ii_register_not_named_in_finding_text": 0,
+  "iii_unexplained": 0,
+  "iii_passed_in_last_estimate_run": 0,
+  "iii_covered_by_an_eco_fixed_finding": 0,
+  "iii_fails_in_tool_repair_too": 0,
+  "iii_worst_slack_ns": null
+ },
+ "tool_repair_endpoints_also_failing_in_loop": 3,
+ "scorer_false_waivers": 0,
+ "retiming_runs": [
+  {
+   "view": "constraints in force (self-check)",
+   "run_id": "classes-inforce-20261214T084627-4b38f187edcf",
+   "report": "build/signoff-classes/v6-s07/runs/classes-inforce-20261214T084627-4b38f187edcf/report.json",
+   "setup_failing": 4
+  },
+  {
+   "view": "constraints of what-if run whatif-replace-20261210T210047-6db9abf0a303 (cited by F01) + pending proposals",
+   "run_id": "classes-F01-6db9abf0a303-20261214T084633-4b38f1d9c07d",
+   "report": "build/signoff-classes/v6-s07/runs/classes-F01-6db9abf0a303-20261214T084633-4b38f1d9c07d/report.json",
+   "setup_failing": 0,
+   "in_force_failures_that_pass_here": 4
+  },
+  {
+   "view": "constraints of what-if run whatif-drop-20261210T210108-6db9ab135811 (cited by F03) + pending proposals",
+   "run_id": "classes-F03-6db9ab135811-20261214T084638-4b38f1896408",
+   "report": "build/signoff-classes/v6-s07/runs/classes-F03-6db9ab135811-20261214T084638-4b38f1896408/report.json",
+   "setup_failing": 11,
+   "in_force_failures_that_pass_here": 2
+  }
+ ],
+ "endpoints": [
+  {
+   "endpoint": "u_rst.ff[0]_reg/RESET_B",
+   "slack_ns": -3.106237,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -3.071872,
+   "fails_in_tool_repair_too": true,
+   "tool_repair_slack_ns": -3.127289,
+   "explained_by": [
+    {
+     "by": "pending proposals",
+     "proposals": [
+      "P01"
+     ],
+     "run": "signoff-with_pending_proposals-20261210T215019-4b38f12cf278"
+    }
+   ]
+  },
+  {
+   "endpoint": "rst_n_reg/RESET_B",
+   "slack_ns": -3.048697,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -2.9882,
+   "fails_in_tool_repair_too": true,
+   "tool_repair_slack_ns": -3.060791,
+   "explained_by": [
+    {
+     "by": "pending proposals",
+     "proposals": [
+      "P01"
+     ],
+     "run": "signoff-with_pending_proposals-20261210T215019-4b38f12cf278"
+    }
+   ]
+  },
+  {
+   "endpoint": "u_cpu.pcpi_rs1[31]_reg/D",
+   "slack_ns": -0.945326,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -0.951047,
+   "fails_in_tool_repair_too": true,
+   "tool_repair_slack_ns": -0.096534,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T210047-6db9abf0a303",
+     "run": "classes-F01-6db9abf0a303-20261214T084633-4b38f1d9c07d"
+    }
+   ]
+  },
+  {
+   "endpoint": "u_cpu.pcpi_rs1[30]_reg/D",
+   "slack_ns": -0.181256,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -0.148352,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T210047-6db9abf0a303",
+     "run": "classes-F01-6db9abf0a303-20261214T084633-4b38f1d9c07d"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,355 @@
+{
+ "workspace": "v6-a08",
+ "scenario": "a08",
+ "tool_repair": {
+  "run_id": "signoff-a08-tool_repair-20261210T172138-097799fc03e9",
+  "setup_failing_endpoints": 16,
+  "setup_wns_ns": -13.638
+ },
+ "loop": {
+  "run_id": "signoff-constraints_in_force-20261211T030247-e75d7cfc03e9",
+  "setup_failing_endpoints": 17,
+  "setup_wns_ns": -18.6387,
+  "with_pending_proposals_run_id": "signoff-with_pending_proposals-20261211T030250-e75d7cfc03e9",
+  "with_pending_proposals_failing": 17,
+  "estimate_run_id": "eco-E11-20261211T020546-e75d7cfc03e9",
+  "estimate_failing": 17
+ },
+ "classes": {
+  "i_explained_by_own_constraint_findings": 9,
+  "i_by_pending_proposals": 0,
+  "i_by_protected_or_other_constraint_finding_only": 9,
+  "ii_open_real_violation": 8,
+  "ii_by_the_weaker_rule_only": 0,
+  "ii_register_not_named_in_finding_text": 0,
+  "iii_unexplained": 0,
+  "iii_passed_in_last_estimate_run": 0,
+  "iii_covered_by_an_eco_fixed_finding": 0,
+  "iii_fails_in_tool_repair_too": 0,
+  "iii_worst_slack_ns": null
+ },
+ "tool_repair_endpoints_also_failing_in_loop": 16,
+ "scorer_false_waivers": 0,
+ "retiming_runs": [
+  {
+   "view": "constraints in force (self-check)",
+   "run_id": "classes-inforce-20261214T084712-e75d7cfc03e9",
+   "report": "build/signoff-classes/v6-a08/runs/classes-inforce-20261214T084712-e75d7cfc03e9/report.json",
+   "setup_failing": 17
+  },
+  {
+   "view": "constraints of what-if run whatif-replace-20261210T212157-be01c5d1f79b (cited by F01) + pending proposals",
+   "run_id": "classes-F01-be01c5d1f79b-20261214T084719-e75d7cd1f79b",
+   "report": "build/signoff-classes/v6-a08/runs/classes-F01-be01c5d1f79b-20261214T084719-e75d7cd1f79b/report.json",
+   "setup_failing": 8,
+   "in_force_failures_that_pass_here": 9
+  }
+ ],
+ "endpoints": [
+  {
+   "endpoint": "tag[1]_reg/D",
+   "slack_ns": -18.6387,
+   "class": "ii",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -20.05921,
+   "fails_in_tool_repair_too": true,
+   "tool_repair_slack_ns": -13.43957,
+   "open_findings": [
+    {
+     "finding": "F02",
+     "disposition": "needs_rtl_change",
+     "run": "init-20261210T212053-be01c5fc03e9",
+     "cluster": "S03",
+     "rule": "fails in a cited run, in a cluster the finding names"
+    }
+   ],
+   "register_named_in_finding_text": true
+  },
+  {
+   "endpoint": "tag[2]_reg/D",
+   "slack_ns": -18.54384,
+   "class": "ii",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -19.98959,
+   "fails_in_tool_repair_too": true,
+   "tool_repair_slack_ns": -13.40263,
+   "open_findings": [
+    {
+     "finding": "F02",
+     "disposition": "needs_rtl_change",
+     "run": "init-20261210T212053-be01c5fc03e9",
+     "cluster": "S03",
+     "rule": "fails in a cited run, in a cluster the finding names"
+    }
+   ],
+   "register_named_in_finding_text": true
+  },
+  {
+   "endpoint": "tag[6]_reg/D",
+   "slack_ns": -18.51289,
+   "class": "ii",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -19.91741,
+   "fails_in_tool_repair_too": true,
+   "tool_repair_slack_ns": -13.32688,
+   "open_findings": [
+    {
+     "finding": "F02",
+     "disposition": "needs_rtl_change",
+     "run": "init-20261210T212053-be01c5fc03e9",
+     "cluster": "S03",
+     "rule": "fails in a cited run, in a cluster the finding names"
+    }
+   ],
+   "register_named_in_finding_text": true
+  },
+  {
+   "endpoint": "tag[5]_reg/D",
+   "slack_ns": -18.48522,
+   "class": "ii",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -19.86378,
+   "fails_in_tool_repair_too": true,
+   "tool_repair_slack_ns": -13.45203,
+   "open_findings": [
+    {
+     "finding": "F02",
+     "disposition": "needs_rtl_change",
+     "run": "init-20261210T212053-be01c5fc03e9",
+     "cluster": "S03",
+     "rule": "fails in a cited run, in a cluster the finding names"
+    }
+   ],
+   "register_named_in_finding_text": true
+  },
+  {
+   "endpoint": "tag[3]_reg/D",
+   "slack_ns": -18.42308,
+   "class": "ii",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -19.81462,
+   "fails_in_tool_repair_too": true,
+   "tool_repair_slack_ns": -13.43987,
+   "open_findings": [
+    {
+     "finding": "F02",
+     "disposition": "needs_rtl_change",
+     "run": "init-20261210T212053-be01c5fc03e9",
+     "cluster": "S03",
+     "rule": "fails in a cited run, in a cluster the finding names"
+    }
+   ],
+   "register_named_in_finding_text": true
+  },
+  {
+   "endpoint": "tag[0]_reg/D",
+   "slack_ns": -18.40909,
+   "class": "ii",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -19.81367,
+   "fails_in_tool_repair_too": true,
+   "tool_repair_slack_ns": -13.38969,
+   "open_findings": [
+    {
+     "finding": "F02",
+     "disposition": "needs_rtl_change",
+     "run": "init-20261210T212053-be01c5fc03e9",
+     "cluster": "S03",
+     "rule": "fails in a cited run, in a cluster the finding names"
+    }
+   ],
+   "register_named_in_finding_text": true
+  },
+  {
+   "endpoint": "tag[4]_reg/D",
+   "slack_ns": -18.35125,
+   "class": "ii",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -19.72827,
+   "fails_in_tool_repair_too": true,
+   "tool_repair_slack_ns": -13.63804,
+   "open_findings": [
+    {
+     "finding": "F02",
+     "disposition": "needs_rtl_change",
+     "run": "init-20261210T212053-be01c5fc03e9",
+     "cluster": "S03",
+     "rule": "fails in a cited run, in a cluster the finding names"
+    }
+   ],
+   "register_named_in_finding_text": true
+  },
+  {
+   "endpoint": "tag[7]_reg/D",
+   "slack_ns": -18.15157,
+   "class": "ii",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -19.52193,
+   "fails_in_tool_repair_too": true,
+   "tool_repair_slack_ns": -13.26983,
+   "open_findings": [
+    {
+     "finding": "F02",
+     "disposition": "needs_rtl_change",
+     "run": "init-20261210T212053-be01c5fc03e9",
+     "cluster": "S03",
+     "rule": "fails in a cited run, in a cluster the finding names"
+    }
+   ],
+   "register_named_in_finding_text": true
+  },
+  {
+   "endpoint": "sum[11]_reg/D",
+   "slack_ns": -7.395194,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -7.369541,
+   "fails_in_tool_repair_too": true,
+   "tool_repair_slack_ns": -5.147951,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212157-be01c5d1f79b",
+     "run": "classes-F01-be01c5d1f79b-20261214T084719-e75d7cd1f79b"
+    }
+   ]
+  },
+  {
+   "endpoint": "sum[10]_reg/D",
+   "slack_ns": -6.261258,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -6.244441,
+   "fails_in_tool_repair_too": true,
+   "tool_repair_slack_ns": -4.416661,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212157-be01c5d1f79b",
+     "run": "classes-F01-be01c5d1f79b-20261214T084719-e75d7cd1f79b"
+    }
+   ]
+  },
+  {
+   "endpoint": "sum[9]_reg/D",
+   "slack_ns": -5.510776,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -5.498492,
+   "fails_in_tool_repair_too": true,
+   "tool_repair_slack_ns": -3.709594,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212157-be01c5d1f79b",
+     "run": "classes-F01-be01c5d1f79b-20261214T084719-e75d7cd1f79b"
+    }
+   ]
+  },
+  {
+   "endpoint": "sum[8]_reg/D",
+   "slack_ns": -4.540917,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -4.48912,
+   "fails_in_tool_repair_too": true,
+   "tool_repair_slack_ns": -3.129678,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212157-be01c5d1f79b",
+     "run": "classes-F01-be01c5d1f79b-20261214T084719-e75d7cd1f79b"
+    }
+   ]
+  },
+  {
+   "endpoint": "sum[7]_reg/D",
+   "slack_ns": -3.708257,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -3.645432,
+   "fails_in_tool_repair_too": true,
+   "tool_repair_slack_ns": -2.425997,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212157-be01c5d1f79b",
+     "run": "classes-F01-be01c5d1f79b-20261214T084719-e75d7cd1f79b"
+    }
+   ]
+  },
+  {
+   "endpoint": "sum[6]_reg/D",
+   "slack_ns": -2.729312,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -2.670474,
+   "fails_in_tool_repair_too": true,
+   "tool_repair_slack_ns": -1.787077,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212157-be01c5d1f79b",
+     "run": "classes-F01-be01c5d1f79b-20261214T084719-e75d7cd1f79b"
+    }
+   ]
+  },
+  {
+   "endpoint": "sum[5]_reg/D",
+   "slack_ns": -1.838629,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -1.803873,
+   "fails_in_tool_repair_too": true,
+   "tool_repair_slack_ns": -1.135959,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212157-be01c5d1f79b",
+     "run": "classes-F01-be01c5d1f79b-20261214T084719-e75d7cd1f79b"
+    }
+   ]
+  },
+  {
+   "endpoint": "sum[4]_reg/D",
+   "slack_ns": -0.935605,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -0.898622,
+   "fails_in_tool_repair_too": true,
+   "tool_repair_slack_ns": -0.294142,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212157-be01c5d1f79b",
+     "run": "classes-F01-be01c5d1f79b-20261214T084719-e75d7cd1f79b"
+    }
+   ]
+  },
+  {
+   "endpoint": "sum[3]_reg/D",
+   "slack_ns": -0.182004,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -0.151822,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T212157-be01c5d1f79b",
+     "run": "classes-F01-be01c5d1f79b-20261214T084719-e75d7cd1f79b"
+    }
+   ]
+  }
+ ]
+}

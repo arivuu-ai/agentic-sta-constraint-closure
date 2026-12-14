@@ -25,9 +25,18 @@ def _data_pin(cell: str) -> str:
     return "D" if "D" in N.libinfo()[cell]["pins"] else ns
 
 
+BETWEEN_NOTE = ("buffers or delay cells sit between synchronizer stages. The structure is intact (they carry the same signal), so the "
+                "verdict does not depend on them; but their delay is taken from the time the first stage has to settle before the "
+                "next stage samples it. Report it; whether that margin is acceptable is a human decision (this tool computes no MTBF).")
+
+
+def _between(nl: N.Netlist, a: str, b: str, cells: list) -> dict:
+    return {"from": a, "to": b, "cells": [{"instance": c, "cell": nl.cell(c)} for c in cells]}
+
+
 def reset_synchronizer(nl: N.Netlist, port: str) -> dict:
     """Is `port` an asynchronous reset that only feeds a reset synchronizer?"""
-    reasons, chain = [], []
+    reasons, chain, between = [], [], []
     if nl.ports.get(port) != "input":
         return {"kind": "reset_synchronizer", "verdict": "NOT_CONFIRMED", "port": port, "reasons": [f"{port} is not an input port"]}
     # The port may reach the flops directly or through buffers / inverters only (an active-high
@@ -66,15 +75,19 @@ def reset_synchronizer(nl: N.Netlist, port: str) -> dict:
         else:
             cur, chain = heads[0], [heads[0]]
             while True:
-                q = nl.net_of(cur, "Q")
-                nxt = [(i, p) for i, p in nl.loads.get(q, [])]
-                if len(nxt) == 1 and nxt[0][0] in flops and nxt[0][1] == _data_pin(nl.cell(nxt[0][0])):
+                # Buffers and delay cells between two stages (an ECO may put them there) do not change the structure:
+                # they are looked through exactly as the function gate does. Anything else in the way ends the chain.
+                s = nl.sinks(nl.net_of(cur, "Q"))
+                nxt = s["loads"]
+                if (len(nxt) == 1 and not s["ports"] and nxt[0][0] in flops and nxt[0][0] not in chain
+                        and nxt[0][1] == _data_pin(nl.cell(nxt[0][0]))):
+                    between += [_between(nl, cur, nxt[0][0], s["through"])] if s["through"] else []
                     cur = nxt[0][0]
                     chain.append(cur)
                 else:
                     break
             if len(chain) < 2:
-                reasons.append("first-stage output does not feed a second flop directly and exclusively")
+                reasons.append("first-stage output does not feed a second flop directly and exclusively (buffers and delay cells are looked through; logic, a second load or an output port are not)")
             if set(chain) != set(flops):
                 reasons.append(f"flops reset by the port but outside the chain: {sorted(set(flops) - set(chain))}")
     return {
@@ -83,6 +96,7 @@ def reset_synchronizer(nl: N.Netlist, port: str) -> dict:
         "chain": chain, "clock": clock_root(nl, chain[0]) if chain else None,
         "synchronized_output_net": nl.net_of(chain[-1], "Q") if chain else None,
         "through_buffers_or_inverters": through,
+        "cells_between_stages": between, **({"note_cells_between_stages": BETWEEN_NOTE} if between else {}),
         "facts": [f"{port} reaches only asynchronous set/clear pins of {len(flops)} flops"
                   + (f", through {len(through)} buffer/inverter cells" if through else ""),
                   "first stage D is tied to a constant", f"{len(chain)} flops in series on one clock"] if not reasons else [],
@@ -100,16 +114,20 @@ def crossing_synchronizers(nl: N.Netlist, endpoints: list[str]) -> dict:
             row["verdict"], row["reason"] = "NOT_CONFIRMED", "endpoint is not a flop"
         else:
             src = nl.root_driver(nl.net_of(inst, _data_pin(nl.cell(inst))))
-            loads = nl.loads.get(nl.net_of(inst, "Q"), [])
+            s = nl.sinks(nl.net_of(inst, "Q"))   # buffers and delay cells after the first stage are looked through
+            loads = s["loads"]
             if src[0] in ("<port>", "<undriven>") or not N.is_flop(nl.cell(src[0])):
                 row["verdict"], row["reason"] = "NOT_CONFIRMED", "data input is not driven directly by a flop (logic or a port in the crossing)"
-            elif len(loads) != 1 or not N.is_flop(nl.cell(loads[0][0])) or loads[0][1] != _data_pin(nl.cell(loads[0][0])):
-                row["verdict"], row["reason"] = "NOT_CONFIRMED", "first stage does not feed exactly one flop"
+            elif len(loads) != 1 or s["ports"] or not N.is_flop(nl.cell(loads[0][0])) or loads[0][1] != _data_pin(nl.cell(loads[0][0])):
+                row["verdict"], row["reason"] = "NOT_CONFIRMED", ("first stage does not feed exactly one flop (buffers and delay cells are looked "
+                                                                  "through; logic, a second load or an output port are not)")
             elif clock_root(nl, loads[0][0]) != clock_root(nl, inst):
                 row["verdict"], row["reason"] = "NOT_CONFIRMED", "second stage is on a different clock"
             else:
                 row |= {"verdict": "CONFIRMED", "launch_flop": src[0], "launch_clock": clock_root(nl, src[0]),
                         "stage1": inst, "stage2": loads[0][0], "capture_clock": clock_root(nl, inst)}
+                if s["through"]:
+                    row |= {"cells_between_stages": [_between(nl, inst, loads[0][0], s["through"])], "note_cells_between_stages": BETWEEN_NOTE}
         ok &= row["verdict"] == "CONFIRMED"
         rows.append(row)
     return {"kind": "crossing_synchronizers", "verdict": "CONFIRMED" if ok and rows else "NOT_CONFIRMED", "endpoints": rows}

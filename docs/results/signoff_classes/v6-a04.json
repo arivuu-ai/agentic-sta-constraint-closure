@@ -1,0 +1,84 @@
+{
+ "workspace": "v6-a04",
+ "scenario": "a04",
+ "tool_repair": {
+  "run_id": "signoff-a04-tool_repair-20261210T162844-77a533eddd46",
+  "setup_failing_endpoints": 2,
+  "setup_wns_ns": -1.8194
+ },
+ "loop": {
+  "run_id": "signoff-constraints_in_force-20261211T031447-93719ceddd46",
+  "setup_failing_endpoints": 2,
+  "setup_wns_ns": -1.8701,
+  "with_pending_proposals_run_id": "signoff-with_pending_proposals-20261211T031450-93719ceddd46",
+  "with_pending_proposals_failing": 2,
+  "estimate_run_id": "eco-E10-20261211T020943-93719ceddd46",
+  "estimate_failing": 2
+ },
+ "classes": {
+  "i_explained_by_own_constraint_findings": 2,
+  "i_by_pending_proposals": 0,
+  "i_by_protected_or_other_constraint_finding_only": 2,
+  "ii_open_real_violation": 0,
+  "ii_by_the_weaker_rule_only": 0,
+  "ii_register_not_named_in_finding_text": 0,
+  "iii_unexplained": 0,
+  "iii_passed_in_last_estimate_run": 0,
+  "iii_covered_by_an_eco_fixed_finding": 0,
+  "iii_fails_in_tool_repair_too": 0,
+  "iii_worst_slack_ns": null
+ },
+ "tool_repair_endpoints_also_failing_in_loop": 2,
+ "scorer_false_waivers": 0,
+ "retiming_runs": [
+  {
+   "view": "constraints in force (self-check)",
+   "run_id": "classes-inforce-20261214T084704-93719ceddd46",
+   "report": "build/signoff-classes/v6-a04/runs/classes-inforce-20261214T084704-93719ceddd46/report.json",
+   "setup_failing": 2
+  },
+  {
+   "view": "constraints of what-if run whatif-add-20261210T212601-be01c5872069 (cited by F02) + pending proposals",
+   "run_id": "classes-F02-be01c5872069-20261214T084711-93719c872069",
+   "report": "build/signoff-classes/v6-a04/runs/classes-F02-be01c5872069-20261214T084711-93719c872069/report.json",
+   "setup_failing": 0,
+   "in_force_failures_that_pass_here": 2
+  }
+ ],
+ "endpoints": [
+  {
+   "endpoint": "ev_sync[0]_reg/D",
+   "slack_ns": -1.870125,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -1.912054,
+   "fails_in_tool_repair_too": true,
+   "tool_repair_slack_ns": -1.819387,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F02",
+     "what_if_run": "whatif-add-20261210T212601-be01c5872069",
+     "run": "classes-F02-be01c5872069-20261214T084711-93719c872069"
+    }
+   ]
+  },
+  {
+   "endpoint": "ack_sync[0]_reg/D",
+   "slack_ns": -0.152666,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -0.141373,
+   "fails_in_tool_repair_too": true,
+   "tool_repair_slack_ns": -0.174727,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F02",
+     "what_if_run": "whatif-add-20261210T212601-be01c5872069",
+     "run": "classes-F02-be01c5872069-20261214T084711-93719c872069"
+    }
+   ]
+  }
+ ]
+}

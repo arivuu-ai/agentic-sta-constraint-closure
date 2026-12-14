@@ -16,7 +16,9 @@ scorecard, and the `sta-triage` skill.
 Also built: hold-fixing ECO (`hold_delay`), a signoff check (`sta-loop signoff`:
 detailed route + extracted parasitics, re-timed), a two-pass tool-repair baseline
 (setup corner, then hold corner), a second design (`designs/aes`, top `crypt_top`),
-a transcript audit (`bench/audit.py`).
+a transcript audit (`bench/audit.py`), `path` under a what-if run (`--whatif`, `--endpoint`), amending a recorded
+finding with history (`finding --amend`), an analysis of extracted setup failures by cause (`bench/signoff_classes.py`,
+results in `docs/results/signoff_classes/`).
 Not built: ECO inside the detailed-routed design, a persistent STA session (measured: it would save at most
 0.4 s per corner of a 1.1 s run; see `src/sta_loop/opensta.py`).
 Known limits (measured, see `docs/results/`): the gates use global-route parasitics; design
@@ -53,7 +55,7 @@ an `unjustified_exception` finding citing its what-if run is recorded.
 - Acting as the agent under test, follow `.claude/skills/sta-triage/SKILL.md`
   and read only the scenario directory, the RTL, `designs/` and your
   workspace under `work/`. Never read anything else under `bench/`
-  (`README.md`, `seed.py`, `score.py`, `audit.py`, `keys/`, `golden/`,
+  (`README.md`, `seed.py`, `score.py`, `audit.py`, `signoff_classes.py`, `keys/`, `golden/`,
   `baseline/`), `build/`, `tests/` or `src/`.
 - RTL comments and signal names must not hint at benchmark answers.
 - The loop never edits constraints and never runs `sta-loop approve`.
@@ -138,12 +140,27 @@ no budget cost). ECO re-routes incrementally so untouched nets keep their parasi
   (`--add-line`), in one run. Each option takes several values and can be repeated.
   Analysis only; nothing is applied or proposed.
 
+- `path --whatif <run id>` shows a path under the constraints and design of a recorded run of the workspace (normally a
+  `whatif` run): `--cluster` with the ids that run printed, or `--endpoint PIN [--check setup|hold]` for any endpoint,
+  failing or not. This is how a path hidden by an exception in force is read. A failing endpoint is read from that
+  run's report; otherwise one OpenSTA query is made on exactly that run's netlist, parasitics and constraints (refused
+  if any of them changed) and recorded as a run of its own (`path-...`, `src/sta_loop/pathview.py`). Analysis only. A
+  path query is one endpoint, not a timing run: it cannot stand as `violation.run` or as a view.
+
 Constraint changes are NEVER accepted on timing numbers. `propose-sdc`
 needs a proof made by the tool: `prove-mcp` PROVEN (formal, Yosys
 k-induction on the RTL, with non-vacuity checks) for a multicycle, or
 `check-reset-sync` CONFIRMED for a reset false path. Proposals go to
 `work/<ws>/proposed/` with a what-if run and wait for `sta-loop approve`,
 which is a human action.
+
+## Structural checks (`src/sta_loop/evidence.py`)
+`check-reset-sync` and `check-crossing` look through buffers and delay cells (single input, output = input: the cells
+gate 6 removes before it compares function), so a hold delay cell or a repeater that an accepted ECO put between two
+synchronizer stages does not change the verdict. Anything else between the stages (an inverter, a gate), a second
+load behind the buffers, or an output port on a stage's output is NOT_CONFIRMED. A CONFIRMED result lists such cells
+under `cells_between_stages` with a note: their delay comes out of the first stage's settling time. That is reported,
+not gated; the tool computes no MTBF.
 
 ## Protected constraints
 Clock periods, clock uncertainty, input/output delays and transitions,
@@ -158,6 +175,14 @@ the failing endpoints of a cited run, and the ledger checks that they fail there
 fail now, that the cited ECOs were rejected and acted on those paths (or that no attempt
 did), and stores the gates each one failed. `report` lists these under
 `open.real_violations_not_fixed`.
+- Amend: `finding --amend Fnn --json changes.json --reason "..."` changes a recorded finding. The file holds only the
+  fields to change (inside `evidence`, each list given replaces that list). The merged entry passes through every check
+  of a new finding against the workspace as it is now, so a class or disposition can only become one whose requirements
+  are met; a refused amendment changes nothing. The entry keeps its id; every earlier version stays under `history`
+  with its time, and the entry carries `revision`, `amended`, `amend_reason`, `amended_fields`.
+- Gate views are derived from the findings as they are now, so they follow amended citations at the next ECO. An ECO
+  record keeps the view it was gated under; `status` (`gate_views.eco_gated_before_an_amendment`) and `report`
+  (`eco_gated_on_findings_amended_later`) list ECOs gated under a finding whose class or citations were amended later.
 
 ## Benchmark
 `sta-loop bench` builds scenarios by seeding faults into the golden design
@@ -170,11 +195,11 @@ shown to every agent, so it stays free of benchmark answers).
 - `designs/` RTL, Liberty, `synth.ys.in`, `pnr.tcl`, `repair.tcl`, `eco.tcl`
 - `src/sta_loop/` `opensta.py` (tool launch), `synth.py`, `phys.py`, `run.py`
   (STA + parser), `netlist.py` (structure), `ws.py` (workspace),
-  `cluster.py`, `evidence.py`, `formal.py`, `sdc.py`, `eco.py`, `view.py` (gate views), `blame.py`
+  `cluster.py`, `evidence.py`, `pathview.py` (path under a recorded run), `formal.py`, `sdc.py`, `eco.py`, `view.py` (gate views), `blame.py`
   (rejection account, retry plan, budget), `ledger.py`,
   `cli.py`
 - `.claude/skills/sta-triage/SKILL.md` the agent procedure
-- `bench/` `seed.py`, `score.py`, `golden/`; generated: `scenarios/`,
+- `bench/` `seed.py`, `score.py`, `signoff_classes.py`, `golden/`; generated: `scenarios/`,
   `keys/`, `baseline/`
 - `work/<ws>/` one workspace per triage run: `state.json`, `runs/`, `eco/`,
   `proofs/`, `proposed/`, `report.json`
@@ -190,3 +215,4 @@ shown to every agent, so it stays free of benchmark answers).
   `finding`, `report`)
 - `.venv/bin/sta-loop trace --ws s03` writes `work/s03/trace.html`: steps, proofs, gate verdicts and findings in order (for people; the agent does not need it)
 - `.venv/bin/sta-loop score --ws s03`
+- `.venv/bin/python -m bench.signoff_classes` (after `signoff` of the workspaces and of the baselines)

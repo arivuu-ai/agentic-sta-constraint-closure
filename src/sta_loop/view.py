@@ -122,6 +122,30 @@ def plan(st: dict) -> dict:
             "findings_not_used": ignored}
 
 
+def _used(gv: dict) -> set:
+    """ids of the findings a recorded gate view was derived from"""
+    return {i for a in gv.get("set_aside_lines", []) for i in a["finding"]} | {i for h in gv.get("suspect_exception_lines", []) for i in h["findings"]}
+
+
+def amended_since(st: dict) -> list[dict]:
+    """ECO attempts whose gate view was derived from a finding whose class or citations were amended after the attempt
+    (the two things a view reads; a corrected text or cluster list changes no view). The views always follow the findings
+    as they are now (plan() reads the current entries); this lists where a past verdict rested on an earlier version."""
+    by_id, out = {f["id"]: f for f in st["findings"]}, []
+    used_now = None
+    for e in st["eco"]:
+        for i in sorted(_used(e.get("gate_views") or {})):
+            f = by_id.get(i) or {}
+            later = [v for v in f.get("history", []) + [f] if v.get("amended", "") > (e.get("time") or "")
+                     and {"class", "evidence"} & set(v.get("amended_fields", []))]
+            if later:
+                used_now = _used(plan(st)) if used_now is None else used_now
+                out.append({"eco": e["id"], "accepted": e["accepted"], "gated": e.get("time"), "finding": i, "amended": later[-1]["amended"],
+                            "fields_amended_since": sorted({k for v in later for k in v["amended_fields"]}),
+                            "revision_now": f.get("revision", 1), "finding_still_gives_a_view": i in used_now})
+    return out
+
+
 def _variants(susp: list) -> list:
     """Treatments of the suspect lines to consider, each {line text: replacement text | None (removed)}. One if the cited
     runs agree on every line; otherwise one per cited run that touches a disputed line (a disputed line that run does

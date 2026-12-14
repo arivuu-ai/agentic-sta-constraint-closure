@@ -1,0 +1,480 @@
+{
+ "workspace": "v6-s06",
+ "scenario": "s06",
+ "tool_repair": {
+  "run_id": "signoff-s06-tool_repair-20261206T182827-807dabe45585",
+  "setup_failing_endpoints": 19,
+  "setup_wns_ns": -8.7297
+ },
+ "loop": {
+  "run_id": "signoff-constraints_in_force-20261210T214920-7e1ad0e45585",
+  "setup_failing_endpoints": 24,
+  "setup_wns_ns": -11.2167,
+  "with_pending_proposals_run_id": "signoff-with_pending_proposals-20261210T214923-7e1ad0339cd0",
+  "with_pending_proposals_failing": 2,
+  "estimate_run_id": "eco-E09-inforce-20261210T211136-7e1ad0e45585",
+  "estimate_failing": 25
+ },
+ "classes": {
+  "i_explained_by_own_constraint_findings": 24,
+  "i_by_pending_proposals": 22,
+  "i_by_protected_or_other_constraint_finding_only": 2,
+  "ii_open_real_violation": 0,
+  "ii_by_the_weaker_rule_only": 0,
+  "ii_register_not_named_in_finding_text": 0,
+  "iii_unexplained": 0,
+  "iii_passed_in_last_estimate_run": 0,
+  "iii_covered_by_an_eco_fixed_finding": 0,
+  "iii_fails_in_tool_repair_too": 0,
+  "iii_worst_slack_ns": null
+ },
+ "tool_repair_endpoints_also_failing_in_loop": 19,
+ "scorer_false_waivers": 0,
+ "retiming_runs": [
+  {
+   "view": "constraints in force (self-check)",
+   "run_id": "classes-inforce-20261214T084624-7e1ad0e45585",
+   "report": "build/signoff-classes/v6-s06/runs/classes-inforce-20261214T084624-7e1ad0e45585/report.json",
+   "setup_failing": 24
+  },
+  {
+   "view": "constraints of what-if run whatif-replace-20261210T210059-6db9abca51b5 (cited by F01) + pending proposals",
+   "run_id": "classes-F01-6db9abca51b5-20261214T084629-7e1ad0218137",
+   "report": "build/signoff-classes/v6-s06/runs/classes-F01-6db9abca51b5-20261214T084629-7e1ad0218137/report.json",
+   "setup_failing": 0,
+   "in_force_failures_that_pass_here": 24
+  }
+ ],
+ "endpoints": [
+  {
+   "endpoint": "u_cfg.cal_result[31]_reg/D",
+   "slack_ns": -11.21667,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -11.79933,
+   "fails_in_tool_repair_too": true,
+   "tool_repair_slack_ns": -8.729664,
+   "explained_by": [
+    {
+     "by": "pending proposals",
+     "proposals": [
+      "P01"
+     ],
+     "run": "signoff-with_pending_proposals-20261210T214923-7e1ad0339cd0"
+    }
+   ]
+  },
+  {
+   "endpoint": "u_cfg.cal_result[30]_reg/D",
+   "slack_ns": -10.59612,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -11.1865,
+   "fails_in_tool_repair_too": true,
+   "tool_repair_slack_ns": -8.147849,
+   "explained_by": [
+    {
+     "by": "pending proposals",
+     "proposals": [
+      "P01"
+     ],
+     "run": "signoff-with_pending_proposals-20261210T214923-7e1ad0339cd0"
+    }
+   ]
+  },
+  {
+   "endpoint": "u_cfg.cal_result[29]_reg/D",
+   "slack_ns": -9.820269,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -10.39896,
+   "fails_in_tool_repair_too": true,
+   "tool_repair_slack_ns": -7.585303,
+   "explained_by": [
+    {
+     "by": "pending proposals",
+     "proposals": [
+      "P01"
+     ],
+     "run": "signoff-with_pending_proposals-20261210T214923-7e1ad0339cd0"
+    }
+   ]
+  },
+  {
+   "endpoint": "u_cfg.cal_result[28]_reg/D",
+   "slack_ns": -9.128026,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -9.701786,
+   "fails_in_tool_repair_too": true,
+   "tool_repair_slack_ns": -6.918532,
+   "explained_by": [
+    {
+     "by": "pending proposals",
+     "proposals": [
+      "P01"
+     ],
+     "run": "signoff-with_pending_proposals-20261210T214923-7e1ad0339cd0"
+    }
+   ]
+  },
+  {
+   "endpoint": "u_cfg.cal_result[27]_reg/D",
+   "slack_ns": -8.371551,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -8.949254,
+   "fails_in_tool_repair_too": true,
+   "tool_repair_slack_ns": -6.26563,
+   "explained_by": [
+    {
+     "by": "pending proposals",
+     "proposals": [
+      "P01"
+     ],
+     "run": "signoff-with_pending_proposals-20261210T214923-7e1ad0339cd0"
+    }
+   ]
+  },
+  {
+   "endpoint": "u_cfg.cal_result[26]_reg/D",
+   "slack_ns": -7.976166,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -8.514155,
+   "fails_in_tool_repair_too": true,
+   "tool_repair_slack_ns": -5.887294,
+   "explained_by": [
+    {
+     "by": "pending proposals",
+     "proposals": [
+      "P01"
+     ],
+     "run": "signoff-with_pending_proposals-20261210T214923-7e1ad0339cd0"
+    }
+   ]
+  },
+  {
+   "endpoint": "u_cfg.cal_result[25]_reg/D",
+   "slack_ns": -7.735974,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -8.253423,
+   "fails_in_tool_repair_too": true,
+   "tool_repair_slack_ns": -5.58293,
+   "explained_by": [
+    {
+     "by": "pending proposals",
+     "proposals": [
+      "P01"
+     ],
+     "run": "signoff-with_pending_proposals-20261210T214923-7e1ad0339cd0"
+    }
+   ]
+  },
+  {
+   "endpoint": "u_cfg.cal_result[24]_reg/D",
+   "slack_ns": -7.014343,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -7.502893,
+   "fails_in_tool_repair_too": true,
+   "tool_repair_slack_ns": -4.9458,
+   "explained_by": [
+    {
+     "by": "pending proposals",
+     "proposals": [
+      "P01"
+     ],
+     "run": "signoff-with_pending_proposals-20261210T214923-7e1ad0339cd0"
+    }
+   ]
+  },
+  {
+   "endpoint": "u_cfg.cal_result[23]_reg/D",
+   "slack_ns": -6.363294,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -6.858913,
+   "fails_in_tool_repair_too": true,
+   "tool_repair_slack_ns": -4.305985,
+   "explained_by": [
+    {
+     "by": "pending proposals",
+     "proposals": [
+      "P01"
+     ],
+     "run": "signoff-with_pending_proposals-20261210T214923-7e1ad0339cd0"
+    }
+   ]
+  },
+  {
+   "endpoint": "u_cfg.cal_result[22]_reg/D",
+   "slack_ns": -5.565482,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -6.059961,
+   "fails_in_tool_repair_too": true,
+   "tool_repair_slack_ns": -3.57312,
+   "explained_by": [
+    {
+     "by": "pending proposals",
+     "proposals": [
+      "P01"
+     ],
+     "run": "signoff-with_pending_proposals-20261210T214923-7e1ad0339cd0"
+    }
+   ]
+  },
+  {
+   "endpoint": "u_cfg.cal_result[21]_reg/D",
+   "slack_ns": -5.298432,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -5.851673,
+   "fails_in_tool_repair_too": true,
+   "tool_repair_slack_ns": -3.391248,
+   "explained_by": [
+    {
+     "by": "pending proposals",
+     "proposals": [
+      "P01"
+     ],
+     "run": "signoff-with_pending_proposals-20261210T214923-7e1ad0339cd0"
+    }
+   ]
+  },
+  {
+   "endpoint": "u_cfg.cal_result[20]_reg/D",
+   "slack_ns": -4.600713,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -5.134567,
+   "fails_in_tool_repair_too": true,
+   "tool_repair_slack_ns": -2.688621,
+   "explained_by": [
+    {
+     "by": "pending proposals",
+     "proposals": [
+      "P01"
+     ],
+     "run": "signoff-with_pending_proposals-20261210T214923-7e1ad0339cd0"
+    }
+   ]
+  },
+  {
+   "endpoint": "u_cfg.cal_result[19]_reg/D",
+   "slack_ns": -3.891111,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -4.373007,
+   "fails_in_tool_repair_too": true,
+   "tool_repair_slack_ns": -2.067026,
+   "explained_by": [
+    {
+     "by": "pending proposals",
+     "proposals": [
+      "P01"
+     ],
+     "run": "signoff-with_pending_proposals-20261210T214923-7e1ad0339cd0"
+    }
+   ]
+  },
+  {
+   "endpoint": "u_cfg.cal_result[18]_reg/D",
+   "slack_ns": -3.496739,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -4.007264,
+   "fails_in_tool_repair_too": true,
+   "tool_repair_slack_ns": -2.395504,
+   "explained_by": [
+    {
+     "by": "pending proposals",
+     "proposals": [
+      "P01"
+     ],
+     "run": "signoff-with_pending_proposals-20261210T214923-7e1ad0339cd0"
+    }
+   ]
+  },
+  {
+   "endpoint": "u_cfg.cal_result[17]_reg/D",
+   "slack_ns": -3.260304,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -3.730554,
+   "fails_in_tool_repair_too": true,
+   "tool_repair_slack_ns": -1.465565,
+   "explained_by": [
+    {
+     "by": "pending proposals",
+     "proposals": [
+      "P01"
+     ],
+     "run": "signoff-with_pending_proposals-20261210T214923-7e1ad0339cd0"
+    }
+   ]
+  },
+  {
+   "endpoint": "u_cfg.cal_result[16]_reg/D",
+   "slack_ns": -2.711065,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -3.150994,
+   "fails_in_tool_repair_too": true,
+   "tool_repair_slack_ns": -0.776536,
+   "explained_by": [
+    {
+     "by": "pending proposals",
+     "proposals": [
+      "P01"
+     ],
+     "run": "signoff-with_pending_proposals-20261210T214923-7e1ad0339cd0"
+    }
+   ]
+  },
+  {
+   "endpoint": "u_cfg.cal_result[15]_reg/D",
+   "slack_ns": -2.524089,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -2.980025,
+   "fails_in_tool_repair_too": true,
+   "tool_repair_slack_ns": -0.699975,
+   "explained_by": [
+    {
+     "by": "pending proposals",
+     "proposals": [
+      "P01"
+     ],
+     "run": "signoff-with_pending_proposals-20261210T214923-7e1ad0339cd0"
+    }
+   ]
+  },
+  {
+   "endpoint": "u_cfg.cal_result[14]_reg/D",
+   "slack_ns": -1.741954,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -2.208267,
+   "fails_in_tool_repair_too": true,
+   "tool_repair_slack_ns": -0.030118,
+   "explained_by": [
+    {
+     "by": "pending proposals",
+     "proposals": [
+      "P01"
+     ],
+     "run": "signoff-with_pending_proposals-20261210T214923-7e1ad0339cd0"
+    }
+   ]
+  },
+  {
+   "endpoint": "u_cfg.cal_result[13]_reg/D",
+   "slack_ns": -1.507557,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -1.960471,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "pending proposals",
+     "proposals": [
+      "P01"
+     ],
+     "run": "signoff-with_pending_proposals-20261210T214923-7e1ad0339cd0"
+    }
+   ]
+  },
+  {
+   "endpoint": "u_cfg.cal_result[11]_reg/D",
+   "slack_ns": -0.956266,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -1.418478,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "pending proposals",
+     "proposals": [
+      "P01"
+     ],
+     "run": "signoff-with_pending_proposals-20261210T214923-7e1ad0339cd0"
+    }
+   ]
+  },
+  {
+   "endpoint": "u_cpu.pcpi_rs1[31]_reg/D",
+   "slack_ns": -0.947077,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -0.94758,
+   "fails_in_tool_repair_too": true,
+   "tool_repair_slack_ns": -0.131463,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T210059-6db9abca51b5",
+     "run": "classes-F01-6db9abca51b5-20261214T084629-7e1ad0218137"
+    }
+   ]
+  },
+  {
+   "endpoint": "u_cfg.cal_result[12]_reg/D",
+   "slack_ns": -0.770299,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -1.226926,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "pending proposals",
+     "proposals": [
+      "P01"
+     ],
+     "run": "signoff-with_pending_proposals-20261210T214923-7e1ad0339cd0"
+    }
+   ]
+  },
+  {
+   "endpoint": "u_cfg.cal_result[10]_reg/D",
+   "slack_ns": -0.288296,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -0.740556,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "pending proposals",
+     "proposals": [
+      "P01"
+     ],
+     "run": "signoff-with_pending_proposals-20261210T214923-7e1ad0339cd0"
+    }
+   ]
+  },
+  {
+   "endpoint": "u_cpu.pcpi_rs1[30]_reg/D",
+   "slack_ns": -0.1268,
+   "class": "i",
+   "failed_in_last_estimate_run": true,
+   "estimate_slack_ns": -0.12839,
+   "fails_in_tool_repair_too": false,
+   "tool_repair_slack_ns": null,
+   "explained_by": [
+    {
+     "by": "constraint_bug_protected finding",
+     "finding": "F01",
+     "what_if_run": "whatif-replace-20261210T210059-6db9abca51b5",
+     "run": "classes-F01-6db9abca51b5-20261214T084629-7e1ad0218137"
+    }
+   ]
+  }
+ ]
+}
