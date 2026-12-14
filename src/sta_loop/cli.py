@@ -55,7 +55,7 @@ def cmd_status(a):
          "proofs": [{"id": p["id"], "kind": p["kind"], "verdict": p["verdict"]} for p in st["proofs"]],
          "proposals": [{"id": p["id"], "status": p["status"]} for p in st["proposals"]],
          "findings": [{"id": f["id"], "class": f["class"], "title": f["title"]} for f in st["findings"]],
-         "gate_views": view.plan(st)})
+         "gate_views": view.plan(st), "signoffs": st.get("signoffs", []), "guard_band_calibration": st.get("guard_calibration")})
 
 
 def _clusters(st):
@@ -224,24 +224,10 @@ def cmd_variants(a):
 
 
 def cmd_signoff(a):
-    """Benchmark-side check, not part of the triage loop: detailed-route the current design, extract
-    parasitics from the routed wires, and re-time it under the constraints in force and with pending proposals."""
-    from . import phys
-    st = W.load(a.ws)
-    cur, o = st["current"], W.path(a.ws) / "signoff"
-    ph = phys.signoff(ROOT / cur["db"], ROOT / st["sdc"], o, a.threads)
-    text = (ROOT / st["sdc"]).read_text().rstrip("\n") + "\n"
-    pend = [p for p in st["proposals"] if p["status"] == "pending_human_approval"]
-    (o / "with_proposals.sdc").write_text(text + "".join("\n".join(p["lines"]) + "\n" for p in pend))
-    res = {"workspace": st["workspace"], "netlist_unchanged": netlist.read(ROOT / cur["netlist"]).canonical() == netlist.read(ROOT / ph["netlist"]).canonical(),
-           "route_drc_violations": ph["route_drc_violations"], "parasitics": "extracted from detailed route (OpenRCX)",
-           "estimate_run_id": cur["run_id"], "estimate": run_mod.headline(W.report_of(st))}
-    for name, f in (("constraints_in_force", ROOT / st["sdc"]), ("with_pending_proposals", o / "with_proposals.sdc")):
-        rep = run_mod.run(ROOT / ph["netlist"], f, spef=ROOT / ph["spef"], out_root=o / "runs", label=f"signoff-{name}", top_paths=3,
-                          top=st.get("top", "soc_top"))
-        res[name] = run_mod.headline(rep)
-    (o / "signoff.json").write_text(json.dumps(res, indent=1))
-    out(res)
+    """Detailed-route the design in force, extract parasitics, re-time it under the constraints in force and with
+    pending proposals, list the extracted design-rule violators and calibrate the guard band per net (signoff.py)."""
+    from . import signoff
+    out(signoff.public(signoff.run(a.ws, W.load(a.ws), a.threads, a.from_existing), a.top))
 
 
 def cmd_finding(a):
@@ -343,8 +329,12 @@ def main(argv=None):
     v.add_argument("--buffers", action="store_true", help="also list plain buffer cells")
     f = add("finding", cmd_finding, "record a classified finding with cited evidence")
     f.add_argument("--json", required=True, help="JSON file with class, disposition, title, subject, clusters, explanation, evidence")
-    g = add("signoff", cmd_signoff, "BENCHMARK SIDE: detailed route + extracted parasitics of the current design, re-timed (minutes)")
+    g = add("signoff", cmd_signoff, "detailed route + extracted parasitics of the design in force, re-timed (10 to 30 minutes); lists the "
+            "extracted design-rule violators and makes `drv` and the design-rule gate show them")
     g.add_argument("--threads", type=int, default=8)
+    g.add_argument("--top", type=_nonneg, default=30, help="number of violating nets to print (the record file keeps all)")
+    g.add_argument("--from-existing", action="store_true", help="do not route: take the signoff an older version of the tool left in the "
+                   "workspace (it must be of the design in force) as signoff S01")
     add("report", cmd_report, "final report: timing at start and now, findings, proposals, ECOs")
     add("trace", cmd_trace, "write work/<ws>/trace.html: the steps, proofs, gate verdicts and findings in order")
 

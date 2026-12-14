@@ -136,8 +136,12 @@ def report(ws, st: dict) -> dict:
                  "design_rule_pins_by_view": {
                      "plain_estimate": cur["drv_violating_pins"] | {"view": "global-route estimate"},
                      "guard_band": cur.get("drv_guard_violating_pins"),
+                     "after_extraction": ({k: v for k, v in st["signoffs"][-1].items() if k != "files"}
+                                          | {"of_the_design_in_force": st["signoffs"][-1]["design_revision"] == st["current"]["seq"],
+                                             "signoffs": [x["id"] for x in st["signoffs"]]}) if st.get("signoffs") else None,
                      "note": "the ECO gates enforce both views; the guard band (wire capacitance scaled up, margin for detailed route) is the "
-                             "stricter one and the one `drv` lists. design_rule_pins is the plain estimate. guard_band is null for a run without it."},
+                             "stricter one and the one `drv` lists. design_rule_pins is the plain estimate. guard_band is null for a run without it. "
+                             "after_extraction is the last `signoff` (detailed route, extracted parasitics); null if none was run."},
                  "real_violations_not_fixed": [
                      {"finding": f["id"], "disposition": f["disposition"], "check": (v := f["violation"])["check"], "endpoints": len(v["endpoints"]),
                       "still_failing": len(set(v["endpoints"]) & set(_failing(st, st["current"]["run_id"], v["check"]))),
