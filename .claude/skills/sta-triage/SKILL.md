@@ -118,6 +118,20 @@ output can carry the parent's signal name; use the name the netlist shows.
      anything is changed and costs nothing.
    - Weak cell (low drive variant) with a large stage delay: `resize` to a stronger
      variant from `variants`.
+   - A path you have shown to be a constraint bug gets no ECO, and the tool enforces it. Before a
+     patch runs, the current design is timed with your evidence applied (pending proposals, and
+     the changes of the `whatif` runs cited by your `constraint_bug` / `constraint_bug_protected`
+     findings). A failing endpoint that passes there marks its path as a constraint-bug path. An
+     operation on such a path (resize of a cell on it, `buffer_net` / `repeater` on a net of it,
+     `hold_delay` on a pin of it) is left out of the patch unless
+     (a) the net it acts on (for a resize: the net the cell drives) is listed by `drv` now: it is
+     then a design-rule fix and is marked as such in the result, or
+     (b) the same cell or net is also on a path that still fails with your evidence applied.
+     The result lists both under `constraint_bug_paths` (`left_out`, `allowed_marked`); left-out
+     operations cost nothing, and a patch with nothing left is refused at no cost. Do not resubmit
+     a left-out operation. Upsizing an upstream driver whose own net does not violate is not a
+     design-rule fix: if a design-rule fix on such a path needs help, act on the violating net
+     itself (`repeater` or `buffer_net`). `status` shows the evidence in use (`constraint_bug_evidence`).
    - A patch can fail a gate through a side effect: an upsized cell loads the net feeding
      it, a buffer or delay cell changes a path that shares a net with it. When the failure
      can be linked to specific operations, the tool leaves those out and retries (at most

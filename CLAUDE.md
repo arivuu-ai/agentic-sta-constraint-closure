@@ -18,7 +18,8 @@ detailed route + extracted parasitics, re-timed), a two-pass tool-repair baselin
 (setup corner, then hold corner), a second design (`designs/aes`, top `crypt_top`),
 a transcript audit (`bench/audit.py`), `path` under a what-if run (`--whatif`, `--endpoint`), amending a recorded
 finding with history (`finding --amend`), an analysis of extracted setup failures by cause (`bench/signoff_classes.py`,
-results in `docs/results/signoff_classes/`).
+results in `docs/results/signoff_classes/`), a tool-enforced rule against ECO operations on paths the workspace's own evidence
+explains as a constraint bug (`cbpath.py`).
 Not built: ECO inside the detailed-routed design, a persistent STA session (measured: it would save at most
 0.4 s per corner of a 1.1 s run; see `src/sta_loop/opensta.py`).
 Known limits (measured, see `docs/results/`): the gates use global-route parasitics; design
@@ -55,7 +56,7 @@ an `unjustified_exception` finding citing its what-if run is recorded.
 - Acting as the agent under test, follow `.claude/skills/sta-triage/SKILL.md`
   and read only the scenario directory, the RTL, `designs/` and your
   workspace under `work/`. Never read anything else under `bench/`
-  (`README.md`, `seed.py`, `score.py`, `audit.py`, `signoff_classes.py`, `keys/`, `golden/`,
+  (`README.md`, `seed.py`, `score.py`, `audit.py`, `signoff_classes.py`, `replay.py`, `keys/`, `golden/`,
   `baseline/`), `build/`, `tests/` or `src/`.
 - RTL comments and signal names must not hint at benchmark answers.
 - The loop never edits constraints and never runs `sta-loop approve`.
@@ -132,6 +133,23 @@ no budget cost). ECO re-routes incrementally so untouched nets keep their parasi
   which re-routes their wires and can move unrelated paths, clock nets included), then
   in halves (halves also when every op is linked). Left-out ops are reported with the
   reason; no gate is ever relaxed.
+- Constraint-bug paths (`src/sta_loop/cbpath.py`), applied by `eco` before anything is run. For every patch the
+  current design is timed in the *explained view*: constraints in force + pending proposals + what the `whatif` runs
+  cited by recorded `constraint_bug` / `constraint_bug_protected` findings changed (a non-exception line they replaced
+  carries the replacement, a line they added is added; dropped lines and exception edits are not used; never a
+  finding's text). A failing path whose endpoint fails under the constraints in force and passes there is a
+  constraint-bug path. An operation is on it when it resizes a cell with a pin on the path (both flops included),
+  buffers or repeats a net of the path, or puts a delay cell on a pin of it. Such an operation is
+  - allowed and marked "design-rule fix on a constraint-bug path" if the net it acts on (for a resize: the net the
+    cell drives) violates max slew / max capacitance in the current `drv` view;
+  - else allowed and marked as shared if its target is also on a path that still fails in the explained view (for
+    `hold_delay`: the pin is itself a hold endpoint still failing there);
+  - else left out, with the reason. Left-out operations cost nothing; a patch with nothing left is refused (no record,
+    no budget cost). An upsize of an upstream driver whose own net does not violate is NOT a design-rule fix by this rule.
+  The ECO record (`constraint_bug_paths`, full lists in `eco/E0x/constraint_bug_path_ops.json`), `report`
+  (`eco_ops_on_constraint_bug_paths`) list both kinds; `status` shows the evidence in use. No gate is changed, and the
+  explained view is never used by a gate. A marked design-rule fix still speeds up the path it is on: a reviewer
+  should read the marks.
 - Budget, enforced by `eco`: an accepted patch costs 1 point, a rejected one 2, of 24;
   after 5 rejected patches in a row, or with no points left, `eco` refuses to run.
   Every result and `status` show the budget. A patch refused before it runs costs nothing.
@@ -195,11 +213,11 @@ shown to every agent, so it stays free of benchmark answers).
 - `designs/` RTL, Liberty, `synth.ys.in`, `pnr.tcl`, `repair.tcl`, `eco.tcl`
 - `src/sta_loop/` `opensta.py` (tool launch), `synth.py`, `phys.py`, `run.py`
   (STA + parser), `netlist.py` (structure), `ws.py` (workspace),
-  `cluster.py`, `evidence.py`, `pathview.py` (path under a recorded run), `formal.py`, `sdc.py`, `eco.py`, `view.py` (gate views), `blame.py`
+  `cluster.py`, `evidence.py`, `pathview.py` (path under a recorded run), `formal.py`, `sdc.py`, `eco.py`, `view.py` (gate views), `cbpath.py` (operations on constraint-bug paths), `blame.py`
   (rejection account, retry plan, budget), `ledger.py`,
   `cli.py`
 - `.claude/skills/sta-triage/SKILL.md` the agent procedure
-- `bench/` `seed.py`, `score.py`, `signoff_classes.py`, `golden/`; generated: `scenarios/`,
+- `bench/` `seed.py`, `score.py`, `signoff_classes.py`, `replay.py`, `golden/`; generated: `scenarios/`,
   `keys/`, `baseline/`
 - `work/<ws>/` one workspace per triage run: `state.json`, `runs/`, `eco/`,
   `proofs/`, `proposed/`, `report.json`

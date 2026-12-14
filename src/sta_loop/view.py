@@ -159,8 +159,9 @@ def _variants(susp: list) -> list:
     return out or [fixed]
 
 
-def _write(ws, st: dict, name: str, repl: dict, drop: set):
-    """In-force constraints with `repl` lines replaced and `drop` lines removed, then pending proposals (as the base view)."""
+def _write(ws, st: dict, name: str, repl: dict, drop: set, add: list | None = None):
+    """In-force constraints with `repl` lines replaced and `drop` lines removed, then pending proposals (as the base view),
+    then the `add` lines that are not there yet."""
     text = (ROOT / st["sdc"]).read_text()
     lines, gone = text.splitlines(), set()
     for e in S.entries(text):
@@ -172,6 +173,8 @@ def _write(ws, st: dict, name: str, repl: dict, drop: set):
     for p in st["proposals"]:
         if p["status"] == "pending_human_approval":
             out += "\n".join(ln for ln in p["lines"] if ln not in out) + "\n"
+    for ln in add or []:
+        out += ln + "\n" if ln not in out else ""
     d = W.path(ws) / "gate_views"
     d.mkdir(exist_ok=True)
     f = d / f"{name}_{hashlib.sha256(out.encode()).hexdigest()[:8]}.sdc"

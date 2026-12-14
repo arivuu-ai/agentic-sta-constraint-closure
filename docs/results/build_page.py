@@ -58,6 +58,7 @@ def load(ws):
         "eco": [d["eco"]["attempted"], d["eco"]["accepted"]],
         "wns": [t[k]["setup_wns_ns"] for k in ("tool_repair", "agent_now")],
         "unmatched": d.get("unmatched_findings_for_review", []),
+        "observations": d.get("unseeded_constraint_observations", []),
         "on_bug": d["summary"]["eco_ops_on_constraint_bug_paths"],
     }
 
@@ -128,7 +129,8 @@ def run_table():
             cls = "ok" if r["correct"] == r["seeded"] else "bad"
             verdict = f"<span class='pill {cls}'>{r['correct']} of {r['seeded']}</span>"
             if r["seeded"] == 0:
-                verdict = ("<span class='pill warn'>1 finding to review</span>" if r["unmatched"] else "<span class='pill ok'>no false finding</span>")
+                verdict = ("<span class='pill warn'>1 finding to review</span>" if r["unmatched"] else
+                           "<span class='pill warn'>observation, not graded</span>" if r["observations"] else "<span class='pill ok'>no false finding</span>")
             p, s, h = r["pins"], r["setup"], r["hold"]
             out.append(f"<tr><td class='m'>{r['scn']}</td><td>{E(faults)}</td><td>{verdict}</td>"
                        f"<td class='n'>{p[0]:,}</td><td class='n'>{p[1]:,}</td><td class='n'>{p[2]:,}</td>"
