@@ -212,6 +212,69 @@ def deep_rows():
                      f"<td class='n'>{r['setup'][1]} / {r['setup'][2]}</td></tr>" for r in deep)
 
 
+# Re-runs of 14 December on the changed loop (workspaces v7-*), beside the run of the same scenario reported on this page.
+V7 = ["t01", "t03", "a03", "a04", "a06", "a08"]
+
+
+def v7_section():
+    rows, new = [], []
+    for sid in V7:
+        if not (ROOT / f"build/score-v7-{sid}.json").exists():
+            continue
+        n = load(f"v7-{sid}")
+        g = json.loads((ROOT / f"work/v7-{sid}/signoff/signoff.json").read_text())
+        st = json.loads((ROOT / f"work/v7-{sid}/state.json").read_text())
+        rp = json.loads((ROOT / f"work/v7-{sid}/report.json").read_text())
+        sc = json.loads((ROOT / f"build/score-v7-{sid}.json").read_text())["summary"]
+        o = next(r for r in allr if r["scn"] == sid)["sg"]
+        c = g["constraints_in_force"]
+        n |= {"retried": sum(1 for e in st["eco"] if e["accepted"] and (e.get("auto_trim") or {}).get("retries")), "signoffs": len(st.get("signoffs", [])),
+              "marked": sc.get("eco_ops_on_constraint_bug_paths", 0), "unjust": sc.get("eco_ops_on_constraint_bug_paths_unjustified", 0),
+              "cond": len((rp.get("conditional_on_human_confirmation") or {}).get("eco") or []),
+              "own": json.loads((ROOT / f"build/audit-v7-{sid}.json").read_text()).get("own_saved_output_reads", 0)}
+        new.append(n)
+        rows.append(f"<tr><td class='m'>{sid}</td><td class='n'>{n['correct']} of {n['seeded']}</td><td class='n'>{n['eco'][1]} of {n['eco'][0]}</td><td class='n'>{n['retried']}</td>"
+                    f"<td class='n'>{o['hold'][2]} / <b>{c['hold']['failing_endpoints']}</b> / {o['hold'][0]}</td>"
+                    f"<td class='n'>{o['ext']} / <b>{pins_of(c)}</b> / {o['tool']}</td>"
+                    f"<td class='n'>{o['setup'][1]} / <b>{c['setup']['failing_endpoints']}</b> / {o['setup'][0]}</td>"
+                    f"<td class='n'>{o['drc'][1]} / <b>{g['route_drc_violations']}</b> / {o['drc'][0]}</td><td class='n'>{n['signoffs']}</td></tr>")
+    if not rows:
+        return ""
+    t = lambda f: sum(f(r) for r in new)
+    return "\n".join([
+        f"<section><h2>Update, 14 December: the shortfalls were worked on and {len(new)} scenarios run again</h2>",
+        f"<p>The shortfalls listed further down were worked on, and the scenarios they showed up in were given to fresh agents under the same blind rules. "
+        f"They classified {t(lambda r: r['correct'])} of {t(lambda r: r['seeded'])} seeded faults correctly, with {t(lambda r: r['fw'])} false waivers and "
+        f"{t(lambda r: r['audit'])} forbidden reads in {t(lambda r: r['calls']):,} audited tool calls. {t(lambda r: r['eco'][1])} of {t(lambda r: r['eco'][0])} ECO attempts were accepted, "
+        f"{t(lambda r: r['retried'])} of them only on the automatic retry. Everything below this section is about the 29 runs of 10 and 11 December.</p>",
+        "<div class='scroll'><table><thead><tr><th>Scenario</th><th class='n'>Faults correct</th><th class='n'>ECOs accepted</th><th class='n'>Needed a retry</th>"
+        "<th class='n'>Hold endpoints failing<br>before / now / OpenROAD repair</th><th class='n'>Violating pins<br>before / now / OpenROAD repair</th>"
+        "<th class='n'>Setup endpoints failing<br>before / now / OpenROAD repair</th><th class='n'>Route violations<br>before / now / OpenROAD repair</th><th class='n'>Signoffs run</th></tr></thead><tbody>",
+        "\n".join(rows), "</tbody></table></div>",
+        "<p class='note'>All columns after detailed routing and extraction, constraints as seeded. \"Before\" is the run of the same scenario in the tables below.</p>",
+        "<h3>What changed in the loop</h3><ul>",
+        "<li><b>Hold must keep a margin for routing.</b> Measured on the 29 extracted designs, hold slack drops by up to 39.9 ps on endpoints near zero, and every endpoint that failed after routing "
+        "had been left untouched at under 17 ps. Hold is now also required to be 40 ps or more; endpoints under that are listed as open hold work. The test against zero is unchanged.</li>",
+        "<li><b>Operations on a path the agent has classed as a constraint bug are screened by the tool.</b> One is left out unless it fixes a design-rule violation on that net or the cell is shared with a path that still fails; "
+        f"an allowed one is marked in the record. In these runs {t(lambda r: r['marked'])} were marked and {t(lambda r: r['unjust'])} were unjustified.</li>",
+        "<li><b>Design rules are checked inside the place-and-route step,</b> so a resize that overloads a clean net is dropped before anything is timed. Replaying all 212 accepted patches of the earlier runs, "
+        "69 of the 99 that had needed a retry passed on the first attempt.</li>",
+        "<li><b>Signoff is a step of the loop.</b> The agent routes and extracts the design, the tool stores each net's measured ratio of extracted to estimated capacitance, and the design-rule gate uses it. "
+        "A single factor cannot do this: the nets that violate only after routing have ratios from 1.3 to above 5.</li>",
+        "<li><b>Smaller fixes:</b> synchronizer checks look through buffers an ECO inserted, a path hidden by an exception can be displayed, a recorded finding can be amended with its history kept.</li></ul>",
+        "<h3>What this update does not show</h3><ul>",
+        f"<li><b>Six scenarios, one run each.</b> The other 23 were not run on the changed loop. A run now takes one to three hours, because each of the {t(lambda r: r['signoffs'])} signoffs is a detailed route.</li>",
+        "<li><b>Design rules after routing do not converge.</b> Every signoff is a new route and brings a few new nets over a limit. In a04 the count went 45, 7, 14 over three signoffs and the run ended on 14, with one route violation. "
+        "Closing this needs ECO inside the routed design, which is not built.</li>",
+        "<li><b>The setup counts on a06 and a08 moved a long way, in opposite directions, and neither is a real change in quality.</b> Their failing endpoints come from a wrong input delay. "
+        "Design-rule fixes on those paths speed them up as a side effect; how many then pass depends on which fixes the agent chose. "
+        f"The tool marks such operations, and {t(lambda r: r['cond'])} ECOs across {sum(1 for r in new if r['cond'])} runs are listed as conditional on a person confirming the finding.</li>",
+        "<li><b>Hold fixes put delay cells inside synchronizers.</b> The agents reported it; the tool lists the cells and does not judge the lost settling time.</li>",
+        "<li><b>Two new chosen numbers,</b> 40 ps for hold and 1.25 for route-to-route variation, both calibrated on these same two designs.</li>",
+        f"<li><b>The audit lists {t(lambda r: r['own'])} reads of an agent's own saved command output</b> (in a04), which are not counted as forbidden reads.</li>",
+        "<li>The six runs used the loop before three small fixes made afterwards (citing a signoff in a finding, a tighter stop rule for signoff, the audit rule above).</li></ul></section>"])
+
+
 o_seeded, o_correct = tot(old, lambda r: r["seeded"]), tot(old, lambda r: r["correct"])
 o_att, o_acc = tot(old, lambda r: r["eco"][0]), tot(old, lambda r: r["eco"][1])
 sub = {
@@ -220,7 +283,7 @@ sub = {
     "OLD_BETTER": sum(1 for r in allr if r["sg"]["old"] < r["sg"]["tool"]),
     "FAM_ROWS": fam_table(), "RUN_ROWS": run_table(), "SIGNOFF_ROWS": signoff_table(), "SHORTFALLS": shortfalls(), "DEEP_ROWS": deep_rows(),
     "O_RUNS": len(old), "O_CORRECT": o_correct, "O_SEEDED": o_seeded, "O_ATT": o_att, "O_ACC": o_acc,
-    "O_STALLED": sum(1 for r in old if r["pins"][2] > 3), "OPEN_REAL": len(open_real), "OPEN_REAL_NAMES": names(open_real) or "none",
+    "O_STALLED": sum(1 for r in old if r["pins"][2] > 3), "V7": v7_section(), "OPEN_REAL": len(open_real), "OPEN_REAL_NAMES": names(open_real) or "none",
 }
 page = (Path(__file__).parent / "template.html").read_text()
 for k, v in sub.items():
