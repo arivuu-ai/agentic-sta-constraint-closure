@@ -2,7 +2,7 @@
 import json
 import time
 
-from . import cluster, netlist as N, run as R, view, ws as W
+from . import cbpath, cluster, netlist as N, run as R, view, ws as W
 from .paths import ROOT, rel
 
 CLASSES = {
@@ -131,6 +131,7 @@ def report(ws, st: dict) -> dict:
         "eco": [{k: e[k] for k in ("id", "reason", "operations", "accepted", "pre_run_id", "post_run_id", "area_um2")} |
                 {"failed_gates": [g for g, v in e["gates"].items() if not v["pass"]]} for e in st["eco"]],
         "proofs": [{k: p[k] for k in ("id", "kind", "verdict", "result")} for p in st["proofs"]],
+        "eco_ops_on_constraint_bug_paths": cbpath.summary(st),
         "open": {"setup_failing_endpoints": cur["setup"]["failing_endpoints"], "hold_failing_endpoints": cur["hold"]["failing_endpoints"],
                  "design_rule_pins": cur["drv_violating_pins"],
                  "design_rule_pins_by_view": {

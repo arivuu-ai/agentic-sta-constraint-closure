@@ -4,7 +4,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import blame, cluster, eco, evidence, formal, ledger, netlist, run as run_mod, sdc, synth as synth_mod, view, ws as W
+from . import blame, cbpath, cluster, eco, evidence, formal, ledger, netlist, run as run_mod, sdc, synth as synth_mod, view, ws as W
 from .opensta import OpenSTAError
 from .paths import ROOT, rel
 
@@ -55,7 +55,10 @@ def cmd_status(a):
          "proofs": [{"id": p["id"], "kind": p["kind"], "verdict": p["verdict"]} for p in st["proofs"]],
          "proposals": [{"id": p["id"], "status": p["status"]} for p in st["proposals"]],
          "findings": [{"id": f["id"], "class": f["class"], "title": f["title"]} for f in st["findings"]],
-         "gate_views": view.plan(st)})
+         "gate_views": view.plan(st),
+         "constraint_bug_evidence": {k: v for k, v in cbpath.changes(st).items() if k in ("from_findings", "not_used")}
+                                    | {"pending_proposals": [p["id"] for p in st["proposals"] if p["status"] == "pending_human_approval"],
+                                       "rule": cbpath.RULE}})
 
 
 def _clusters(st):

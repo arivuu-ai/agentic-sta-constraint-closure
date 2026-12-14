@@ -9,7 +9,7 @@ import shutil
 import time
 from pathlib import Path
 
-from . import blame as B, cluster, netlist as N, phys, run as R, sdc as S, view as V, ws as W
+from . import blame as B, cbpath as C, cluster, netlist as N, phys, run as R, sdc as S, view as V, ws as W
 from .opensta import OpenSTAError
 from .paths import HOLD_CORNER, ROOT, SETUP_CORNER, rel
 
@@ -242,6 +242,18 @@ def apply(ws, st: dict, ops: list[dict], reason: str, auto_trim: bool = True) ->
     pre = W.report_of(st)
     pre_gate = W.sta(ws, st, cur, gate_sdc, f"eco-{eid}-pre") if pending else pre
     views = V.prepare(ws, st, cur, pre_gate, eid)
+    # Operations on paths the workspace's own evidence explains as a constraint bug are left out before anything is run,
+    # unless a design-rule violation on that net or a still-failing path through the target justifies them (see cbpath).
+    cb = C.prepare(ws, st, cur, pre, pre_gate, gate_sdc, pending, eid)
+    cb_keep, cb_left, cb_marked = C.screen(cb, ops, nl0, pre)
+    if cb_left:
+        if not cb_keep:
+            W.save(ws, st)   # keeps the runs just made; no ECO is recorded
+            raise EcoError(f"patch refused before it was applied (nothing was changed, no budget cost): all {len(ops)} operation(s) are on paths that "
+                           f"fail only because of a constraint bug by this workspace's evidence (explained-view run {cb['run_id']}), and none acts "
+                           f"on a net with a design-rule violation or on a path that still fails in that view. First: {cb_left[0]['left_out_because']}")
+        ops = [ops[i] for i in cb_keep]
+        validate(st, nl0, ops)
 
     # Retry with operations left out. Every attempt is a full run through every gate, unchanged; an attempt is
     # only ever made with fewer of the submitted operations, never with a relaxed check.
@@ -312,6 +324,7 @@ def apply(ws, st: dict, ops: list[dict], reason: str, auto_trim: bool = True) ->
            "gate_measured_under": {"sdc": rel(gate_sdc), "pending_proposals_included": pending,
                                    "pre_run_id": pre_gate["run_id"], "post_run_id": post_gate["run_id"]},
            "gate_views": V.record(ws, views, eid),
+           "constraint_bug_paths": C.record(ws, cb, eid, cb_left, cb_marked, ops, g["accepted"]),
            "under_constraints_in_force": {"setup_wns_ns": [hp["setup"]["wns_ns"], hq["setup"]["wns_ns"]],
                                           "setup_tns_ns": [hp["setup"]["tns_ns"], hq["setup"]["tns_ns"]],
                                           "setup_failing_endpoints": [hp["setup"]["failing_endpoints"], hq["setup"]["failing_endpoints"]]},

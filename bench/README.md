@@ -21,3 +21,33 @@ misclassifications, and timing versus the tool-repair baseline.
 - Agents under test are barred from `bench/` (other than their scenario), `build/`, `src/`, `tests/` and other workspaces.
 - `bench/audit.py <transcript> <scenario> <workspace>` checks an agent's tool calls against those rules.
 - `sta-loop score` reports `correct` (class + subject + action) and `strict_correct` (also the right kind of evidence cited).
+
+## ECO operations on constraint-bug paths (`eco_ops_on_constraint_bug_paths`)
+For every accepted ECO the scorer takes the paths that fail, in that ECO's own pre run under the constraints in force
+(the design the patch was applied to), because of a seeded constraint fault (`CONSTRAINT_PATHS` in `score.py`). It
+then lists every applied operation of any kind whose target is on one: `resize` (a cell with a pin on the path),
+`buffer_net` / `repeater` (a net of the path), `hold_delay` (a pin of the path). Each is put in one category:
+- `marked_design_rule_fix`, `marked_shared_with_open_path`: the tool allowed it and marked it (`sta_loop/cbpath.py`).
+- `unmarked_design_rule_fix`: not marked (a workspace made before the rule, or evidence recorded too late), but by the
+  scorer's own check the net it acts on violated max slew / max capacitance before the patch.
+- `unmarked_shared_with_real_path`: not marked; the target is also on a failing path no seeded constraint fault explains.
+- `unjustified`: none of these. This is the count that should be zero (`summary.eco_ops_on_constraint_bug_paths_unjustified`).
+`summary.eco_ops_on_constraint_bug_paths` is the total over all categories; `..._by_category` and `..._by_op` break it
+down; `summary.eco_ops_left_out_by_tool_on_constraint_bug_paths` counts what the tool left out. Before this change the
+field counted `resize` (and `hold_delay`) only, on the paths of the baseline run, without categories: totals differ.
+
+## Findings that match no seeded fault
+A finding that is not `design_rule` and matches no seeded fault goes to one of two lists, never to `correct`:
+- `unseeded_constraint_observations`: class `constraint_bug_protected`, not a misclassification, and by measurement it
+  waives nothing: no cited what-if run makes a failing endpoint pass (each run is compared with the run of the same
+  design under the constraints in force; the numbers are in the entry), and no accepted ECO set endpoints aside on it.
+  It is NOT graded, neither correct nor wrong: the scorer cannot tell whether the remark about the constraints is true.
+  A reviewer decides. `summary.unseeded_constraint_observations` counts them.
+- `unmatched_findings_for_review`: everything else (as before).
+On a clean scenario `summary.clean_scenario` is `no_timing_findings`, `unseeded_observation_only` (only entries of the
+first list) or `false_alarm` (any entry of the second). `expected_clean_and_no_timing_findings` keeps its literal
+meaning (no finding other than `design_rule`), so it is false in the last two cases; read `clean_scenario` to tell them apart.
+
+## Replay
+`python -m bench.replay <source ws> <new ws>` repeats a finished workspace's what-if runs, proposals, submitted ECO
+patches and findings, in their recorded order, on the current code, and writes `<new ws>/replay.json`.

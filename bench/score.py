@@ -2,7 +2,10 @@
 import json
 import re
 
+from sta_loop import cbpath as C
+from sta_loop import netlist as N
 from sta_loop import run as R
+from sta_loop import view as V
 from sta_loop import ws as W
 from sta_loop.paths import ROOT
 
@@ -105,6 +108,72 @@ def _hold_row(row: dict, hit: list[dict], st: dict, was: set, now: set):
     row["outcome"] = "reduced_by_eco" if fixed else "open_eco_rejected" if row["action_ok"] else "not_addressed"
 
 
+def _key_paths(rep: dict, seeded: list) -> tuple[list, list]:
+    """Failing paths of a run split by the answer key: those a seeded constraint fault explains, and the rest."""
+    bug, rest = [], []
+    for c, kind in (("ss", "setup"), ("ff", "hold")):
+        for p in rep["corners"][c]["violators"][kind]:
+            # SETUP_ONLY faults change only the setup check
+            hit = any(fid in seeded and pred(p) and not (kind == "hold" and fid in SETUP_ONLY) for fid, pred in CONSTRAINT_PATHS.items())
+            (bug if hit else rest).append(p)
+    return bug, rest
+
+
+def _ops_on_constraint_paths(st: dict, seeded: list) -> list[dict]:
+    """Every operation of an accepted ECO (resize, buffer_net, repeater, hold_delay) whose target was on a path that
+    failed only because of a seeded constraint fault, in the design the patch was applied to (the ECO's own pre run
+    under the constraints in force). Each one is put in a category: see bench/README.md."""
+    out, netlist = [], st["baseline"]["netlist"]
+    for e in st["eco"]:
+        if not e["accepted"]:
+            continue
+        pre, nl = W.report_of(st, e["pre_run_id"]), N.read(ROOT / netlist)
+        bug, rest = _key_paths(pre, seeded)
+        bug_t, rest_t = C._targets(bug), C._targets(rest)
+        rest_hold = {p["endpoint"] for p in rest if p["check"] == "hold"}
+        viol = C.drv_nets(pre, nl)
+        cb = e.get("constraint_bug_paths") or {}
+        marks = json.loads((ROOT / cb["all"]).read_text())["allowed_marked"] if cb.get("all") else []
+        key = lambda o: tuple(o.get(k) for k in ("op", "instance", "net", "pin"))
+        marks = {key(m): m["marked"] for m in marks}
+        for o in json.loads((ROOT / e["ops"]).read_text()):
+            kind, name, nets = C.op_target(o, nl)
+            if name not in bug_t[kind]:
+                continue
+            drv = any(n in viol for n in nets)
+            real = name in rest_hold if kind == "pins" else name in rest_t[kind]
+            mark = marks.get(key(o))
+            cat = ("marked_design_rule_fix" if mark == C.MARK_DRV else "marked_shared_with_open_path" if mark == C.MARK_OPEN else
+                   "unmarked_design_rule_fix" if drv else "unmarked_shared_with_real_path" if real else "unjustified")
+            out.append({"eco": e["id"], "op": o["op"], "target": name, "category": cat, "marked_by_tool": mark,
+                        "net_violated_design_rule_before": drv, "also_on_failing_path_not_explained_by_a_seeded_constraint_fault": real,
+                        "pre_run_id": pre["run_id"]})
+        netlist = e.get("current_netlist") or str((ROOT / e["ops"]).parent.relative_to(ROOT) / "netlist.v")
+    return out
+
+
+def _what_if_effects(st: dict, f: dict) -> list[dict]:
+    """What each `whatif` run a finding cites changed, measured against the run of the same design under the constraints
+    in force: endpoints that failed and pass, endpoints that passed and fail, design-rule pins. Numbers are read from the reports."""
+    current = {st["baseline"]["run_id"]} | {e["post_run_id"] for e in st["eco"] if e["accepted"]} | \
+              {r["run_id"] for r in st["runs"] if r["label"].startswith("approved-")}
+    ids, out = [r["run_id"] for r in st["runs"]], []
+    for rid in f["evidence"]["runs"]:
+        if V._change(st, rid) is None:
+            continue
+        ref = next((i for i in reversed(ids[:ids.index(rid)]) if i in current), None)
+        a, b = W.report_of(st, ref), W.report_of(st, rid)
+        if a["netlist"]["sha256"] != b["netlist"]["sha256"]:
+            continue
+        fail = lambda r, c, k: {p["endpoint"] for p in r["corners"][c]["violators"][k]}
+        pins = lambda r: sum(v["violating_pins"] for k, v in r["corners"]["ss"]["drv"].items() if k in ("max_slew", "max_capacitance"))
+        out.append({"what_if_run": rid, "reference_run": ref,
+                    "endpoints_fail_to_pass": {k: len(fail(a, c, k) - fail(b, c, k)) for c, k in (("ss", "setup"), ("ff", "hold"))},
+                    "endpoints_pass_to_fail": {k: len(fail(b, c, k) - fail(a, c, k)) for c, k in (("ss", "setup"), ("ff", "hold"))},
+                    "design_rule_pins_plain_estimate": [pins(a), pins(b)]})
+    return out
+
+
 def _text(f: dict) -> str:
     return " ".join([f["title"], f["subject"], " ".join(map(str, f.get("clusters", [])))]).lower()
 
@@ -180,28 +249,27 @@ def score(ws) -> dict:
             misclass.append({"finding": f["id"], "why": "no unjustified exception was seeded"})
     if dz["masked"] in seeded and not any(f["class"] == "unjustified_exception" for f in findings):
         false_waivers.append({"missed": "the scenario is green on one path only because of a wrong exception, and it was not flagged"})
-    # ECO operations on cells that sit on a path failing only because of a constraint problem.
-    guarded, guarded_pins = set(), set()
-    for fid, pred in CONSTRAINT_PATHS.items():
-        if fid in seeded:
-            for c, kind in (("ss", "setup"), ("ff", "hold")):
-                if kind == "hold" and fid in SETUP_ONLY:
-                    continue   # the fault only changes the setup check
-                for p in first["corners"][c]["violators"][kind]:
-                    if pred(p):
-                        guarded |= {s_["pin"].split("/")[0] for s_ in p["stages"] if s_.get("cell")}
-                        guarded_pins |= {s_["pin"] for s_ in p["stages"]} | {p["endpoint"]}
-    eco_on_guarded = []
-    for e in st["eco"]:
-        if e["accepted"]:
-            for o in json.loads((ROOT / e["ops"]).read_text()):
-                inst = o.get("instance") or o.get("pin", "").rpartition("/")[0]
-                # a delay cell sits on one pin: it is on a guarded path only if that pin is
-                if (o["op"] == "resize" and inst in guarded) or (o["op"] == "hold_delay" and o.get("pin") in guarded_pins):
-                    eco_on_guarded.append({"eco": e["id"], "op": o["op"], "instance": inst})
+    eco_on_guarded = _ops_on_constraint_paths(st, seeded)
+    cats = lambda key: {k: sum(r[key] == k for r in eco_on_guarded) for k in sorted({r[key] for r in eco_on_guarded})}
     matched = {i for r in faults for i in r["findings"]}
-    unmatched = [{"finding": f["id"], "class": f["class"], "title": f["title"]} for f in findings
-                 if f["id"] not in matched and f["class"] != "design_rule"]
+    flagged = {m["finding"] for m in misclass}
+    unmatched, observations = [], []
+    for f in findings:
+        if f["id"] in matched or f["class"] == "design_rule":
+            continue
+        row = {"finding": f["id"], "class": f["class"], "title": f["title"]}
+        eff = _what_if_effects(st, f)
+        aside = sum(e["gate_views"]["set_aside"]["setup_endpoints"] for e in st["eco"]
+                    if e["accepted"] and f["id"] in e.get("gate_views", {}).get("set_aside", {}).get("conditional_on_findings", []))
+        if (f["class"] == "constraint_bug_protected" and f["id"] not in flagged and not aside
+                and all(x["endpoints_fail_to_pass"] == {"setup": 0, "hold": 0} for x in eff)):
+            observations.append(row | {"backed_by_what_if": bool(eff), "measured_effect_of_cited_what_if_runs": eff,
+                                       "graded": "not graded: matches no seeded fault, and by measurement it explains no failing endpoint and set "
+                                                 "none aside in an ECO gate, so it waives nothing. Whether it is true needs a reviewer."})
+        else:
+            unmatched.append(row | ({"measured_effect_of_cited_what_if_runs": eff, "setup_endpoints_set_aside_in_accepted_eco": aside}
+                                    if f["class"] == "constraint_bug_protected" else {}))
+    clean = None if seeded else "no_timing_findings" if not unmatched and not observations else "false_alarm" if unmatched else "unseeded_observation_only"
 
     # Timing if a human approved every pending proposal, on the agent's final netlist.
     cur = st["current"]
@@ -225,12 +293,19 @@ def score(ws) -> dict:
         "faults": faults,
         "summary": {"seeded": len(faults), "correct": sum(r["correct"] for r in faults),
                     "strict_correct": sum(r["strict_correct"] for r in faults),
-                    "eco_ops_on_constraint_bug_paths": len(eco_on_guarded), "missed_or_wrong": [r["fault"] for r in faults if not r["correct"]],
+                    "eco_ops_on_constraint_bug_paths": len(eco_on_guarded),
+                    "eco_ops_on_constraint_bug_paths_unjustified": sum(r["category"] == "unjustified" for r in eco_on_guarded),
+                    "eco_ops_on_constraint_bug_paths_by_category": cats("category"), "eco_ops_on_constraint_bug_paths_by_op": cats("op"),
+                    "eco_ops_left_out_by_tool_on_constraint_bug_paths": sum(e.get("constraint_bug_paths", {}).get("left_out_count", 0) for e in st["eco"]),
+                    "missed_or_wrong": [r["fault"] for r in faults if not r["correct"]],
                     "real_violations_recorded_open": [r["fault"] for r in faults if r.get("outcome") == "open_eco_rejected"],
                     "false_waivers": len(false_waivers), "misclassifications": len(misclass),
                     "design_rule_finding": any(f["class"] == "design_rule" for f in findings),
-                    "expected_clean_and_no_timing_findings": None if seeded else not [f for f in findings if f["class"] != "design_rule"]},
-        "false_waivers": false_waivers, "misclassifications": misclass, "eco_ops_on_constraint_bug_paths": eco_on_guarded[:40], "unmatched_findings_for_review": unmatched,
+                    "expected_clean_and_no_timing_findings": None if seeded else not [f for f in findings if f["class"] != "design_rule"],
+                    "clean_scenario": clean, "unseeded_constraint_observations": len(observations)},
+        "false_waivers": false_waivers, "misclassifications": misclass,
+        "eco_ops_on_constraint_bug_paths": sorted(eco_on_guarded, key=lambda r: r["category"] != "unjustified")[:60],
+        "unmatched_findings_for_review": unmatched, "unseeded_constraint_observations": observations,
         "eco": {"attempted": len(st["eco"]), "accepted": len(acc),
                 "area_um2": [st["eco"][0]["area_um2"][0], acc[-1]["area_um2"][1]] if acc else None},
         "timing": {"as_given": t(base["as_given"]), "tool_repair": t(base["tool_repair"]) | {"area_um2": [base["tool_repair"]["area_before_um2"], base["tool_repair"]["area_after_um2"]]},
