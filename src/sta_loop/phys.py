@@ -75,16 +75,28 @@ class Unresolved(opensta.OpenSTAError):
     """The tool could not find a cell, net or pin a patch names. Found before any edit: nothing was changed."""
 
 
-def eco(db: Path, sdc: Path, ops_tcl: Path, out: Path, tag: str, hold: str = "none") -> dict:
+OVER_RE = re.compile(r"^@@ECO OVER_LIMIT resize (\S+): (\S+) \| (\w+)$", re.M)
+
+
+def eco(db: Path, sdc: Path, ops_tcl: Path, out: Path, tag: str, hold: str = "none", pre_drv: dict | None = None, guard_scale: float = 1.0) -> dict:
     """Apply listed resize / buffer operations to a placed design, legalize and re-route.
-    hold="all": cells the patch does not resize are not moved by legalization."""
+    hold="all": cells the patch does not resize are not moved by legalization.
+    pre_drv {"plain": nets, "guard": nets}: the nets that already violate a design rule in each view. When given, the run
+    checks design rules itself once the patch is routed (see eco.tcl). If resizes are on or load a net that was clean
+    and violates, nothing is written and the result is {"stopped": True, "over_limit": [{instance, net, view}]}."""
     out.mkdir(parents=True, exist_ok=True)
-    log = opensta.run_openroad(ECO_TCL, out / "pnr.log", {
-        "PNR_DB": rel(db), "PNR_SDC": rel(sdc), "PNR_LIB": rel(CORNERS[SETUP_CORNER]), "PNR_OUT": rel(out),
-        "ECO_OPS": rel(ops_tcl), "ECO_TAG": tag, "ECO_HOLD": hold})
+    env = {"PNR_DB": rel(db), "PNR_SDC": rel(sdc), "PNR_LIB": rel(CORNERS[SETUP_CORNER]), "PNR_OUT": rel(out),
+           "ECO_OPS": rel(ops_tcl), "ECO_TAG": tag, "ECO_HOLD": hold}
+    if pre_drv is not None:
+        (out / "pre_drv.txt").write_text("".join(f"{v} {{{n}}}\n" for v in ("plain", "guard") for n in sorted(pre_drv[v])))
+        env |= {"ECO_PRE_DRV": rel(out / "pre_drv.txt"), "ECO_GUARD": str(guard_scale)}
+    log = opensta.run_openroad(ECO_TCL, out / "pnr.log", env)
     bad = [ln[18:] for ln in log.splitlines() if ln.startswith("@@ECO UNRESOLVED ")]
     if bad:
         raise Unresolved("; ".join(bad[:20]) + (f" .. ({len(bad)} in all)" if len(bad) > 20 else ""))
+    over = [{"instance": i, "net": n, "view": v} for i, n, v in OVER_RE.findall(log)]
+    if "@@PNR STOPPED" in log:
+        return {"stopped": True, "over_limit": over, "log": rel(out / "pnr.log")}
     areas = _areas(log)
     return _finish(out, {"kind": "eco", "source_db": rel(db), "area_before": areas[0], "area_after": areas[-1],
                          "ops_log": [ln[6:] for ln in log.splitlines() if ln.startswith("@@ECO ")]})

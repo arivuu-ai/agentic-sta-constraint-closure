@@ -5,7 +5,7 @@ import shutil
 
 import pytest
 
-from sta_loop import blame as B, eco, netlist as N, phys, view, ws as W
+from sta_loop import blame as B, eco, netlist as N, phys, run as R, view, ws as W
 from sta_loop.opensta import OpenSTAError
 
 P = "sky130_fd_sc_hd__"
@@ -33,6 +33,7 @@ F2 = {"endpoint": "f2/D", "startpoint": "f1/Q", "stages": [{"pin": "f1/Q", "net"
 SIDE = {"op": "resize", "instance": "g2", "cell": P + "inv_4"}          # loads q1, not on the f2 path
 ON = {"op": "resize", "instance": "g1", "cell": P + "nand2_4"}          # on the f2 path
 FAR = [{"op": "hold_delay", "pin": f"u{i}/D"} for i in range(4)]        # no structural link to the f2 path
+RZ = {"op": "resize", "instance": "i3", "cell": P + "inv_2"}            # a resize with no structural link to the f2 path
 
 
 def _report(d, rid, setup=(), hold=(), slew=(), cap=()):
@@ -163,7 +164,7 @@ def fake_ws(design, monkeypatch):
     W.save(ws, st)
     state = {"culprits": set(), "calls": [], "hold": [], "quiet_cures": False, "tool_fails_on_call": (), "guard_only": False}
 
-    def attempt(ws_, st_, ops, out, tag, nl0, pre_gate, gate_sdc, label, hold="none", views=None):
+    def attempt(ws_, st_, ops, out, tag, nl0, pre_gate, gate_sdc, label, hold="none", views=None, in_run=False):
         out.mkdir(parents=True, exist_ok=True)
         (out / "ops.json").write_text(json.dumps(ops))
         bad = [o for o in ops if B.desc(o) in state["culprits"]]
@@ -201,8 +202,8 @@ def test_unlinked_failure_is_tried_in_halves_and_the_good_half_is_kept(fake_ws):
     ws, state = fake_ws
     state["culprits"] = {B.desc(FAR[0])}                          # in the first half: first half fails, second half passes
     rec = eco.apply(ws, W.load(ws), FAR, "t")
-    # the whole patch again with the other cells held in place, then one half, then the other
-    assert rec["accepted"] and [len(c) for c in state["calls"]] == [4, 4, 2, 2] and state["hold"] == ["none", "all", "all", "all"]
+    # a patch that only inserts cells is placed with the other cells held in place from the start; then one half, then the other
+    assert rec["accepted"] and [len(c) for c in state["calls"]] == [4, 2, 2] and state["hold"] == ["all", "all", "all"]
     assert state["calls"][-1] == [B.desc(o) for o in FAR[2:]]
     assert [o["pin"] for o in rec["auto_trim"]["dropped_ops"]] == ["u0/D", "u1/D"]
     assert all("not known to be at fault" in o["dropped_because"] for o in rec["auto_trim"]["dropped_ops"])
@@ -212,8 +213,8 @@ def test_unlinked_failure_is_tried_in_halves_and_the_good_half_is_kept(fake_ws):
 def test_unlinked_failure_is_first_retried_whole_with_other_cells_held_in_place(fake_ws):
     ws, state = fake_ws
     state["culprits"], state["quiet_cures"] = {B.desc(FAR[0])}, True
-    rec = eco.apply(ws, W.load(ws), FAR, "t")
-    assert rec["accepted"] and rec["operations"] == 4 and rec["auto_trim"]["dropped_count"] == 0
+    rec = eco.apply(ws, W.load(ws), FAR + [RZ], "t")             # with a resize in it, the neighbours may shift on the first attempt
+    assert rec["accepted"] and rec["operations"] == 5 and rec["auto_trim"]["dropped_count"] == 0
     assert state["hold"] == ["none", "all"] and "held in place" in rec["auto_trim"]["attempts"][0]["then"]
     assert rec["auto_trim"]["attempts"][1]["other_cells"] == "held in place"
 
@@ -240,19 +241,67 @@ def test_eco_is_refused_once_the_budget_is_spent(fake_ws):
 
 def test_a_retry_the_tools_cannot_complete_decides_nothing(fake_ws):
     ws, state = fake_ws
-    state["culprits"], state["tool_fails_on_call"] = {B.desc(FAR[3])}, (3,)      # the first half cannot be placed and routed
-    before = W.load(ws)["current"]
+    state["culprits"], state["tool_fails_on_call"] = {B.desc(FAR[3])}, (2,)      # the first half cannot be placed and routed
     rec = eco.apply(ws, W.load(ws), FAR, "t")
-    assert [len(c) for c in state["calls"]] == [4, 4, 2, 2] and not rec["accepted"]          # second half holds the culprit
-    assert "GRT-0232" in rec["auto_trim"]["attempts"][2]["tool_error"] and W.load(ws)["current"] == before
+    # the other half holds the culprit and is rejected; one of its two operations then passes on the last retry
+    assert [len(c) for c in state["calls"]] == [4, 2, 2, 1] and rec["accepted"] and rec["operations"] == 1
+    assert "GRT-0232" in rec["auto_trim"]["attempts"][1]["tool_error"] and rec["auto_trim"]["attempts"][1]["then"] == "retried with the other half"
     state["calls"].clear()
     state["culprits"], state["tool_fails_on_call"] = {B.desc(FAR[0])}, (2,)      # the hold-in-place retry itself fails
-    rec = eco.apply(ws, W.load(ws), FAR, "t")
-    assert not rec["accepted"] and rec["operations"] == 4 and rec["gates"]["hold_not_worse"]["pass"] is False
+    rec = eco.apply(ws, W.load(ws), FAR + [RZ], "t")
+    assert not rec["accepted"] and rec["operations"] == 5 and rec["gates"]["hold_not_worse"]["pass"] is False
     with pytest.raises(OpenSTAError):                                            # the patch as submitted: a tool error is an error
         state["calls"].clear()
         state["tool_fails_on_call"] = (1,)
         eco.apply(ws, W.load(ws), FAR, "t")
+
+
+def test_first_attempt_holds_other_cells_only_for_a_patch_that_inserts_cells_and_nothing_else(fake_ws):
+    ws, state = fake_ws
+    assert eco.apply(ws, W.load(ws), FAR[:2], "t")["auto_trim"]["attempts"][0]["other_cells"] == "held in place"
+    assert eco.apply(ws, W.load(ws), FAR[2:] + [RZ], "t")["auto_trim"]["attempts"][0]["other_cells"] == "may be shifted"
+    assert state["hold"] == ["all", "none"]
+
+
+def test_resizes_the_place_and_route_run_measures_over_a_design_rule_are_left_out_before_the_gates(fake_ws, monkeypatch):
+    """The in-run check stops a placement and names resizes; the attempt is placed again without them and gated once."""
+    ws, state = fake_ws
+    d = ws.parent / "pytest-blame-design"
+    st = W.load(ws)
+    _guard(ws / "runs", W.report_of(st) | {"report": st["runs"][0]["report"]}, [("i0/A", -0.2), ("i1/A", -0.2)])
+    monkeypatch.undo()                                             # the real _attempt, with stand-ins for OpenROAD and OpenSTA
+    placed = []
+
+    def fake_eco(db, sdc, ops_tcl, out, tag, hold="none", pre_drv=None, guard_scale=1.0):
+        text = pathlib.Path(ops_tcl).read_text()
+        placed.append((text.count("eco_"), pre_drv is not None, guard_scale))
+        (out / "pnr.log").write_text("log")
+        if pre_drv is not None and "eco_resize {g2}" in text:      # g2 loads q1, clean before, over the limit once routed
+            assert "i0" not in pre_drv["plain"] and pre_drv["plain"] == pre_drv["guard"] == {"b"}
+            return {"stopped": True, "over_limit": [{"instance": "g2", "net": "q1", "view": "guard"}], "log": str(out / "pnr.log")}
+        return {"netlist": st["current"]["netlist"], "spef": "x", "db": str(out / "design.odb"), "ops_log": [], "log": str(out / "pnr.log"),
+                "area_before": {"area_um2": 1.0}, "area_after": {"area_um2": 1.0}}
+
+    def fake_sta(ws_, st_, files, sdc, label):
+        post = _guard(ws / "runs", _report(ws / "runs", label, slew=[("i0/A", -0.2)]), [("i0/A", -0.2)])
+        st_["runs"].append({"run_id": label, "report": post["report"], "label": label})
+        return post
+
+    monkeypatch.setattr(phys, "eco", fake_eco)
+    monkeypatch.setattr(eco, "rel", str)
+    monkeypatch.setattr(W, "sta", fake_sta)
+    rec = eco.apply(ws, st, FAR[:2] + [SIDE, RZ], "t")
+    assert placed == [(4, True, R.DRV_GUARD_CAP_SCALE), (3, True, R.DRV_GUARD_CAP_SCALE)]      # placed twice, timed and gated once
+    assert rec["accepted"] and rec["operations"] == 3 and rec["auto_trim"]["retries"] == 0 and rec["why_rejected_as_submitted"] is None
+    assert rec["auto_trim"]["left_out_in_run"] == 1 and rec["auto_trim"]["attempts"][0]["left_out_in_run"] == 1
+    (dropped,) = rec["auto_trim"]["dropped_ops"]
+    assert dropped["instance"] == "g2" and "left out inside the attempt, before the gates" in dropped["dropped_because"]
+    assert dropped["upstream_nets"] == ["q1"] and "f1/Q" in dropped["upstream_drivers"][0] and "guard band" in dropped["dropped_because"]
+    assert json.loads(pathlib.Path(rec["ops"]).read_text()) == FAR[:2] + [RZ] and rec["budget"]["points_used"] == 1
+    # with --no-trim nothing is checked in the run and nothing is left out
+    placed.clear()
+    eco.apply(ws, W.load(ws), FAR[2:] + [SIDE], "t", auto_trim=False)
+    assert placed == [(3, False, R.DRV_GUARD_CAP_SCALE)]
 
 
 def test_a_failure_seen_only_in_the_guard_band_names_the_net_and_links_the_op(design):
@@ -329,7 +378,7 @@ def test_retry_after_a_guard_band_failure_drops_only_the_linked_op(fake_ws):
 def test_a_name_the_tool_cannot_resolve_is_refused_before_anything_runs(fake_ws, monkeypatch):
     ws, state = fake_ws
     monkeypatch.undo()                                             # the real _attempt, with a stand-in for the OpenROAD run
-    def unresolved(db, sdc, ops_tcl, out, tag, hold="none"):
+    def unresolved(db, sdc, ops_tcl, out, tag, hold="none", pre_drv=None, guard_scale=1.0):
         raise phys.Unresolved("buffer_net d[3]: net not found")
     monkeypatch.setattr(phys, "eco", unresolved)
     before = W.load(ws)

@@ -118,7 +118,18 @@ output can carry the parent's signal name; use the name the netlist shows.
      `auto_trim.dropped_ops`, each with `dropped_because` (full list in the file named by
      `all_dropped_ops`). They are not applied: deal with the reason first (e.g. buffer or
      upsize the driver of the net they load), then submit them again in a later patch.
-     When nothing links any operation to the failure, the tool retries the whole patch
+     A resize is also checked inside the place-and-route run, before anything is timed: if
+     a net it loads or drives was clean and violates max slew / max capacitance once the
+     patch is routed (plain estimate or guard band), the patch is placed again without
+     that resize and only then goes to the gates. Such resizes are in the same
+     `dropped_ops` list (`auto_trim.left_out_in_run` counts them), each with the net and
+     its driver under `upstream_nets` / `upstream_drivers`. To get such a resize in, put
+     the fix for the net it loads in the same patch: upsize that driver, or `repeater` /
+     `buffer_net` on that net (check with `net` how close the net is to its limit; a net
+     near its limit in the guard band will not take a larger load).
+     A patch that only inserts cells is placed with every other cell held in place. A
+     patch with a resize is placed with its neighbours free to shift; when it then fails
+     with nothing linking an operation to the failure, the tool retries the whole patch
      with every other cell held in place, and if that fails tries it in halves and keeps
      a half that passes; submit the other half again as its own patch. It also tries
      halves when every operation is linked to the failure.
