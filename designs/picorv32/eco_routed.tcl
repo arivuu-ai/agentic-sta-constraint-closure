@@ -128,6 +128,10 @@ global_route -congestion_iterations 50
 # may rip up and re-route a kept net next to a violation, which needs its guide. Measured on s03 (one resize, one
 # repeater): with guides only on the re-routed nets 22 violations were left that the router could not touch; with
 # guides on every net 0, and 161 of 7774 nets changed their extracted capacitance by more than 1%.
+# The violations the router finds in a route read back from the database (23 on s03 with nothing changed) are all
+# spacing between a clock wire and a signal wire; repairing them can move a clock wire (measured on a05: capture clock
+# latency of eight endpoints 0.5 ps lower). Taking the guides off the clock nets so that they cannot move left 11 of
+# those violations unrepaired after 20 iterations (s03), so clock nets keep their guides; the gates measure the effect.
 puts "@@PNR seconds_global_route [expr {([clock milliseconds] - $t0) / 1000.0}]"
 detailed_route -output_drc $out/route_drc.rpt -droute_end_iter 20 -verbose 1
 puts "@@PNR route_drc_violations [detailed_route_num_drvs]"

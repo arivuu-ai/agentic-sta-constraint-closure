@@ -168,17 +168,23 @@ runs named; the final check is a `signoff` of the routed design, which extracts 
 | a04 | 14 (3), 1 | E07: 2 ops + the 2 nets of the route violation, accepted | 3 (3), 0 | -1.8533 / 2 -> -1.8521 / 2 | -0.4106 / 1 -> -0.4106 / 1 | S05: equal | 1882 |
 | s03 | 16 (2), 0 | E10: 2 ops, accepted | 2 (2), 0 | -2.6567 / 8 -> -2.6562 / 8 | 0 failing, worst 0.1006 -> 0.1006 | S04: equal | 349 |
 | t05 | 17 (2), 0 | E13: 2 ops, accepted | 2 (2), 0 | -2.0853 / 6 -> -2.0855 / 6 | 0 failing -> 0 | S03: equal | 444 |
+| a05 | 50 (1), 0 | E09: 11 repeaters, accepted | 1 (1), 0 | -25.1234 / 8 -> -25.1238 / 8 | 0 failing -> 0 | S03: equal | 174 |
 
 Run ids: a04 start `eco-E07-routed-pre-20261217T014745-097b60eddd46`, after `eco-E07-20261217T021850-839fdaeddd46`,
 re-extraction `signoff-constraints_in_force-20261217T021918-839fdaeddd46`; s03 `eco-E10-routed-pre-20261217T020236-91919cbb947c`,
 `eco-E10-inforce-20261217T020810-144891bb947c`, `signoff-constraints_in_force-20261217T021130-144891bb947c`; t05
 `eco-E13-routed-pre-20261217T012124-9f6a76aace63`, `eco-E13-20261217T012840-d3e805aace63`,
-`signoff-constraints_in_force-20261217T012915-d3e805aace63`.
+`signoff-constraints_in_force-20261217T012915-d3e805aace63`; a05 `eco-E09-routed-pre-20261217T031524-23205064c968`,
+`eco-E09-20261217T031811-102b3564c968`, `signoff-constraints_in_force-20261217T032817-102b3564c968`.
 
 Each reached the floor (only pins on the reset input port, whose edge the constraints set to 3.0 ns against a 1.5 ns
-limit) in one routed ECO, with 0 route violations, and the count held when the kept route was extracted again. On
-t05 the worst setup endpoint moved by 0.19 ps (four endpoints of one carry chain, none touched by the patch: wires
-re-routed next to it), inside the gate's tolerance but not "not worse". Of 7,774 nets of s03, a two-operation routed
+limit) in one routed ECO, with 0 route violations, and the count held when the kept route was extracted again. Setup
+and hold are not worse on a04 and s03. On t05 the worst setup endpoint moved by 0.19 ps and on a05 by 0.40 ps, inside
+the gate's 10 ps tolerance for an already failing endpoint but worse: on a05 all eight failing endpoints moved by
+0.40 ps through a lower capture clock latency, no patched net on their paths. Cause: a route read back from the
+database shows spacing violations between clock and signal wires that the original run did not report (23 on s03
+with nothing changed), and the router's repair of them can move a clock wire. Taking the guides off the clock nets
+(so they cannot move) left 11 of them unrepaired on s03; not adopted. Of 7,774 nets of s03, a two-operation routed
 ECO changed the extracted wire capacitance of 161 by more than 1%; 6,803 were identical. Time of a routed ECO:
-6 to 7 minutes on picorv32, 31 minutes on aes (most of it in the router's later iterations), on a machine with a load
-of 50 to 75; a new signoff took 37 to 41 minutes (picorv32) and 117 minutes (aes) on the same machine.
+6 to 7 minutes on picorv32, 3 to 31 minutes on aes (most of it in the router's later iterations), on a machine with a load
+of 50 to 75; a new signoff took 37 to 41 minutes (picorv32) and 87 to 117 minutes (aes) on the same machine.
