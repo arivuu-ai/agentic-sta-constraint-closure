@@ -136,5 +136,49 @@ a closing ECO 6 to 50 s.
 Fixing in the global-routed design and routing again from scratch cannot converge to zero: each route is a new
 draw from the nets near a limit, and the margin that would cover the largest moves seen (x2.3 between two
 routes) flags far more than can be fixed. Closing the last nets needs the fix to keep the route it was
-measured on, i.e. an ECO inside the detailed-routed design with incremental routing. That was not built or
-tried here.
+measured on, i.e. an ECO inside the detailed-routed design with incremental routing. Built afterwards: section 6.
+
+## 6. Routed ECO: the fix keeps the route it was measured on
+
+`sta-loop eco --routed` (`src/sta_loop/routed.py`, `designs/picorv32/eco_routed.tcl`; CLAUDE.md, "Routed ECO") makes
+the patch inside the routed database of the latest signoff: cells outside the patch are held, the nets on the
+patch's cells and the nets of a route violation lose their wires, a global route makes guides, and OpenROAD's
+detailed router routes the nets without wires and keeps every other net's wires (incremental mode, rip-up mode INCR
+in `drt/src/dr/FlexDR.cpp`). The design is then extracted and gated on extracted parasitics.
+
+What had to be found out first (all measured in this OpenROAD build):
+- `global_route -start_incremental` on a database read from disk writes guides the detailed router rejects
+  (DRT-0218 on 42 nets, a04) even with no change; a full global route (1 to 3 s) does not.
+- OpenRCX re-orders the stored wires of every net, and the router misreads re-ordered wires when it reads them back:
+  a database written after extraction gave 176,577 violations at the first iteration with nothing changed (a04),
+  and the same route of s03 written after extraction had 89 nets the router stops on (DRT-1010); written before
+  extraction, 0 such nets. So the signoff and the routed ECO write the database first, and every extraction of a
+  route is made from the written database in a fresh process (`reextract.tcl`). Two such extractions are identical;
+  an extraction made inside the routing run is not (same wire capacitance per net, a differently ordered RC network,
+  setup WNS 15 ps apart on s03). A signoff extracted the old way is extracted again once when the routed mode starts.
+- With guides on every net the router can re-route a kept net next to a violation in later iterations; with guides
+  only on the re-routed nets 22 violations were left on s03 that it could not touch.
+
+Result on copies of `work/v7-a04` and `work/v6-{s03,t05,a05}` (signoff of the design in force with the new scripts,
+then routed ECOs; constraints in force; "start" is the routed pre-run of the first routed ECO; numbers from the
+runs named; the final check is a `signoff` of the routed design, which extracts the kept route again):
+
+| workspace | start: pins after extraction (port floor), route violations | routed ECO | after: pins, route violations | setup WNS / failing, start -> after | hold WNS / failing | re-extraction | seconds |
+|---|---|---|---|---|---|---|---|
+| a04 | 14 (3), 1 | E07: 2 ops + the 2 nets of the route violation, accepted | 3 (3), 0 | -1.8533 / 2 -> -1.8521 / 2 | -0.4106 / 1 -> -0.4106 / 1 | S05: equal | 1882 |
+| s03 | 16 (2), 0 | E10: 2 ops, accepted | 2 (2), 0 | -2.6567 / 8 -> -2.6562 / 8 | 0 failing, worst 0.1006 -> 0.1006 | S04: equal | 349 |
+| t05 | 17 (2), 0 | E13: 2 ops, accepted | 2 (2), 0 | -2.0853 / 6 -> -2.0855 / 6 | 0 failing -> 0 | S03: equal | 444 |
+
+Run ids: a04 start `eco-E07-routed-pre-20261217T014745-097b60eddd46`, after `eco-E07-20261217T021850-839fdaeddd46`,
+re-extraction `signoff-constraints_in_force-20261217T021918-839fdaeddd46`; s03 `eco-E10-routed-pre-20261217T020236-91919cbb947c`,
+`eco-E10-inforce-20261217T020810-144891bb947c`, `signoff-constraints_in_force-20261217T021130-144891bb947c`; t05
+`eco-E13-routed-pre-20261217T012124-9f6a76aace63`, `eco-E13-20261217T012840-d3e805aace63`,
+`signoff-constraints_in_force-20261217T012915-d3e805aace63`.
+
+Each reached the floor (only pins on the reset input port, whose edge the constraints set to 3.0 ns against a 1.5 ns
+limit) in one routed ECO, with 0 route violations, and the count held when the kept route was extracted again. On
+t05 the worst setup endpoint moved by 0.19 ps (four endpoints of one carry chain, none touched by the patch: wires
+re-routed next to it), inside the gate's tolerance but not "not worse". Of 7,774 nets of s03, a two-operation routed
+ECO changed the extracted wire capacitance of 161 by more than 1%; 6,803 were identical. Time of a routed ECO:
+6 to 7 minutes on picorv32, 31 minutes on aes (most of it in the router's later iterations), on a machine with a load
+of 50 to 75; a new signoff took 37 to 41 minutes (picorv32) and 117 minutes (aes) on the same machine.

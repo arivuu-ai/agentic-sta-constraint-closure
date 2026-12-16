@@ -1,5 +1,5 @@
-# Signoff-style check of a placed, globally routed design: detailed route, then parasitic
-# extraction (OpenRCX) from the routed wires. Changes no cell: only wires are added.
+# Signoff-style check of a placed, globally routed design: detailed route; the caller then extracts parasitics
+# (OpenRCX, reextract.tcl) from the routed wires. Changes no cell: only wires are added.
 # Inputs from the environment: PNR_DB PNR_SDC PNR_LIB PNR_OUT PNR_THREADS
 set plat /OpenROAD-flow-scripts/flow/platforms/sky130hd
 set out $::env(PNR_OUT)
@@ -19,11 +19,11 @@ global_route -congestion_iterations 50
 detailed_route -output_drc $out/route_drc.rpt -droute_end_iter 20 -verbose 0
 puts "@@PNR route_drc_violations [detailed_route_num_drvs]"
 
-define_process_corner -ext_model_index 0 X
-extract_parasitics -ext_model_file $plat/rcx_patterns.rules
-write_spef $out/parasitics.spef
-write_verilog $out/netlist.v
+# The layout database is written before extraction: OpenRCX re-orders the stored wires, and the detailed router misreads
+# re-ordered wires when it reads them back (a routed ECO reads this database). Extraction is made by the caller from the
+# written database in a fresh process (reextract.tcl), the same way a routed ECO and a later signoff extract it.
 write_db $out/design.odb
+write_verilog $out/netlist.v
 puts "@@PNR area_after"
 report_design_area
 puts "@@PNR DONE"

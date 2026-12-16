@@ -178,7 +178,7 @@ def offenders(pre: dict, post: dict, gates: dict, nl0: N.Netlist, nl1: N.Netlist
         out["hold_not_worse"] = sorted(_merge(rows, "endpoint"), key=lambda r: r["slack_after_ns"])
     g = gates["no_new_design_rule_violations"]
     if not g["pass"]:
-        rows = _drv_rows(pre, post, g["violating_pins"], nl0, nl1, ESTIMATE, False)
+        rows = _drv_rows(pre, post, g["violating_pins"], nl0, nl1, R.plain_view(post), False)
         gb = g.get("guard_band")
         if gb and not gb["pass"]:
             rows += _drv_rows(pre, post, gb["violating_pins"], nl0, nl1, GUARD, True)

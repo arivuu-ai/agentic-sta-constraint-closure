@@ -61,6 +61,19 @@ HOLD_MARGIN_VIEW = f"hold routing margin: global-route estimate, hold slack requ
 # the plain guard band.
 
 
+EXTRACTED = "extracted after detailed route (OpenRCX), route kept"
+
+
+def is_extracted(report: dict) -> bool:
+    """A run on parasitics extracted from a kept detailed route (routed ECO mode)."""
+    return report.get("parasitics", {}).get("kind") == EXTRACTED
+
+
+def plain_view(report: dict) -> str:
+    """Name of the view the plain design-rule numbers of a run are measured in."""
+    return "extracted parasitics (detailed route kept)" if is_extracted(report) else "global-route estimate"
+
+
 def guard_view(guard_nets: dict | None) -> str:
     """Name of the guard-band view; with factors measured by signoff, it says so."""
     if not guard_nets or not guard_nets.get("nets"):
@@ -261,11 +274,13 @@ def _by_group(paths: list[dict]) -> dict:
 
 
 def run_corner(netlist: Path, sdc: Path, corner: str, out_dir: Path, top_paths: int = 10, spef: Path | None = None,
-               viol_stages: bool = False, top: str = TOP, guard: bool = False, guard_nets: dict | None = None) -> dict:
+               viol_stages: bool = False, top: str = TOP, guard: bool = False, guard_nets: dict | None = None, extracted: bool = False) -> dict:
+    """extracted: `spef` was extracted after detailed route (routed ECO mode). The guard band is a stand-in for extraction on
+    the global-route estimate, so it is not applied to extracted parasitics; the hold routing margin is (it only adds checks)."""
     lib = CORNERS[corner]
     out_dir.mkdir(parents=True, exist_ok=True)
     script = out_dir / "run.tcl"
-    guard_spef = out_dir / "guard.spef" if guard and spef and corner == SETUP_CORNER else None
+    guard_spef = out_dir / "guard.spef" if guard and spef and corner == SETUP_CORNER and not extracted else None
     margin = HOLD_ROUTE_MARGIN_NS if guard and spef and corner == HOLD_CORNER else None
     script.write_text(build_tcl(netlist, sdc, lib, out_dir, top_paths, spef, top, margin))
     log_path = out_dir / "sta.log"
@@ -324,7 +339,8 @@ def run_corner(netlist: Path, sdc: Path, corner: str, out_dir: Path, top_paths: 
         if failing - {p["endpoint"] for p in low} or any(p["slack_ns"] >= margin for p in low):
             raise ParseError(f"{corner}/hold: the list of endpoints below the routing margin disagrees with the violator list")
         band = sorted((p for p in low if p["endpoint"] not in failing), key=lambda p: p["slack_ns"])
-        extra["hold_margin"] = {"required_slack_ns": margin, "view": HOLD_MARGIN_VIEW, "endpoints_below_margin": len(low),
+        view = HOLD_MARGIN_VIEW.replace("global-route estimate", "extracted parasitics (detailed route kept)") if extracted else HOLD_MARGIN_VIEW
+        extra["hold_margin"] = {"required_slack_ns": margin, "view": view, "endpoints_below_margin": len(low),
                                 "of_which_failing": len(failing), "worst_slack_ns": min((p["slack_ns"] for p in low), default=None),
                                 "passing_below_margin": band}
     return extra | {
@@ -346,13 +362,13 @@ def run_corner(netlist: Path, sdc: Path, corner: str, out_dir: Path, top_paths: 
 
 def run(netlist: Path, sdc: Path, out_root: Path = BUILD / "runs", corners=(SETUP_CORNER, HOLD_CORNER),
         top_paths: int = 10, label: str = "run", spef: Path | None = None, viol_stages: bool = False, top: str = TOP,
-        guard: bool = False, guard_nets: dict | None = None) -> dict:
+        guard: bool = False, guard_nets: dict | None = None, extracted: bool = False) -> dict:
     netlist, sdc = Path(netlist).resolve(), Path(sdc).resolve()
     spef = Path(spef).resolve() if spef else None
     n_sha, s_sha = sha256(netlist), sha256(sdc)
     run_id = f"{label}-{time.strftime('%Y%m%dT%H%M%S')}-{n_sha[:6]}{s_sha[:6]}"
     out_dir = Path(out_root) / run_id
-    per_corner, version = side_by_side(list(corners), lambda c: run_corner(netlist, sdc, c, out_dir / c, top_paths, spef, viol_stages, top, guard, guard_nets), tool_version)
+    per_corner, version = side_by_side(list(corners), lambda c: run_corner(netlist, sdc, c, out_dir / c, top_paths, spef, viol_stages, top, guard, guard_nets, extracted), tool_version)
     report = {
         "run_id": run_id,
         "tool": {"name": "OpenSTA", "version": version, "image": opensta.IMAGE},
@@ -360,7 +376,7 @@ def run(netlist: Path, sdc: Path, out_root: Path = BUILD / "runs", corners=(SETU
         "netlist": {"path": rel(netlist), "sha256": n_sha},
         "sdc": {"path": rel(sdc), "sha256": s_sha},
         "units": {"time": "ns", "capacitance": "pF"},
-        "parasitics": {"kind": "global-route estimate (SPEF)", "path": rel(spef), "sha256": sha256(spef)} if spef
+        "parasitics": {"kind": EXTRACTED if extracted else "global-route estimate (SPEF)", "path": rel(spef), "sha256": sha256(spef)} if spef
         else {"kind": "none (pre-layout netlist, no wire load)"},
         "signoff": {"setup_corner": SETUP_CORNER, "hold_corner": HOLD_CORNER},
         "corners": per_corner,

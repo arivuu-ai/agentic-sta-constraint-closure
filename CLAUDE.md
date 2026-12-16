@@ -20,14 +20,16 @@ violators and calibrates the guard band per net, see "Signoff step"), a two-pass
 a transcript audit (`bench/audit.py`), `path` under a what-if run (`--whatif`, `--endpoint`), amending a recorded
 finding with history (`finding --amend`), an analysis of extracted setup failures by cause (`bench/signoff_classes.py`,
 results in `docs/results/signoff_classes/`), a tool-enforced rule against ECO operations on paths the workspace's own evidence
-explains as a constraint bug (`cbpath.py`), a hold routing margin (`run.HOLD_ROUTE_MARGIN_NS`).
-Not built: ECO inside the detailed-routed design, a persistent STA session (measured: it would save at most
+explains as a constraint bug (`cbpath.py`), a hold routing margin (`run.HOLD_ROUTE_MARGIN_NS`), and a routed ECO
+(`eco --routed`, `routed.py`: the patch is made inside the detailed route of the latest signoff, that route is kept and
+the gates are measured on parasitics extracted from it; see "Routed ECO").
+Not built: a persistent STA session (measured: it would save at most
 0.4 s per corner of a 1.1 s run; see `src/sta_loop/opensta.py`).
-Known limits (measured, see `docs/results/`): the gates use global-route parasitics; design
-rules are held after detailed route by a guard band (below) that a signoff calibrates per net,
-not by extraction inside every ECO, so a design is known clean after extraction only once a
-signoff of that design says so (a signoff takes 10 to 30 minutes, and each one is a new route:
-timing and design rules of single nets move from one route to the next); pins directly on a net
+Known limits (measured, see `docs/results/`): until a routed ECO is accepted the gates use global-route
+parasitics; design rules are then held after detailed route by a guard band (below) that a signoff calibrates per net,
+so a design is known clean after extraction only once a signoff of that design says so (a signoff takes 10 to 30
+minutes, and each one is a new route: timing and design rules of single nets move from one route to the next); a
+routed ECO takes minutes, not seconds (it routes and extracts); pins directly on a net
 driven by an input port whose edge the constraints set above the limit stay; endpoints can be set aside only for a
 wrong value on one protected line (not for a missing or path-removing constraint such as
 clock groups) and only for setup; a path hidden by an exception in force is gated only once
@@ -141,6 +143,23 @@ no budget cost). ECO re-routes incrementally so untouched nets keep their parasi
   of all, and compares it with the previous one (`since_previous_signoff`). `status` and
   `report` (`open.design_rule_pins_by_view.after_extraction`) show the last signoff and
   whether it is of the design in force.
+- Routed ECO (`src/sta_loop/routed.py`, `designs/picorv32/eco_routed.tcl`): `sta-loop eco --routed` makes the patch in
+  the routed database of the latest signoff, which must be of the design in force (else it is refused at no cost).
+  Every cell outside the patch is held in place; the wires of the nets on the patch's cells are removed, and so are
+  those of nets named by a route violation of that route; a global route makes guides; the detailed router routes the
+  nets without wires and keeps every other net's wires (OpenROAD incremental mode; a kept net next to a violation can
+  still be re-routed locally); a net left without wires stops the run (tool error, nothing kept). Parasitics are then
+  extracted (OpenRCX) and the result goes through the same six gates, measured before and after on extracted
+  parasitics. On extracted parasitics the guard band is not applied (it is a stand-in for extraction); the hold
+  routing margin still is. Gate 5 also requires that the route has no more route (DRC) violations than the one it was
+  made in. Retry/auto-trim, budget, constraint-bug paths and gate views are unchanged; every attempt holds the cells
+  outside the patch (escalation is moot) and the in-run design-rule check is not used. Nothing changes until a routed
+  ECO is accepted. From then on the design in force is the routed one (`current.parasitics` = `extracted`): every
+  `eco` is routed, `drv` / `clusters` / `path` / `whatif` read extracted parasitics, and `signoff` extracts the kept
+  route again without re-routing it (it says whether that reproduces the numbers of the design in force). The
+  global-routed design is not used again. `status` and `report` show `design_in_force`; an ECO record has `routed`
+  (route it started from, route violations before/after, re-routed nets, seconds). The layout database of a signoff and
+  of a routed ECO is written before extraction (OpenRCX re-orders the stored wires, and the router misreads them).
 - Gate view: the gates are measured with pending proof-backed proposals
   applied (analysis only), so a path proven to be a constraint bug cannot
   block a real fix. The record also keeps timing under the constraints in force.
@@ -264,11 +283,12 @@ workspace. What is seeded and how it is graded is described in
 shown to every agent, so it stays free of benchmark answers).
 
 ## Layout
-- `designs/` RTL, Liberty, `synth.ys.in`, `pnr.tcl`, `repair.tcl`, `eco.tcl`
+- `designs/` RTL, Liberty, `synth.ys.in`, `pnr.tcl`, `repair.tcl`, `eco.tcl`, `eco_ops.tcl` (the ECO operations),
+  `eco_routed.tcl` (routed ECO), `signoff.tcl`, `reextract.tcl`
 - `src/sta_loop/` `opensta.py` (tool launch), `synth.py`, `phys.py`, `run.py`
   (STA + parser), `netlist.py` (structure), `ws.py` (workspace),
   `cluster.py`, `evidence.py`, `pathview.py` (path under a recorded run), `formal.py`, `sdc.py`, `eco.py`, `view.py` (gate views), `cbpath.py` (operations on constraint-bug paths), `blame.py`
-  (rejection account, retry plan, budget), `signoff.py` (signoff step, per-net guard factors), `ledger.py`,
+  (rejection account, retry plan, budget), `signoff.py` (signoff step, per-net guard factors), `routed.py` (routed ECO mode), `ledger.py`,
   `cli.py`
 - `.claude/skills/sta-triage/SKILL.md` the agent procedure
 - `bench/` `seed.py`, `score.py`, `signoff_classes.py`, `replay.py`, `golden/`; generated: `scenarios/`,

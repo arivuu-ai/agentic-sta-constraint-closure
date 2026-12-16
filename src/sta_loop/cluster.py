@@ -124,7 +124,7 @@ def drv_clusters(report: dict, nl: N.Netlist, port_drive=None, guard: bool = Fal
     rows = sorted(nets.values(), key=lambda d: (-(d["max_slew_pins"] + d["max_capacitance_pins"]), d["worst_slew_slack_ns"]))
     for i, d in enumerate(rows, 1):
         d["id"] = f"D{i:03d}"
-    return {"corner": SETUP_CORNER, "view": report["corners"][SETUP_CORNER]["drv_guard"]["view"] if guard else "global-route estimate",
+    return {"corner": SETUP_CORNER, "view": report["corners"][SETUP_CORNER]["drv_guard"]["view"] if guard else R.plain_view(report),
             "violating_pins": {k: len(detail[k]) for k in ("max_slew", "max_capacitance", "max_fanout")},
             "nets_with_violations": len(rows), "nets": rows}
 
