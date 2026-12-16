@@ -1,0 +1,692 @@
+{
+  "first_stage": false,
+  "added": [
+    "bench.replay",
+    "bench.replay:_exists",
+    "bench.replay:_when",
+    "bench.replay:replay",
+    "bench.score:_key_paths",
+    "bench.score:_ops_on_constraint_paths",
+    "bench.score:_what_if_effects",
+    "bench.signoff_classes",
+    "bench.signoff_classes:_json",
+    "bench.signoff_classes:_one",
+    "bench.signoff_classes:_setup",
+    "bench.signoff_classes:classify",
+    "bench.signoff_classes:main",
+    "bench.signoff_classes:summary",
+    "sta_loop.cbpath",
+    "sta_loop.cbpath:_fail",
+    "sta_loop.cbpath:_targets",
+    "sta_loop.cbpath:changes",
+    "sta_loop.cbpath:classify",
+    "sta_loop.cbpath:drv_nets",
+    "sta_loop.cbpath:op_target",
+    "sta_loop.cbpath:prepare",
+    "sta_loop.cbpath:record",
+    "sta_loop.cbpath:screen",
+    "sta_loop.cbpath:split",
+    "sta_loop.cbpath:summary",
+    "sta_loop.eco:_hold_margin",
+    "sta_loop.evidence:_between",
+    "sta_loop.ledger:_as_written",
+    "sta_loop.ledger:_check",
+    "sta_loop.ledger:amend",
+    "sta_loop.ledger:revision",
+    "sta_loop.netlist:Netlist.sinks",
+    "sta_loop.pathview",
+    "sta_loop.pathview:_inputs",
+    "sta_loop.pathview:design_of",
+    "sta_loop.pathview:endpoint_path",
+    "sta_loop.pathview:full_report",
+    "sta_loop.pathview:query",
+    "sta_loop.run:below_hold_margin",
+    "sta_loop.view:_used",
+    "sta_loop.view:amended_since"
+  ],
+  "removed": [],
+  "changed": [
+    "bench.score",
+    "bench.score:score",
+    "build_page:load",
+    "build_page:run_table",
+    "sta_loop.blame",
+    "sta_loop.blame:_hold_rows",
+    "sta_loop.blame:offenders",
+    "sta_loop.cli",
+    "sta_loop.cli:cmd_clusters",
+    "sta_loop.cli:cmd_finding",
+    "sta_loop.cli:cmd_path",
+    "sta_loop.cli:cmd_status",
+    "sta_loop.cli:main",
+    "sta_loop.cluster",
+    "sta_loop.cluster:timing_clusters",
+    "sta_loop.eco",
+    "sta_loop.eco:_attempt",
+    "sta_loop.eco:_left_out",
+    "sta_loop.eco:apply",
+    "sta_loop.eco:gate",
+    "sta_loop.evidence",
+    "sta_loop.evidence:crossing_synchronizers",
+    "sta_loop.evidence:reset_synchronizer",
+    "sta_loop.ledger",
+    "sta_loop.ledger:_failing",
+    "sta_loop.ledger:add",
+    "sta_loop.ledger:report",
+    "sta_loop.netlist",
+    "sta_loop.phys",
+    "sta_loop.phys:eco",
+    "sta_loop.run",
+    "sta_loop.run:build_tcl",
+    "sta_loop.run:headline",
+    "sta_loop.run:run_corner",
+    "sta_loop.trace:_finding",
+    "sta_loop.trace:_gate_detail",
+    "sta_loop.view",
+    "sta_loop.view:_write"
+  ],
+  "edges_added": [
+    [
+      "bench.replay",
+      "bench.replay:replay"
+    ],
+    [
+      "bench.replay:replay",
+      "bench.replay:_exists"
+    ],
+    [
+      "bench.replay:replay",
+      "bench.replay:_when"
+    ],
+    [
+      "bench.replay:replay",
+      "sta_loop.eco:apply"
+    ],
+    [
+      "bench.replay:replay",
+      "sta_loop.ledger:add"
+    ],
+    [
+      "bench.replay:replay",
+      "sta_loop.netlist:read"
+    ],
+    [
+      "bench.replay:replay",
+      "sta_loop.sdc:propose"
+    ],
+    [
+      "bench.replay:replay",
+      "sta_loop.sdc:whatif"
+    ],
+    [
+      "bench.replay:replay",
+      "sta_loop.view:_change"
+    ],
+    [
+      "bench.replay:replay",
+      "sta_loop.ws:headline"
+    ],
+    [
+      "bench.replay:replay",
+      "sta_loop.ws:init"
+    ],
+    [
+      "bench.replay:replay",
+      "sta_loop.ws:load"
+    ],
+    [
+      "bench.replay:replay",
+      "sta_loop.ws:path"
+    ],
+    [
+      "bench.replay:replay",
+      "sta_loop.ws:save"
+    ],
+    [
+      "bench.score:_ops_on_constraint_paths",
+      "bench.score:_key_paths"
+    ],
+    [
+      "bench.score:_ops_on_constraint_paths",
+      "sta_loop.cbpath:_targets"
+    ],
+    [
+      "bench.score:_ops_on_constraint_paths",
+      "sta_loop.cbpath:drv_nets"
+    ],
+    [
+      "bench.score:_ops_on_constraint_paths",
+      "sta_loop.cbpath:op_target"
+    ],
+    [
+      "bench.score:_ops_on_constraint_paths",
+      "sta_loop.netlist:read"
+    ],
+    [
+      "bench.score:_ops_on_constraint_paths",
+      "sta_loop.ws:report_of"
+    ],
+    [
+      "bench.score:_what_if_effects",
+      "sta_loop.view:_change"
+    ],
+    [
+      "bench.score:_what_if_effects",
+      "sta_loop.ws:report_of"
+    ],
+    [
+      "bench.score:score",
+      "bench.score:_ops_on_constraint_paths"
+    ],
+    [
+      "bench.score:score",
+      "bench.score:_what_if_effects"
+    ],
+    [
+      "bench.signoff_classes",
+      "bench.signoff_classes:main"
+    ],
+    [
+      "bench.signoff_classes:_one",
+      "bench.signoff_classes:_json"
+    ],
+    [
+      "bench.signoff_classes:classify",
+      "bench.signoff_classes:_json"
+    ],
+    [
+      "bench.signoff_classes:classify",
+      "bench.signoff_classes:_one"
+    ],
+    [
+      "bench.signoff_classes:classify",
+      "bench.signoff_classes:_setup"
+    ],
+    [
+      "bench.signoff_classes:classify",
+      "sta_loop.cluster:stem"
+    ],
+    [
+      "bench.signoff_classes:classify",
+      "sta_loop.cluster:timing_clusters"
+    ],
+    [
+      "bench.signoff_classes:classify",
+      "sta_loop.run:run"
+    ],
+    [
+      "bench.signoff_classes:classify",
+      "sta_loop.run:sha256"
+    ],
+    [
+      "bench.signoff_classes:main",
+      "bench.signoff_classes:classify"
+    ],
+    [
+      "bench.signoff_classes:main",
+      "bench.signoff_classes:summary"
+    ],
+    [
+      "sta_loop.blame:_hold_rows",
+      "sta_loop.run:below_hold_margin"
+    ],
+    [
+      "sta_loop.cbpath:changes",
+      "sta_loop.sdc:entries"
+    ],
+    [
+      "sta_loop.cbpath:changes",
+      "sta_loop.view:_change"
+    ],
+    [
+      "sta_loop.cbpath:classify",
+      "sta_loop.cbpath:op_target"
+    ],
+    [
+      "sta_loop.cbpath:drv_nets",
+      "sta_loop.cluster:drv_clusters"
+    ],
+    [
+      "sta_loop.cbpath:drv_nets",
+      "sta_loop.cluster:has_guard"
+    ],
+    [
+      "sta_loop.cbpath:op_target",
+      "sta_loop.netlist:Netlist.cell"
+    ],
+    [
+      "sta_loop.cbpath:op_target",
+      "sta_loop.netlist:libinfo"
+    ],
+    [
+      "sta_loop.cbpath:prepare",
+      "sta_loop.cbpath:changes"
+    ],
+    [
+      "sta_loop.cbpath:prepare",
+      "sta_loop.cbpath:split"
+    ],
+    [
+      "sta_loop.cbpath:prepare",
+      "sta_loop.paths:rel"
+    ],
+    [
+      "sta_loop.cbpath:prepare",
+      "sta_loop.view:_pre"
+    ],
+    [
+      "sta_loop.cbpath:prepare",
+      "sta_loop.view:_write"
+    ],
+    [
+      "sta_loop.cbpath:record",
+      "sta_loop.paths:rel"
+    ],
+    [
+      "sta_loop.cbpath:record",
+      "sta_loop.ws:path"
+    ],
+    [
+      "sta_loop.cbpath:screen",
+      "sta_loop.cbpath:classify"
+    ],
+    [
+      "sta_loop.cbpath:screen",
+      "sta_loop.cbpath:drv_nets"
+    ],
+    [
+      "sta_loop.cbpath:split",
+      "sta_loop.cbpath:_fail"
+    ],
+    [
+      "sta_loop.cbpath:split",
+      "sta_loop.cbpath:_targets"
+    ],
+    [
+      "sta_loop.cli:cmd_clusters",
+      "sta_loop.run:headline"
+    ],
+    [
+      "sta_loop.cli:cmd_finding",
+      "sta_loop.ledger:amend"
+    ],
+    [
+      "sta_loop.cli:cmd_path",
+      "sta_loop.cluster:timing_clusters"
+    ],
+    [
+      "sta_loop.cli:cmd_path",
+      "sta_loop.netlist:Netlist.fanout"
+    ],
+    [
+      "sta_loop.cli:cmd_path",
+      "sta_loop.netlist:read"
+    ],
+    [
+      "sta_loop.cli:cmd_path",
+      "sta_loop.pathview:design_of"
+    ],
+    [
+      "sta_loop.cli:cmd_path",
+      "sta_loop.pathview:endpoint_path"
+    ],
+    [
+      "sta_loop.cli:cmd_path",
+      "sta_loop.pathview:full_report"
+    ],
+    [
+      "sta_loop.cli:cmd_status",
+      "sta_loop.cbpath:changes"
+    ],
+    [
+      "sta_loop.cli:cmd_status",
+      "sta_loop.ledger:revision"
+    ],
+    [
+      "sta_loop.cli:cmd_status",
+      "sta_loop.view:amended_since"
+    ],
+    [
+      "sta_loop.cli:main",
+      "sta_loop.cli:cmd_finding"
+    ],
+    [
+      "sta_loop.cli:main",
+      "sta_loop.cli:cmd_report"
+    ],
+    [
+      "sta_loop.cli:main",
+      "sta_loop.cli:cmd_status"
+    ],
+    [
+      "sta_loop.cluster:timing_clusters",
+      "sta_loop.run:below_hold_margin"
+    ],
+    [
+      "sta_loop.eco:_attempt",
+      "sta_loop.blame:_drv_net_names"
+    ],
+    [
+      "sta_loop.eco:_attempt",
+      "sta_loop.cluster:has_guard"
+    ],
+    [
+      "sta_loop.eco:_attempt",
+      "sta_loop.paths:rel"
+    ],
+    [
+      "sta_loop.eco:_hold_margin",
+      "sta_loop.run:below_hold_margin"
+    ],
+    [
+      "sta_loop.eco:apply",
+      "sta_loop.cbpath:prepare"
+    ],
+    [
+      "sta_loop.eco:apply",
+      "sta_loop.cbpath:record"
+    ],
+    [
+      "sta_loop.eco:apply",
+      "sta_loop.cbpath:screen"
+    ],
+    [
+      "sta_loop.eco:apply",
+      "sta_loop.netlist:Netlist.cell"
+    ],
+    [
+      "sta_loop.eco:apply",
+      "sta_loop.run:below_hold_margin"
+    ],
+    [
+      "sta_loop.eco:gate",
+      "sta_loop.eco:_hold_margin"
+    ],
+    [
+      "sta_loop.evidence:_between",
+      "sta_loop.netlist:Netlist.cell"
+    ],
+    [
+      "sta_loop.evidence:crossing_synchronizers",
+      "sta_loop.evidence:_between"
+    ],
+    [
+      "sta_loop.evidence:crossing_synchronizers",
+      "sta_loop.netlist:Netlist.cell"
+    ],
+    [
+      "sta_loop.evidence:crossing_synchronizers",
+      "sta_loop.netlist:Netlist.net_of"
+    ],
+    [
+      "sta_loop.evidence:crossing_synchronizers",
+      "sta_loop.netlist:Netlist.root_driver"
+    ],
+    [
+      "sta_loop.evidence:crossing_synchronizers",
+      "sta_loop.netlist:Netlist.sinks"
+    ],
+    [
+      "sta_loop.evidence:reset_synchronizer",
+      "sta_loop.evidence:_between"
+    ],
+    [
+      "sta_loop.evidence:reset_synchronizer",
+      "sta_loop.netlist:Netlist.sinks"
+    ],
+    [
+      "sta_loop.ledger:_check",
+      "sta_loop.ledger:_open_violation"
+    ],
+    [
+      "sta_loop.ledger:_failing",
+      "sta_loop.run:below_hold_margin"
+    ],
+    [
+      "sta_loop.ledger:add",
+      "sta_loop.ledger:_check"
+    ],
+    [
+      "sta_loop.ledger:amend",
+      "sta_loop.ledger:_as_written"
+    ],
+    [
+      "sta_loop.ledger:amend",
+      "sta_loop.ledger:_check"
+    ],
+    [
+      "sta_loop.ledger:amend",
+      "sta_loop.ws:save"
+    ],
+    [
+      "sta_loop.ledger:report",
+      "sta_loop.cbpath:summary"
+    ],
+    [
+      "sta_loop.ledger:report",
+      "sta_loop.ledger:revision"
+    ],
+    [
+      "sta_loop.ledger:report",
+      "sta_loop.view:amended_since"
+    ],
+    [
+      "sta_loop.netlist:Netlist.sinks",
+      "sta_loop.netlist:Netlist.cell"
+    ],
+    [
+      "sta_loop.netlist:Netlist.sinks",
+      "sta_loop.netlist:Netlist.out_ports"
+    ],
+    [
+      "sta_loop.netlist:Netlist.sinks",
+      "sta_loop.netlist:is_buffer"
+    ],
+    [
+      "sta_loop.netlist:Netlist.sinks",
+      "sta_loop.netlist:libinfo"
+    ],
+    [
+      "sta_loop.pathview:_inputs",
+      "sta_loop.run:sha256"
+    ],
+    [
+      "sta_loop.pathview:design_of",
+      "sta_loop.run:sha256"
+    ],
+    [
+      "sta_loop.pathview:endpoint_path",
+      "sta_loop.pathview:query"
+    ],
+    [
+      "sta_loop.pathview:full_report",
+      "sta_loop.ws:report_of"
+    ],
+    [
+      "sta_loop.pathview:query",
+      "sta_loop.netlist:read"
+    ],
+    [
+      "sta_loop.pathview:query",
+      "sta_loop.opensta:run_tcl"
+    ],
+    [
+      "sta_loop.pathview:query",
+      "sta_loop.paths:rel"
+    ],
+    [
+      "sta_loop.pathview:query",
+      "sta_loop.pathview:_inputs"
+    ],
+    [
+      "sta_loop.pathview:query",
+      "sta_loop.run:load_checks"
+    ],
+    [
+      "sta_loop.pathview:query",
+      "sta_loop.run:parse_path"
+    ],
+    [
+      "sta_loop.pathview:query",
+      "sta_loop.run:sha256"
+    ],
+    [
+      "sta_loop.pathview:query",
+      "sta_loop.run:tool_version"
+    ],
+    [
+      "sta_loop.pathview:query",
+      "sta_loop.ws:path"
+    ],
+    [
+      "sta_loop.pathview:query",
+      "sta_loop.ws:save"
+    ],
+    [
+      "sta_loop.sdc:propose",
+      "sta_loop.netlist:Netlist.cell"
+    ],
+    [
+      "sta_loop.view:amended_since",
+      "sta_loop.view:_used"
+    ],
+    [
+      "sta_loop.view:amended_since",
+      "sta_loop.view:plan"
+    ]
+  ],
+  "edges_removed": [
+    [
+      "sta_loop.cli:cmd_path",
+      "sta_loop.cli:_clusters"
+    ],
+    [
+      "sta_loop.ledger:add",
+      "sta_loop.ledger:_open_violation"
+    ]
+  ],
+  "deps_added": [],
+  "deps_removed": [],
+  "complexity_jumps": [
+    {
+      "node": "sta_loop.blame:_hold_rows",
+      "from": 8,
+      "to": 17
+    },
+    {
+      "node": "sta_loop.cli:cmd_path",
+      "from": 5,
+      "to": 11
+    },
+    {
+      "node": "sta_loop.cli:cmd_status",
+      "from": 5,
+      "to": 10
+    },
+    {
+      "node": "sta_loop.cluster:timing_clusters",
+      "from": 26,
+      "to": 36
+    },
+    {
+      "node": "sta_loop.eco:_attempt",
+      "from": 1,
+      "to": 16
+    },
+    {
+      "node": "sta_loop.eco:apply",
+      "from": 67,
+      "to": 93
+    },
+    {
+      "node": "sta_loop.eco:gate",
+      "from": 26,
+      "to": 30
+    },
+    {
+      "node": "sta_loop.evidence:reset_synchronizer",
+      "from": 36,
+      "to": 39
+    },
+    {
+      "node": "sta_loop.ledger:_failing",
+      "from": 2,
+      "to": 5
+    },
+    {
+      "node": "sta_loop.ledger:report",
+      "from": 17,
+      "to": 20
+    },
+    {
+      "node": "sta_loop.phys:eco",
+      "from": 7,
+      "to": 12
+    },
+    {
+      "node": "sta_loop.run:run_corner",
+      "from": 28,
+      "to": 41
+    },
+    {
+      "node": "sta_loop.trace:_gate_detail",
+      "from": 15,
+      "to": 18
+    },
+    {
+      "node": "sta_loop.view:_write",
+      "from": 11,
+      "to": 14
+    }
+  ],
+  "signals_added": [
+    {
+      "node": "bench.replay:replay",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "bench.score:_ops_on_constraint_paths",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "bench.signoff_classes:_json",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "bench.signoff_classes:classify",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "bench.signoff_classes:main",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "sta_loop.cbpath:changes",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "sta_loop.cbpath:record",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "sta_loop.pathview:query",
+      "signals": [
+        "io"
+      ]
+    }
+  ]
+}

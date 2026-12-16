@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AgenticSTA-ConstraintClosure: state at auto-2026-12-15</title>
+<style>
+  :root {
+    --surface: #ffffff; --surface-2: #f6f6f6; --ink: #0b0b0b; --ink-2: #5a5a5a;
+    --hair: #e7e7e7; --axis: #c2c2c2;
+    --good: #0aac23; --warning: #fbb315; --critical: #dc3c3d;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --surface: #191919; --surface-2: #232323; --ink: #f2f2f2; --ink-2: #a8a8a8;
+            --hair: #303030; --axis: #6a6a6a; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+         background: var(--surface); color: var(--ink); }
+  .page { max-width: 1040px; margin: 0 auto; padding: 28px 24px 56px; }
+  h1 { font-size: 24px; margin: 0 0 2px; font-weight: 650; text-wrap: balance; }
+  h2 { font-size: 13px; margin: 40px 0 12px; color: var(--ink-2); font-weight: 600;
+       text-transform: uppercase; letter-spacing: .06em; }
+  .meta { color: var(--ink-2); font-size: 13px; }
+  .lede { font-size: 18px; line-height: 1.45; margin: 18px 0 0; max-width: 70ch; }
+  .todo { color: var(--ink-2); font-style: italic; }
+  .tiles { display: flex; flex-wrap: wrap; gap: 12px 36px; margin-top: 22px; }
+  .tile b { font-size: 24px; font-weight: 600; display: block; font-variant-numeric: tabular-nums; }
+  .tile span { color: var(--ink-2); font-size: 12px; }
+  #picture { position: relative; overflow-x: auto; }
+  #arrows { position: absolute; left: 0; top: 0; pointer-events: none; }
+  #arrows path { fill: none; stroke: var(--axis); stroke-width: 1.5; }
+  #arrows path.on { stroke: var(--ink); stroke-width: 2; }
+  .layer { display: flex; justify-content: center; gap: 20px; margin-bottom: 44px; position: relative; }
+  .layer:last-child { margin-bottom: 0; }
+  .part { width: 220px; flex: none; background: var(--surface-2); border: 1px solid var(--hair);
+          border-radius: 10px; padding: 12px 14px; cursor: default; }
+  .part.dim { opacity: .35; }
+  .part h3 { margin: 0 0 4px; font-size: 15px; }
+  .part p { margin: 0; font-size: 13px; line-height: 1.4; }
+  code { font: 0.92em ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--surface-2); padding: 0 3px; border-radius: 3px; }
+  .part code { background: var(--hair); }
+  .part .foot { margin-top: 8px; color: var(--ink-2); font-size: 12px; }
+  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; }
+  .dot.untracked { border: 1.5px solid var(--axis); }
+  .dot.green { background: var(--good); } .dot.amber { background: var(--warning); } .dot.red { background: var(--critical); }
+  .stale { display: block; margin-top: 6px; font-size: 12px; color: var(--ink-2); }
+  .legend { color: var(--ink-2); font-size: 12px; margin: 0 0 18px; display: flex; flex-wrap: wrap; gap: 4px 18px; }
+  ol.flow { list-style: none; counter-reset: step; padding: 0; margin: 0; display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+  ol.flow li { counter-increment: step; border-top: 2px solid var(--axis); padding-top: 8px; font-size: 14px; }
+  ol.flow li::before { content: counter(step); display: block; font-weight: 600; color: var(--ink-2); font-size: 12px; }
+  .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 24px; }
+  .cols h3 { font-size: 14px; margin: 0 0 6px; }
+  .cols ul { margin: 0; padding-left: 18px; font-size: 14px; }
+  .cols li { margin-bottom: 4px; }
+  .note { margin-top: 28px; color: var(--ink-2); font-size: 13px; }
+</style>
+</head>
+<body>
+<div class="page">
+  <h1 id="title"></h1>
+  <div class="meta" id="meta"></div>
+  <p class="lede" id="lede"></p>
+  <div class="tiles" id="tiles"></div>
+
+  <h2>The picture</h2>
+  <div class="legend">
+    <span>An arrow means "uses"; uses implied by a longer route are hidden until you hover a part.</span>
+    <span><i class="dot green"></i>owned</span><span><i class="dot amber"></i>partly owned</span>
+    <span><i class="dot red"></i>unowned</span><span><i class="dot untracked"></i>not gated</span>
+  </div>
+  <div id="picture"><svg id="arrows"><defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--axis);stroke:none"/></marker></defs></svg></div>
+
+  <h2>How it flows</h2>
+  <ol class="flow" id="flow"></ol>
+
+  <h2>Where it stands</h2>
+  <div class="cols">
+    <div><h3>Works</h3><ul id="works"></ul></div>
+    <div><h3>Not built yet</h3><ul id="not_yet"></ul></div>
+    <div><h3>Risks and open questions</h3><ul id="risks"></ul></div>
+  </div>
+  <p class="note" id="note"></p>
+</div>
+<script>
+const OV = {"project": "AgenticSTA-ConstraintClosure", "stage": "auto-2026-12-15", "date": "2026-12-16", "summary": "A command-line loop around OpenSTA and OpenROAD that lets an agent triage timing violations on a placed design: each cluster of failing paths is classed as a constraint bug, fixable by ECO, or needing an RTL change. It runs on two Sky130 designs, applies ECOs only through six acceptance gates, proposes constraint changes only with a tool-made proof, and now has signoff (detailed route plus extraction) as a loop step that feeds measured per-net wire capacitance back into the design-rule gate.", "parts": {"bench": {"modules": ["bench", "bench.audit", "bench.replay", "bench.score", "bench.seed", "bench.seed_aes", "bench.signoff_baseline", "bench.signoff_classes"], "functions": 44, "critical": 0, "owned": 0, "state": "untracked", "signals": ["io", "mutates_state", "swallows_errors"], "doc": "Audit an agent transcript for the blind-test reading rules. NOT readable by the agent under test.", "untested": 0, "uses": ["sta_loop"], "deps": [], "hash": "6b41263685fd", "shows": ["sta_loop"], "purpose": "The benchmark side: seeds faults, grades a workspace against the answer key, audits transcripts (an agent's own saved output exempt), replays runs, analyses signoffs.", "stale": false, "label": "not gated"}, "build_explainer": {"modules": ["build_explainer"], "functions": 19, "critical": 0, "owned": 0, "state": "untracked", "signals": [], "doc": "Build docs/explainer/agentic-sta-explainer.pdf: a from-the-basics explainer of the project.", "untested": 0, "uses": [], "deps": ["reportlab"], "hash": "b987fe70f14c", "shows": [], "purpose": "Builds the from-the-basics PDF explainer of the project (docs/explainer) with ReportLab; its numbers are typed in from the scored runs of 14 December.", "stale": false, "label": "not gated"}, "build_page": {"modules": ["build_page"], "functions": 11, "critical": 0, "owned": 0, "state": "untracked", "signals": ["io"], "doc": "Build docs/results/index.html from the scored blind runs. Every number on the page is read", "untested": 0, "uses": [], "deps": [], "hash": "29df9dae2dea", "shows": [], "purpose": "Builds the results page from the score, audit and signoff files of the blind runs, including the section on the six 14 December re-runs.", "stale": false, "label": "not gated"}, "sta_loop": {"modules": ["sta_loop", "sta_loop.blame", "sta_loop.cbpath", "sta_loop.cli", "sta_loop.cluster", "sta_loop.eco", "sta_loop.evidence", "sta_loop.formal", "sta_loop.ledger", "sta_loop.netlist", "sta_loop.opensta", "sta_loop.paths", "sta_loop.pathview", "sta_loop.phys", "sta_loop.run", "sta_loop.sdc", "sta_loop.signoff", "sta_loop.synth", "sta_loop.trace", "sta_loop.view", "sta_loop.ws"], "functions": 209, "critical": 0, "owned": 0, "state": "untracked", "signals": ["io", "swallows_errors"], "doc": "sta-loop: deterministic STA runs and benchmark scenarios around OpenSTA.", "untested": 0, "uses": ["bench"], "deps": [], "hash": "4469a2695f4d", "shows": ["bench"], "purpose": "The loop itself: runs timing, clusters violations, proves or refutes exceptions, gates ECO patches, signs off on extracted parasitics, keeps the findings ledger and reports.", "stale": false, "label": "not gated"}, "nl": {"modules": ["nl"], "functions": 1, "critical": 0, "owned": 0, "state": "untracked", "signals": ["io"], "doc": "", "untested": 0, "uses": [], "deps": [], "hash": "54661f0aab59", "shows": [], "purpose": "Scratch netlist reader an agent under test left in its workspace under work/; not part of the product.", "stale": false, "label": "not gated"}, "step": {"modules": ["step"], "functions": 1, "critical": 0, "owned": 0, "state": "untracked", "signals": ["io"], "doc": "", "untested": 0, "uses": [], "deps": [], "hash": "e0aa5946dbb0", "shows": [], "purpose": "Scratch script from an agent's workspace that calls sta-loop clusters and saves the output; not part of the product.", "stale": false, "label": "not gated"}, "show": {"modules": ["show"], "functions": 1, "critical": 0, "owned": 0, "state": "untracked", "signals": ["io"], "doc": "", "untested": 0, "uses": [], "deps": [], "hash": "d3e6138d3383", "shows": [], "purpose": "Scratch script from an agent's workspace that prints a JSON result compactly, with failed ECO log lines and constraint-bug-path marks; not part of the product.", "stale": false, "label": "not gated"}, "mk": {"modules": ["mk"], "functions": 0, "critical": 0, "owned": 0, "state": "untracked", "signals": ["io"], "doc": "", "untested": 0, "uses": [], "deps": [], "hash": "23fbef604854", "shows": [], "purpose": "Scratch script from an agent's workspace that turns a design-rule listing into resize operations by fixed drive-strength steps; not part of the product.", "stale": false, "label": "not gated"}, "cone": {"modules": ["cone"], "functions": 1, "critical": 0, "owned": 0, "state": "untracked", "signals": ["io"], "doc": "", "untested": 0, "uses": [], "deps": [], "hash": "d6eb568715d8", "shows": [], "purpose": "Scratch script from an agent's workspace that walks a scenario netlist by regular expression; not part of the product.", "stale": false, "label": "not gated"}, "mk2": {"modules": ["mk2"], "functions": 1, "critical": 0, "owned": 0, "state": "untracked", "signals": ["io"], "doc": "", "untested": 0, "uses": [], "deps": [], "hash": "4be9d47df34e", "shows": [], "purpose": "Scratch script from an agent's workspace that writes ECO operations from a design-rule listing; not part of the product.", "stale": false, "label": "not gated"}, "e1": {"modules": ["e1"], "functions": 0, "critical": 0, "owned": 0, "state": "untracked", "signals": ["io"], "doc": "", "untested": 0, "uses": ["mk"], "deps": [], "hash": "8848dd730087", "shows": ["mk"], "purpose": "Scratch script from an agent's workspace that builds one ECO patch from a saved path, using mk; not part of the product.", "stale": false, "label": "not gated"}, "e4": {"modules": ["e4"], "functions": 0, "critical": 0, "owned": 0, "state": "untracked", "signals": ["io"], "doc": "", "untested": 0, "uses": ["mk"], "deps": [], "hash": "625592ee1184", "shows": ["mk"], "purpose": "Scratch script from an agent's workspace that builds one ECO patch from a design-rule listing, using mk; not part of the product.", "stale": false, "label": "not gated"}, "e5": {"modules": ["e5"], "functions": 0, "critical": 0, "owned": 0, "state": "untracked", "signals": ["io"], "doc": "", "untested": 0, "uses": ["mk"], "deps": [], "hash": "0892a57f45a4", "shows": ["mk"], "purpose": "Scratch script from an agent's workspace that rebuilds a patch from dropped operations, using mk; not part of the product.", "stale": false, "label": "not gated"}, "gen7": {"modules": ["gen7"], "functions": 2, "critical": 0, "owned": 0, "state": "untracked", "signals": ["io"], "doc": "", "untested": 0, "uses": [], "deps": [], "hash": "cc9ae0f713f4", "shows": [], "purpose": "Scratch script from an agent's workspace that generates resize operations from a design-rule listing; not part of the product.", "stale": false, "label": "not gated"}, "gendrv": {"modules": ["gendrv"], "functions": 2, "critical": 0, "owned": 0, "state": "untracked", "signals": ["io"], "doc": "", "untested": 0, "uses": [], "deps": [], "hash": "a5c384ec37b2", "shows": [], "purpose": "Scratch script from an agent's workspace that generates design-rule ECO operations in several modes; not part of the product.", "stale": false, "label": "not gated"}, "cmp": {"modules": ["cmp"], "functions": 1, "critical": 0, "owned": 0, "state": "untracked", "signals": ["io"], "doc": "", "untested": 0, "uses": [], "deps": [], "hash": "4b7c80a08cf6", "shows": [], "purpose": "Scratch script from an agent's workspace that compares guard-band design-rule files of two runs; not part of the product.", "stale": false, "label": "not gated"}, "diff": {"modules": ["diff"], "functions": 2, "critical": 0, "owned": 0, "state": "untracked", "signals": ["io"], "doc": "", "untested": 0, "uses": [], "deps": [], "hash": "b73ba74d9183", "shows": [], "purpose": "Scratch script from an agent's workspace that compares a design-rule view between two runs; not part of the product.", "stale": false, "label": "not gated"}, "build6": {"modules": ["build6"], "functions": 3, "critical": 0, "owned": 0, "state": "untracked", "signals": ["io"], "doc": "", "untested": 0, "uses": [], "deps": [], "hash": "82889dde0efd", "shows": [], "purpose": "Scratch script from an agent's workspace that assembles one ECO patch; not part of the product.", "stale": false, "label": "not gated"}, "mk_resize": {"modules": ["mk_resize"], "functions": 1, "critical": 0, "owned": 0, "state": "untracked", "signals": ["io"], "doc": "", "untested": 0, "uses": [], "deps": [], "hash": "27d579e12862", "shows": [], "purpose": "Scratch script from an agent's workspace that picks stronger cell variants for violating drivers; not part of the product.", "stale": false, "label": "not gated"}, "var": {"modules": ["var"], "functions": 3, "critical": 0, "owned": 0, "state": "untracked", "signals": ["io", "swallows_errors"], "doc": "", "untested": 0, "uses": [], "deps": [], "hash": "ba50c16ceb2b", "shows": [], "purpose": "Scratch helper from an agent's workspace that caches the drive-strength variants of a cell; not part of the product.", "stale": false, "label": "not gated"}, "mk3": {"modules": ["mk3"], "functions": 2, "critical": 0, "owned": 0, "state": "untracked", "signals": ["io"], "doc": "", "untested": 0, "uses": [], "deps": [], "hash": "796678e31020", "shows": [], "purpose": "Scratch script from an agent's workspace that writes ECO operations with a strength boost and a skip list; not part of the product.", "stale": false, "label": "not gated"}, "gather": {"modules": ["gather"], "functions": 1, "critical": 0, "owned": 0, "state": "untracked", "signals": ["io"], "doc": "", "untested": 0, "uses": [], "deps": [], "hash": "697bff0c7373", "shows": [], "purpose": "Scratch script from an agent's workspace that collects one cluster's paths through sta-loop; not part of the product.", "stale": false, "label": "not gated"}, "lib": {"modules": ["lib"], "functions": 4, "critical": 0, "owned": 0, "state": "untracked", "signals": ["io"], "doc": "", "untested": 0, "uses": [], "deps": [], "hash": "b571ddacca4f", "shows": [], "purpose": "Scratch helper from an agent's workspace that wraps sta-loop calls and a cell-variant cache; not part of the product.", "stale": false, "label": "not gated"}}, "rows": [["bench", "build6", "build_explainer", "build_page", "cmp", "cone", "diff", "e1", "e4", "e5", "gather", "gen7", "gendrv", "lib", "mk2", "mk3", "mk_resize", "nl", "show", "step", "var"], ["mk", "sta_loop"]], "flow": ["`sta-loop init` copies a scenario (netlist, constraints, intent) into a workspace and times it at the setup and hold corners with fresh OpenSTA processes.", "`clusters`, `path`, `drv` and `whatif` show the agent the failing paths, the design-rule violators and what timing would be under changed constraints, each as a recorded run.", "`prove-mcp`, `check-reset-sync` and `check-crossing` give a formal or structural verdict on an exception; `propose-sdc` accepts a constraint change only with such a verdict and leaves it for a person to approve.", "`eco` first leaves out operations on paths the workspace's own evidence explains as constraint bugs, then places and routes the patch and keeps it only if all six gates pass in every view, retrying with linked operations left out.", "`finding` records each cause in a ledger that checks the cited runs, proofs and ECOs; `report` lists what was fixed, proposed and still open.", "`signoff` detail-routes and extracts the design in force, lists the nets that violate after extraction, stores each net's extracted/estimated wire-capacitance ratio (times a 1.25 route-variation margin) and re-measures, so `drv` and the design-rule gate show those nets; the agent fixes them by ordinary ECO and runs `signoff` again, and `score` grades the finished workspace against the hidden key."], "works": ["93 test functions are defined, 8 of them new for the signoff step (per-net factor applied to one net only and never below 1.3, factors never fall, both signoff records kept, a finding cites a signoff by id, the audit exemption). They use a stand-in for the detailed route. The suite was not run for this description; the previous stage recorded 85 passing.", "Six blind re-runs on the changed loop (14 December, t01, t03, a03, a04, a06, a08): 14 of 14 seeded faults classified correctly, no false waivers, no forbidden reads in 210 audited tool calls, 49 of 49 ECO attempts accepted (4 on the automatic retry).", "In those six runs, violating pins after extraction fell to 2, 2, 3, 14, 3 and 3 (from 5, 13, 14, 37, 23 and 27 in the earlier runs of the same scenarios; OpenROAD repair leaves 145 to 433), and hold failures after extraction were 0 except 1 in a04.", "Per-net calibration measured on 29 extracted designs: scaling each net by max(1.3, its own ratio) flagged exactly the nets that violated after extraction, none missed and none extra; on four workspace copies, every net fixed after a signoff stayed fixed in the next route.", "Still in force from earlier stages and exercised by tests: the six gates, the rejection account and retry, the 40 ps hold routing margin, the constraint-bug-path rule, `path --whatif` and `finding --amend`."], "not_yet": ["Design rules after routing do not converge to zero: each signoff is a new route that puts a few new nets over a limit (a04 went 45, 7, 14 over three signoffs and ended with one route violation).", "ECO inside a detailed-routed design is not built; the results document names it as what closing the last nets would need.", "Only six of the 29 scenarios were run on the changed loop, one run each; a run now takes one to three hours because every signoff is a detailed route (866 to 2353 s measured).", "The six re-runs used the loop before the last three fixes (citing a signoff in a finding, a tighter signoff stop rule, the audit exemption).", "Seed, score, replay and signoff analysis are not executed by any test; the audit is covered by one test.", "The trace page shows neither constraint-bug-path marks nor signoffs (no reference to either in `trace.py`).", "No scenario or design the loop was not tuned on."], "risks": ["Assumes the 40 ps hold margin covers what routing takes away; it equals the largest loss seen on 29 signoffs of two designs, and fixed endpoints end at 28 to 30 ps, so a larger design could exceed it.", "Assumes a 1.25 route-variation margin covers how much a net's capacitance moves between two routes; it is the 99th percentile on four workspaces of these two designs, and in replay 3 of 10 nets that went over in a second route moved more (up to 2.27), so those are seen only at the next signoff.", "Assumes the plain 1.3 guard factor holds for nets a signoff has not measured, including every net an ECO creates; if not, their violations appear only at the next signoff.", "Assumes the guard-band file under `signoff/guard_nets.json` is present and matches state; `ws.guard_nets` reads it without a check, so a missing file stops every timing run and a hand-edited one changes the gate silently.", "Assumes the global-route SPEF and the extracted SPEF name nets the same way after `*NAME_MAP` and escape removal; a net whose names differ gets no ratio and stays on the plain factor without notice.", "Assumes an agent's constraint finding is right when the rule marks or leaves out ECO operations and when endpoints are set aside; if the finding is wrong, marked design-rule fixes have sped up real paths and conditional ECOs need review.", "Assumes a what-if run's constraint file is still on disk and unchanged; if not, `view._change` returns nothing silently and the finding simply has no effect on the gates.", "Assumes every transcript line is valid JSON in the audit; a line that does not parse is skipped silently, so a malformed transcript could hide a forbidden read.", "Assumes the faults seeded are representative; they are twelve synthetic kinds written by the author of the procedure, so real constraint files may fail in ways never tested."], "narrated": true, "stale_parts": [], "orphaned": [], "undescribed": [], "any_described": true, "debt": {"critical": 0, "owned": 0, "unowned": 0, "gaps": 0, "probes": 0, "correct": 0}, "traced": false};
+const NS = "http://www.w3.org/2000/svg";
+const $ = id => document.getElementById(id);
+// text in `backticks` becomes <code>; everything else stays plain text
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls;
+  if (text !== undefined) String(text).split("`").forEach((piece, i) => { if (!piece) return;
+    if (i % 2) { const c = document.createElement("code"); c.textContent = piece; e.append(c); } else e.append(piece); });
+  return e; };
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+const TODO = "Not described yet. The ce command only computes structure; open Claude Code in this project and say \"write the stage explainer for the stage I just cut\".";
+
+$("title").textContent = `${OV.project}: state at ${OV.stage}`;
+$("meta").textContent = `${OV.date} · structure and ownership computed from the code; descriptions written from that structure`;
+$("lede").textContent = OV.summary || TODO;
+if (!OV.summary) $("lede").className = "lede todo";
+const d = OV.debt, names = Object.keys(OV.parts);
+const tiles = [
+  [String(names.length), "parts"],
+  [String(names.reduce((n, k) => n + OV.parts[k].functions, 0)), "functions"],
+  [d.critical ? `${d.owned}/${d.critical}` : "–", "critical functions owned"],
+  [d.probes ? `${d.correct}/${d.probes}` : "–", "predictions correct"],
+  [String(d.gaps), "undefended lines found"],
+];
+$("tiles").replaceChildren(...tiles.map(([v, l]) => { const t = el("div", "tile"); t.append(el("b", "", v), el("span", "", l)); return t; }));
+
+const cards = {};
+for (const row of OV.rows) {
+  const layer = el("div", "layer");
+  for (const name of row) {
+    const p = OV.parts[name], card = el("div", "part");
+    card.append(el("h3", "", name));
+    const body = el("p", p.purpose ? "" : "todo", p.purpose || p.doc || "Not described yet.");
+    card.append(body);
+    if (p.stale) card.append(el("span", "stale", "⚠ code changed since this was written"));
+    const foot = el("div", "foot");
+    foot.append(el("i", "dot " + p.state));
+    foot.append(`${p.label}${p.critical ? ` (${p.owned}/${p.critical})` : ""} · ${plural(p.functions, "function")}`);
+    card.append(foot);
+    if (p.deps.length) card.append(el("div", "foot", "needs " + p.deps.join(", ")));
+    card.addEventListener("mouseenter", () => focus(name));
+    card.addEventListener("mouseleave", () => focus(null));
+    cards[name] = card; layer.append(card);
+  }
+  $("picture").append(layer);
+}
+
+function drawArrows(active) {
+  const svg = $("arrows"), box = $("picture").getBoundingClientRect();
+  [...svg.querySelectorAll("path.edge")].forEach(p => p.remove());
+  svg.setAttribute("width", $("picture").scrollWidth); svg.setAttribute("height", $("picture").scrollHeight);
+  for (const name of names) for (const used of (active === name ? OV.parts[name].uses : OV.parts[name].shows)) {
+    const a = cards[name].getBoundingClientRect(), b = cards[used].getBoundingClientRect();
+    const down = b.top >= a.bottom;
+    const x1 = a.left + a.width / 2 - box.left + $("picture").scrollLeft, x2 = b.left + b.width / 2 - box.left + $("picture").scrollLeft;
+    const y1 = (down ? a.bottom : a.top) - box.top, y2 = (down ? b.top : b.bottom) - box.top;
+    const mid = (y1 + y2) / 2, path = document.createElementNS(NS, "path");
+    path.setAttribute("d", `M${x1},${y1} C${x1},${mid} ${x2},${mid} ${x2},${y2}`);
+    path.setAttribute("class", "edge" + (active && (name === active || used === active) ? " on" : ""));
+    path.setAttribute("marker-end", "url(#tip)");
+    svg.append(path);
+  }
+}
+function focus(name) {
+  for (const k of names) {
+    const related = !name || k === name || OV.parts[name].uses.includes(k) || OV.parts[k].uses.includes(name);
+    cards[k].classList.toggle("dim", !related);
+  }
+  drawArrows(name);
+}
+const fill = (id, items) => $(id).replaceChildren(...(items.length ? items.map(t => el("li", "", t)) : [el("li", "todo", TODO)]));
+fill("flow", OV.flow); fill("works", OV.works); fill("not_yet", OV.not_yet); fill("risks", OV.risks);
+const notes = [];
+if (OV.stale_parts.length) notes.push("Descriptions that may be out of date because the code changed: " + OV.stale_parts.join(", ") + ".");
+if (!OV.traced) notes.push("No test run was available, so the picture comes from static analysis alone.");
+notes.push("For function-level detail open map.html; for the full fact list see the stage explainer.");
+$("note").textContent = notes.join(" ");
+drawArrows(null);
+window.addEventListener("resize", () => drawArrows(null));
+</script>
+</body>
+</html>

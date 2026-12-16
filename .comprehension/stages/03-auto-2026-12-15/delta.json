@@ -1,0 +1,483 @@
+{
+  "first_stage": false,
+  "added": [
+    "bench.audit:_handed_back",
+    "build_page:v7_section",
+    "show:show",
+    "sta_loop.run:guard_view",
+    "sta_loop.signoff",
+    "sta_loop.signoff:_brief",
+    "sta_loop.signoff:_existing",
+    "sta_loop.signoff:_guard_file",
+    "sta_loop.signoff:_violators",
+    "sta_loop.signoff:calibrate",
+    "sta_loop.signoff:factors",
+    "sta_loop.signoff:net_caps",
+    "sta_loop.signoff:public",
+    "sta_loop.signoff:ratios",
+    "sta_loop.signoff:run",
+    "sta_loop.ws:guard_nets"
+  ],
+  "removed": [
+    "mk:variants"
+  ],
+  "changed": [
+    "bench.audit",
+    "bench.audit:audit",
+    "build_page",
+    "drv",
+    "mk",
+    "show",
+    "sta_loop.cli:cmd_signoff",
+    "sta_loop.cli:cmd_status",
+    "sta_loop.cli:main",
+    "sta_loop.ledger",
+    "sta_loop.ledger:_check",
+    "sta_loop.ledger:report",
+    "sta_loop.run",
+    "sta_loop.run:run",
+    "sta_loop.run:run_corner",
+    "sta_loop.run:scale_spef",
+    "sta_loop.ws",
+    "sta_loop.ws:sta",
+    "sum"
+  ],
+  "edges_added": [
+    [
+      "bench.audit:audit",
+      "bench.audit:_handed_back"
+    ],
+    [
+      "build_page",
+      "build_page:v7_section"
+    ],
+    [
+      "build_page:v7_section",
+      "build_page:load"
+    ],
+    [
+      "build_page:v7_section",
+      "build_page:pins_of"
+    ],
+    [
+      "show",
+      "show:show"
+    ],
+    [
+      "sta_loop.cli:cmd_signoff",
+      "sta_loop.signoff:public"
+    ],
+    [
+      "sta_loop.cli:cmd_signoff",
+      "sta_loop.signoff:run"
+    ],
+    [
+      "sta_loop.run:run_corner",
+      "sta_loop.run:guard_view"
+    ],
+    [
+      "sta_loop.signoff:_existing",
+      "sta_loop.ws:path"
+    ],
+    [
+      "sta_loop.signoff:_guard_file",
+      "sta_loop.ws:path"
+    ],
+    [
+      "sta_loop.signoff:_violators",
+      "sta_loop.cluster:drv_clusters"
+    ],
+    [
+      "sta_loop.signoff:_violators",
+      "sta_loop.sdc:port_drive"
+    ],
+    [
+      "sta_loop.signoff:calibrate",
+      "sta_loop.paths:rel"
+    ],
+    [
+      "sta_loop.signoff:calibrate",
+      "sta_loop.signoff:_guard_file"
+    ],
+    [
+      "sta_loop.signoff:calibrate",
+      "sta_loop.signoff:net_caps"
+    ],
+    [
+      "sta_loop.signoff:calibrate",
+      "sta_loop.signoff:ratios"
+    ],
+    [
+      "sta_loop.signoff:run",
+      "sta_loop.cluster:drv_clusters"
+    ],
+    [
+      "sta_loop.signoff:run",
+      "sta_loop.netlist:read"
+    ],
+    [
+      "sta_loop.signoff:run",
+      "sta_loop.paths:rel"
+    ],
+    [
+      "sta_loop.signoff:run",
+      "sta_loop.phys:signoff"
+    ],
+    [
+      "sta_loop.signoff:run",
+      "sta_loop.run:headline"
+    ],
+    [
+      "sta_loop.signoff:run",
+      "sta_loop.run:run"
+    ],
+    [
+      "sta_loop.signoff:run",
+      "sta_loop.signoff:_brief"
+    ],
+    [
+      "sta_loop.signoff:run",
+      "sta_loop.signoff:_existing"
+    ],
+    [
+      "sta_loop.signoff:run",
+      "sta_loop.signoff:_violators"
+    ],
+    [
+      "sta_loop.signoff:run",
+      "sta_loop.signoff:calibrate"
+    ],
+    [
+      "sta_loop.signoff:run",
+      "sta_loop.signoff:net_caps"
+    ],
+    [
+      "sta_loop.signoff:run",
+      "sta_loop.ws:path"
+    ],
+    [
+      "sta_loop.signoff:run",
+      "sta_loop.ws:report_of"
+    ],
+    [
+      "sta_loop.signoff:run",
+      "sta_loop.ws:save"
+    ],
+    [
+      "sta_loop.signoff:run",
+      "sta_loop.ws:sta"
+    ],
+    [
+      "sta_loop.ws:guard_nets",
+      "sta_loop.signoff:factors"
+    ],
+    [
+      "sta_loop.ws:sta",
+      "sta_loop.ws:guard_nets"
+    ]
+  ],
+  "edges_removed": [
+    [
+      "mk",
+      "mk:variants"
+    ],
+    [
+      "sta_loop.blame:_drv_rows",
+      "sta_loop.netlist:Netlist.cell"
+    ],
+    [
+      "sta_loop.blame:_drv_rows",
+      "sta_loop.netlist:Netlist.fanout"
+    ],
+    [
+      "sta_loop.blame:_orig",
+      "sta_loop.netlist:Netlist.cell"
+    ],
+    [
+      "sta_loop.blame:_pin_net",
+      "sta_loop.netlist:Netlist.net_of"
+    ],
+    [
+      "sta_loop.blame:touch",
+      "sta_loop.netlist:Netlist.net_of"
+    ],
+    [
+      "sta_loop.cbpath:op_target",
+      "sta_loop.netlist:Netlist.cell"
+    ],
+    [
+      "sta_loop.cli:cmd_net",
+      "sta_loop.netlist:Netlist.cell"
+    ],
+    [
+      "sta_loop.cli:cmd_net",
+      "sta_loop.netlist:Netlist.fanout"
+    ],
+    [
+      "sta_loop.cli:cmd_net",
+      "sta_loop.netlist:Netlist.out_ports"
+    ],
+    [
+      "sta_loop.cli:cmd_path",
+      "sta_loop.netlist:Netlist.fanout"
+    ],
+    [
+      "sta_loop.cli:cmd_signoff",
+      "sta_loop.netlist:read"
+    ],
+    [
+      "sta_loop.cli:cmd_signoff",
+      "sta_loop.phys:signoff"
+    ],
+    [
+      "sta_loop.cli:cmd_signoff",
+      "sta_loop.run:headline"
+    ],
+    [
+      "sta_loop.cli:cmd_signoff",
+      "sta_loop.run:run"
+    ],
+    [
+      "sta_loop.cli:cmd_signoff",
+      "sta_loop.ws:path"
+    ],
+    [
+      "sta_loop.cli:cmd_signoff",
+      "sta_loop.ws:report_of"
+    ],
+    [
+      "sta_loop.cli:main",
+      "sta_loop.cli:cmd_check_crossing"
+    ],
+    [
+      "sta_loop.cli:main",
+      "sta_loop.cli:cmd_check_reset_sync"
+    ],
+    [
+      "sta_loop.cli:main",
+      "sta_loop.cli:cmd_drv"
+    ],
+    [
+      "sta_loop.cli:main",
+      "sta_loop.cli:cmd_eco"
+    ],
+    [
+      "sta_loop.cli:main",
+      "sta_loop.cli:cmd_finding"
+    ],
+    [
+      "sta_loop.cli:main",
+      "sta_loop.cli:cmd_net"
+    ],
+    [
+      "sta_loop.cli:main",
+      "sta_loop.cli:cmd_path"
+    ],
+    [
+      "sta_loop.cli:main",
+      "sta_loop.cli:cmd_report"
+    ],
+    [
+      "sta_loop.cli:main",
+      "sta_loop.cli:cmd_sdc"
+    ],
+    [
+      "sta_loop.cli:main",
+      "sta_loop.cli:cmd_status"
+    ],
+    [
+      "sta_loop.cli:main",
+      "sta_loop.cli:cmd_whatif"
+    ],
+    [
+      "sta_loop.cluster:drv_clusters",
+      "sta_loop.netlist:Netlist.cell"
+    ],
+    [
+      "sta_loop.cluster:drv_clusters",
+      "sta_loop.netlist:Netlist.fanout"
+    ],
+    [
+      "sta_loop.cluster:drv_clusters",
+      "sta_loop.netlist:Netlist.net_of"
+    ],
+    [
+      "sta_loop.cluster:drv_clusters",
+      "sta_loop.netlist:Netlist.out_ports"
+    ],
+    [
+      "sta_loop.cluster:timing_clusters",
+      "sta_loop.netlist:Netlist.fanout"
+    ],
+    [
+      "sta_loop.eco:_attempt",
+      "sta_loop.netlist:Netlist.canonical"
+    ],
+    [
+      "sta_loop.eco:apply",
+      "sta_loop.netlist:Netlist.cell"
+    ],
+    [
+      "sta_loop.eco:validate",
+      "sta_loop.netlist:Netlist.cell"
+    ],
+    [
+      "sta_loop.eco:validate",
+      "sta_loop.netlist:Netlist.fanout"
+    ],
+    [
+      "sta_loop.eco:validate",
+      "sta_loop.netlist:Netlist.out_ports"
+    ],
+    [
+      "sta_loop.eco:validate",
+      "sta_loop.netlist:Netlist.root_driver"
+    ],
+    [
+      "sta_loop.evidence:_between",
+      "sta_loop.netlist:Netlist.cell"
+    ],
+    [
+      "sta_loop.evidence:clock_root",
+      "sta_loop.netlist:Netlist.cell"
+    ],
+    [
+      "sta_loop.evidence:clock_root",
+      "sta_loop.netlist:Netlist.net_of"
+    ],
+    [
+      "sta_loop.evidence:clock_root",
+      "sta_loop.netlist:Netlist.root_driver"
+    ],
+    [
+      "sta_loop.evidence:crossing_synchronizers",
+      "sta_loop.netlist:Netlist.cell"
+    ],
+    [
+      "sta_loop.evidence:crossing_synchronizers",
+      "sta_loop.netlist:Netlist.net_of"
+    ],
+    [
+      "sta_loop.evidence:crossing_synchronizers",
+      "sta_loop.netlist:Netlist.root_driver"
+    ],
+    [
+      "sta_loop.evidence:crossing_synchronizers",
+      "sta_loop.netlist:Netlist.sinks"
+    ],
+    [
+      "sta_loop.evidence:reset_synchronizer",
+      "sta_loop.netlist:Netlist.cell"
+    ],
+    [
+      "sta_loop.evidence:reset_synchronizer",
+      "sta_loop.netlist:Netlist.net_of"
+    ],
+    [
+      "sta_loop.evidence:reset_synchronizer",
+      "sta_loop.netlist:Netlist.root_driver"
+    ],
+    [
+      "sta_loop.evidence:reset_synchronizer",
+      "sta_loop.netlist:Netlist.sinks"
+    ],
+    [
+      "sta_loop.run:side_by_side",
+      "sta_loop.run:tool_version"
+    ],
+    [
+      "sta_loop.sdc:propose",
+      "sta_loop.netlist:Netlist.cell"
+    ]
+  ],
+  "deps_added": [],
+  "deps_removed": [],
+  "complexity_jumps": [
+    {
+      "node": "bench.audit:audit",
+      "from": 10,
+      "to": 14
+    },
+    {
+      "node": "drv",
+      "from": 4,
+      "to": 9
+    },
+    {
+      "node": "sta_loop.ledger:_check",
+      "from": 33,
+      "to": 39
+    },
+    {
+      "node": "sta_loop.ledger:report",
+      "from": 20,
+      "to": 24
+    },
+    {
+      "node": "sta_loop.run:run_corner",
+      "from": 41,
+      "to": 45
+    },
+    {
+      "node": "sta_loop.run:scale_spef",
+      "from": 6,
+      "to": 10
+    },
+    {
+      "node": "sum",
+      "from": 7,
+      "to": 11
+    }
+  ],
+  "signals_added": [
+    {
+      "node": "bench.audit:_handed_back",
+      "signals": [
+        "io",
+        "swallows_errors"
+      ]
+    },
+    {
+      "node": "build_page:v7_section",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "sta_loop.signoff:net_caps",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "sta_loop.signoff:calibrate",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "sta_loop.signoff:_violators",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "sta_loop.signoff:_existing",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "sta_loop.signoff:run",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "sta_loop.ws:guard_nets",
+      "signals": [
+        "io"
+      ]
+    }
+  ]
+}

@@ -9,3 +9,4 @@ __pycache__/
 work/
 .claude/worktrees/
 .claude/settings.local.json
+.~lock.*#

@@ -1,0 +1,35 @@
+
+=== 2026-12-15 13:08:12 describing: bench, build_page, mk, show, sta_loop
+I refreshed the descriptions for stage `03-auto-2026-12-15` and ran `ce overview`, which reported no parts left undescribed and no descriptions out of date.
+
+**`.comprehension/narrative.json`:**
+- **Summary, flow and parts:** I rewrote the summary and the flow. They now describe `sta-loop signoff` as a step of the loop. It routes the design in detail and measures each net's wire capacitance. The design-rule gate then uses those measured values for each net instead of a single 1.3 factor.
+- I updated the descriptions of `sta_loop`, `bench`, `build_page` and `mk`, and added one for `show` (a scratch script an agent left under `work/`). The other parts are unchanged.
+- **Works:**
+  - Six blind re-runs on 14 December got 14 of 14 seeded faults right, with 49 of 49 ECO attempts accepted.
+  - In those runs, 2 to 14 pins still broke a design rule after routing, against 5 to 37 in the earlier runs of the same scenarios. OpenROAD's own repair leaves 145 to 433.
+- **Not yet:**
+  - Design-rule violations after routing do not reach zero, because each signoff is a new route.
+  - Changes inside the routed design (ECO after detailed route) are not built.
+  - Only 6 of the 29 scenarios were re-run, and those runs used the loop before its last three fixes.
+  - The trace page shows neither signoffs nor constraint-bug-path marks.
+- **Risks:**
+  - The 1.25 allowance for how much a net changes from one route to the next.
+  - The plain 1.3 factor on nets that ECOs create, which no signoff has measured yet.
+  - Matching net names between the two parasitics files.
+  - `ws.guard_nets` reads `signoff/guard_nets.json` without checking it.
+
+**`EXPLAINER.md`:** I filled all three empty slots (what exists, what changed since `rev1`, and what it quietly relies on).
+
+**Unknown:**
+- I could not run the test suite here because permission was refused. The text says 93 test functions are defined and that the previous stage recorded 85 passing; it does not claim a pass for this stage.
+- No test trace was available, so which functions no test runs is not known.
+
+No other files were changed.
+
+Promotion gate: not armed (no critical nodes tagged).
+
+Files are in `.comprehension/stages/03-auto-2026-12-15`:
+- POC_STATE.md
+- overview.html
+- EXPLAINER.md
