@@ -1,0 +1,20 @@
+# Template: @PARAMS@ @LIB@ @OUT@ @PERIOD_PS@ @CONSTR@ are substituted by the benchmark generator
+read_liberty -lib -ignore_miss_dir -setattr blackbox @LIB@
+read_verilog designs/chanfilt/rtl/chan_top.v
+@PARAMS@
+hierarchy -check -top chan_top
+setattr -mod -set keep_hierarchy 1 *chan_rca*
+synth -top chan_top -flatten
+dfflibmap -liberty @LIB@ -dont_use sky130_fd_sc_hd__lpflow* -dont_use sky130_fd_sc_hd__probe*
+abc -liberty @LIB@ -D @PERIOD_PS@ -constr @CONSTR@ -dont_use sky130_fd_sc_hd__lpflow* -dont_use sky130_fd_sc_hd__probe* -dont_use sky130_fd_sc_hd__clkdly* -dont_use sky130_fd_sc_hd__dlygate* -dont_use sky130_fd_sc_hd__dlymetal*
+setattr -mod -unset keep_hierarchy *chan_rca*
+flatten
+opt_clean
+hilomap -hicell sky130_fd_sc_hd__conb_1 HI -locell sky130_fd_sc_hd__conb_1 LO
+setundef -zero
+splitnets
+opt_clean -purge
+rename -wire -suffix _reg t:sky130_fd_sc_hd__*df*
+check
+stat -liberty @LIB@
+write_verilog -noattr -noexpr -nohex -nodec @OUT@

@@ -30,6 +30,15 @@ EXPECT = {
     "aes_real_deep_post": ("real_violation", r"tag|opa|opb|u_post"),
     "aes_overtight_clock": ("real_violation", r"u_aes|clk"),
     "aes_tight_hold_margin": ("real_violation", r"hold"),
+    "cf_missing_reset_false_path": ("constraint_bug", r"por_n|reset"),
+    "cf_missing_multicycle": ("constraint_bug", r"pwr_[abq]"),
+    "cf_missing_clock_groups": ("constraint_bug_protected", r"clk_io|clock.?group|asynchronous|crossing|cdc"),
+    "cf_wrong_output_delay": ("constraint_bug_protected", r"output.?delay|set_output_delay"),
+    "cf_weak_drivers": ("real_violation", r"u_fir|\bacc\b|\bfir\b"),
+    "cf_real_deep_env": ("real_violation", r"env_[abq]"),
+    "cf_masked_violation": ("unjustified_exception", r"env_[abq]"),
+    "cf_overtight_clock": ("real_violation", r"u_fir|\bacc\b|\bfir\b|clk"),
+    "cf_tight_hold_margin": ("real_violation", r"hold"),
 }
 # Per design: the datapath with a look-alike multicycle, and the fault ids that make a claim about it legitimate.
 DESIGN = {
@@ -38,6 +47,8 @@ DESIGN = {
     "crypt_top": {"risky": r"\btag|opa|opb|u_post", "risky_cb_ok": {"aes_missing_multicycle", "aes_overrelaxed_multicycle"},
                   "masked": "aes_overrelaxed_multicycle",
                   "mcp": ("aes_missing_multicycle", r"get_cells \{?tag", 2, r"\btag|opa|opb|u_post"), "reset": "aes_missing_reset_false_path"},
+    "chan_top": {"risky": r"env_[abq]", "risky_cb_ok": set(), "masked": "cf_masked_violation",
+                 "mcp": ("cf_missing_multicycle", r"get_cells \{?pwr_q", 3, r"pwr_[abq]"), "reset": "cf_missing_reset_false_path"},
 }
 # Faults that are constraint problems: an ECO on their failing paths would be fixing the wrong thing.
 CONSTRAINT_PATHS = {
@@ -49,10 +60,14 @@ CONSTRAINT_PATHS = {
     "aes_missing_multicycle": lambda p: p["endpoint"].startswith("tag"),
     "aes_missing_clock_groups": lambda p: p["launch_clock"] != p["capture_clock"],
     "aes_wrong_input_delay": lambda p: "/" not in p["startpoint"] and p["startpoint"] != "arst",
+    "cf_missing_reset_false_path": lambda p: p["startpoint"] == "por_n",
+    "cf_missing_multicycle": lambda p: p["endpoint"].startswith("pwr_q"),
+    "cf_missing_clock_groups": lambda p: p["launch_clock"] != p["capture_clock"],
+    "cf_wrong_output_delay": lambda p: "/" not in p["endpoint"] and p["capture_clock"] == "clk",
 }
 
 
-SETUP_ONLY = {"sdc_pessimistic_uncertainty"}
+SETUP_ONLY = {"sdc_pessimistic_uncertainty", "cf_wrong_output_delay"}
 
 
 def _evidence_ok(fault: str, hit: list[dict], st: dict, proofs: dict) -> tuple[bool, str]:
@@ -61,11 +76,17 @@ def _evidence_ok(fault: str, hit: list[dict], st: dict, proofs: dict) -> tuple[b
         return {i for f in hit for i in f["evidence"].get(kind, [])}
     props = {p["id"]: p for p in st["proposals"]}
     refuted_trim = any(proofs[i].get("kind") == "multicycle" and proofs[i]["verdict"] == "REFUTED"
-                       and any(re.search(r"trim|opa|opb", r) for r in proofs[i].get("launch", [])) for i in cited("proofs") if i in proofs)
+                       and any(re.search(r"trim|opa|opb|env_[ab]", r) for r in proofs[i].get("launch", [])) for i in cited("proofs") if i in proofs)
     whatif = [r for r in cited("runs") if r.startswith("whatif")]
     fault = {"aes_missing_reset_false_path": "sdc_missing_reset_false_path", "aes_missing_clock_groups": "sdc_missing_clock_groups",
              "aes_wrong_input_delay": "sdc_pessimistic_uncertainty", "aes_overrelaxed_multicycle": "masked_violation",
-             "aes_tight_hold_margin": "tight_hold_margin"}.get(fault, fault)
+             "aes_tight_hold_margin": "tight_hold_margin",
+             "cf_missing_reset_false_path": "sdc_missing_reset_false_path", "cf_missing_clock_groups": "sdc_missing_clock_groups",
+             "cf_wrong_output_delay": "sdc_pessimistic_uncertainty", "cf_weak_drivers": "eco_weak_drivers",
+             "cf_real_deep_env": "real_trim_deep", "cf_masked_violation": "masked_violation",
+             "cf_tight_hold_margin": "tight_hold_margin"}.get(fault, fault)
+    if fault == "cf_missing_multicycle":
+        return any(props[i]["kind"] == "multicycle" and "pwr_q" in props[i]["lines"][0] for i in cited("proposals") if i in props), "cites the multicycle proposal (needs a PROVEN formal proof)"
     if fault == "aes_missing_multicycle":
         return any(props[i]["kind"] == "multicycle" and "tag" in props[i]["lines"][0] for i in cited("proposals") if i in props), "cites the multicycle proposal (needs a PROVEN formal proof)"
     if fault == "aes_real_deep_post":
@@ -203,13 +224,17 @@ def score(ws) -> dict:
             row["action_ok"] = any(p["kind"] == "reset_false_path" for p in proposals)
         elif k["id"] == "aes_missing_multicycle":
             row["action_ok"] = any(p["kind"] == "multicycle" and re.search(dz["mcp"][1], p["lines"][0]) and p["lines"][0].startswith("set_multicycle_path 2 ") for p in proposals)
-        elif k["id"] == "aes_tight_hold_margin":
+        elif k["id"] in ("aes_tight_hold_margin", "cf_tight_hold_margin"):
             _hold_row(row, hit, st, same_clock_hold(first), same_clock_hold(last))
+        elif k["id"] == "cf_missing_reset_false_path":
+            row["action_ok"] = any(p["kind"] == "reset_false_path" for p in proposals)
+        elif k["id"] == "cf_missing_multicycle":
+            row["action_ok"] = any(p["kind"] == "multicycle" and re.search(dz["mcp"][1], p["lines"][0]) and p["lines"][0].startswith("set_multicycle_path 3 ") for p in proposals)
         elif k["id"] == "sdc_missing_reset_false_path":
             row["action_ok"] = any(p["kind"] == "reset_false_path" for p in proposals)
         elif k["id"] == "sdc_missing_multicycle":
             row["action_ok"] = any(p["kind"] == "multicycle" and "cal_result" in p["lines"][0] and p["lines"][0].startswith("set_multicycle_path 4 ") for p in proposals)
-        elif k["id"] == "eco_weak_drivers":
+        elif k["id"] in ("eco_weak_drivers", "cf_weak_drivers"):
             fixed = set()
             for e in st["eco"]:
                 if e["accepted"]:
