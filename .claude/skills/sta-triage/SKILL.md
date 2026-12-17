@@ -56,6 +56,10 @@ violation disappear by relaxing a constraint is the worst possible outcome.
 `--drop-line 28 --drop-line 29`); each constraint text is one quoted shell word; all options given in one
 command are measured together in ONE run. Line numbers are those printed by `sdc`.
 
+Commands on one workspace run one at a time: while one runs (an `eco`, a `signoff`), another on the same
+workspace waits a few seconds and is then refused with `"error": "Busy"`, naming the command that runs; nothing
+was read or changed. Run it again when that one has finished.
+
 Cluster ids belong to one run. After an accepted ECO, run `clusters` again.
 Register names for `prove-mcp` are the flop names of the netlist without bit index or
 `_reg` (flop `u_blk.cnt[3]_reg` is register `u_blk.cnt`). A register driving a module
@@ -200,6 +204,14 @@ output can carry the parent's signal name; use the name the netlist shows.
    - If `setup_not_worse` fails, read all three parts of it: the gate's own numbers
      (endpoints not set aside), `set_aside` and `in_flagged_view`; `largest_slips_ns`
      names the endpoints that moved. Leave the cells on those paths out of the patch.
+   - Routability: every global-route ECO is also measured by a full global route of the patched design
+     (`routability_not_worse`; the record's `routability`). Its usage (routing demand / resources, in
+     percent) may rise by at most `rise_allowed_pct` above the design the workspace started from
+     (`limit_pct`); a design above that may not get a higher usage. Inserted cells add wires: buffering a
+     few hundred nets crowds the routing until the detailed route of `signoff` leaves shorts and spacing
+     violations. A patch over the limit is tried in halves and a half within it is kept. Prefer upsizing
+     the driver (`variants`) where that fixes a net, keep `buffer_net` for high-fanout nets, and watch the
+     usage the results report.
    - Keep patches focused (one idea each). A rejected patch is discarded and the design is
      unchanged, but it costs budget. The tool enforces the budget and every `eco` result
      shows it (`budget`; in `status`, `eco_budget`): an accepted patch costs 1 point, a rejected one 2,
@@ -218,6 +230,11 @@ output can carry the parent's signal name; use the name the netlist shows.
    from `drv` with `buffer_net` (and driver upsizing) under the same gate. Record one
    `design_rule` finding: `eco_fixed`, `eco_partial` or `reported`, with pin counts
    before and after. Record it after step 7, so that it carries the counts after extraction.
+   The ledger decides between `eco_fixed` and `eco_partial` from the last `signoff` of the design
+   in force: `eco_fixed` only if it leaves no design-rule pin an ECO can fix and no route violation
+   (pins left are then all on nets driven by an input port whose edge a constraint sets; the ledger
+   records them under `after_extraction`), `eco_partial` otherwise. Without a signoff of the design in
+   force only `eco_partial` is accepted.
    - `drv` and the design-rule gate use a guard band: OpenSTA measures slew and load with
      the wire capacitance of the routing estimate scaled up (the factor is in the `view`
      field), because routed wires come out heavier than the estimate. After a `signoff`
@@ -256,8 +273,14 @@ output can carry the parent's signal name; use the name the netlist shows.
      through its driving cell (`port_edge_set_by_constraint` false) takes a `repeater` or
      `buffer_net` after the port. Put every violating net of the list in one patch where you
      can; re-routing a patch's nets can move a neighbouring net, which the next `drv` shows.
-   - Stop when `drv` shows only pins no ECO can fix, or when a routed ECO did not lower the
-     count. Then run `signoff` once more: on a routed design it extracts the kept route
+   - Route violations (`route_drc_violations` of a signoff or of a routed ECO; `report` lists them
+     under `open.route_violations`) are open work as well. A routed ECO may lower them: the
+     `reroute` operation (`{"op": "reroute", "net": "<net>"}`, routed ECO only) removes the wires of a
+     net and routes it again without changing any cell; take the nets from the route report the signoff
+     names (`route_drc.rpt` in its files). Fewer route violations count as an improvement for the gate.
+   - Stop when `drv` shows only pins no ECO can fix and the route has no violation, or when a routed
+     ECO round did not lower what is left (design-rule pins or route violations). Do not stop with
+     route violations left without having tried a routed ECO on them. Then run `signoff` once more: on a routed design it extracts the kept route
      again without re-routing (`same_as_the_design_in_force` says whether the numbers are
      reproduced) and records it. Do not run `signoff` before that: it would not re-route.
    - Without `--routed` (before the first routed ECO), an ECO goes into the global-routed
@@ -305,7 +328,10 @@ ECO ops file:
 [{"op": "buffer_net", "net": "some_net", "cell": "sky130_fd_sc_hd__buf_4", "max_fanout": 10},
  {"op": "repeater", "net": "some_bus[3]", "cell": "sky130_fd_sc_hd__buf_4", "position": 0.0},
  {"op": "resize", "instance": "_01234_", "cell": "sky130_fd_sc_hd__nand2_4"},
- {"op": "hold_delay", "pin": "some_reg/D", "cell": "sky130_fd_sc_hd__dlygate4sd1_1", "count": 1}]
+ {"op": "hold_delay", "pin": "some_reg/D", "cell": "sky130_fd_sc_hd__dlygate4sd1_1", "count": 1},
+ {"op": "reroute", "net": "some_net"}]
+```
+(`reroute`: routed ECO only.)
 ```
 
 Finding file:
@@ -323,7 +349,11 @@ Allowed dispositions: `constraint_bug` → `proposed_sdc`; `constraint_bug_prote
 `eco_fixed`, `eco_partial`, `needs_rtl_change`, `eco_rejected`, `eco_not_attempted`;
 `design_rule` → `eco_fixed`, `eco_partial`, `reported`.
 
-`eco_fixed` and `eco_partial` must cite an accepted ECO. A real violation that is still
+`eco_fixed` and `eco_partial` must cite an accepted ECO. A `real_violation` recorded as `eco_fixed`
+also names what it fixed, in the form below (`"violation": {"run", "check", "endpoints"}`, the
+endpoints failing in that run): none of them may fail in the current run (hold: none below the routing
+margin) nor after extraction in the last `signoff`, which must be of the design in force. Otherwise
+record `eco_partial`. A real violation that is still
 open is recorded as not fixed, and the tool checks the entry against the workspace:
 ```json
 {"class": "real_violation", "disposition": "eco_rejected",

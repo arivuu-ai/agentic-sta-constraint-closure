@@ -8,6 +8,7 @@ set ::eco_tag $::env(ECO_TAG)
 set ::eco_n 0
 set ::eco_resized {}
 set ::eco_was {}
+set ::eco_reroute {}
 
 read_lef $plat/lef/sky130_fd_sc_hd.tlef
 read_lef $plat/lef/sky130_fd_sc_hd_merged.lef

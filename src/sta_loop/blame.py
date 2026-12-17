@@ -25,7 +25,7 @@ def desc(op: dict) -> str:
     k = op.get("op")
     if k == "resize":
         return f"resize {op['instance']} -> {op['cell'].replace('sky130_fd_sc_hd__', '')}"
-    return f"{k} {op['net']}" if k in ("buffer_net", "repeater") else f"hold_delay {op.get('pin')}"
+    return f"{k} {op['net']}" if k in ("buffer_net", "repeater", "reroute") else f"hold_delay {op.get('pin')}"
 
 
 def _orig(nl0: N.Netlist, nl1: N.Netlist, net: str):
@@ -212,13 +212,21 @@ def attribute(offs: dict, ops: list[dict], nl0: N.Netlist) -> dict:
     return blame
 
 
+ROUTE_GATE = "routability_not_worse"
+INSERTS = ("buffer_net", "repeater", "hold_delay")
+
+
 def plan(gates: dict, offs: dict, ops: list[dict], nl0: N.Netlist) -> tuple[dict, bool]:
     """Which ops to leave out of a retry: (op index -> [reason], split). Empty when a retry cannot be justified:
     a gate other than the side-effect gates failed. split=True means structure singles out no subset (nothing
-    links any op to the failure, or every op is linked to it), so the caller may try the patch in halves."""
+    links any op to the failure, or every op is linked to it), so the caller may try the patch in halves.
+    The routability gate links no single operation (usage is a sum over the whole design): a patch that fails it is
+    tried in halves, so that a part that keeps the usage within the limit can be kept."""
     failed = [k for k, v in gates.items() if not v["pass"]]
-    if not failed or any(k not in SIDE_EFFECT_GATES for k in failed) or len(ops) < 2:
+    if not failed or any(k not in SIDE_EFFECT_GATES + (ROUTE_GATE,) for k in failed) or len(ops) < 2:
         return {}, False
+    if ROUTE_GATE in failed:
+        return {}, True
     blame = attribute(offs, ops, nl0)
     if len(blame) >= len(ops):
         return {}, True
@@ -244,6 +252,19 @@ def explain(offs: dict, ops: list[dict], top: int = TOP) -> list[dict]:
         res.append({"gate": gate, "offenders": len(rows), "unlinked": sum(1 for r in rows if not r.get("_on") and not r.get("_loading")),
                     "worst": items})
     return res
+
+
+def route_why(gates: dict, ops: list[dict]) -> list[dict]:
+    """The rejection account of the routability gate: its numbers and how many operations of the patch insert cells."""
+    g = gates.get(ROUTE_GATE) or {}
+    if g.get("pass", True):
+        return []
+    n = sum(1 for o in ops if o.get("op") in INSERTS)
+    return [{"gate": ROUTE_GATE, "usage_pct": g["usage_pct"], "limit_pct": g["limit_pct"], "start_usage_pct": g["start_usage_pct"],
+             "wirelength_um": g["wirelength_um"], "operations_inserting_cells": n, "operations": len(ops),
+             "link": "global-route usage is a sum over the design; no single operation is singled out. Inserted cells (buffer_net, repeater, "
+                     "hold_delay) add wires and crowd the routing; a resize adds none. Fix fewer nets per patch, prefer upsizing the driver "
+                     "(`variants`) to buffer_net where it fixes the net, and keep buffer_net for nets with a high fanout"}]
 
 
 def budget(eco: list[dict]) -> dict:

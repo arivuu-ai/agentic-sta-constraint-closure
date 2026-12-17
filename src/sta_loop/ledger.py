@@ -83,6 +83,102 @@ def _open_violation(st: dict, f: dict, ev: dict, disp: str) -> dict:
     return out
 
 
+# One rule for "fixed" (eco_fixed), read from the last signoff of the design in force (detailed route, extracted
+# parasitics), so that the same state gets the same disposition in every workspace:
+# - design_rule: eco_fixed only if that signoff leaves no fixable design-rule pin and no route violation; the pins left
+#   are then all a floor (pins on a net driven by an input port whose edge a constraint sets: that edge is protected and
+#   no ECO changes it at those pins), and the ledger states them (`after_extraction`). Otherwise eco_partial. Fixable:
+#   pins on a net driven by a cell, or by an input port through its driving cell.
+# - real_violation: eco_fixed names the endpoints it fixed (`violation`); none may fail in the current run (for hold:
+#   none below the routing margin) nor in that signoff (extracted parasitics, constraints in force). Otherwise eco_partial.
+# Without a signoff of the design in force, eco_fixed is refused (eco_partial is accepted).
+FIXED_RULE = ("eco_fixed needs a `signoff` of the design in force. design_rule: eco_fixed only if that signoff leaves no fixable "
+              "design-rule pin and no route violation (pins left are then all on nets driven by an input port whose edge a constraint "
+              "sets; the ledger records them); otherwise eco_partial. real_violation: eco_fixed names the fixed endpoints in `violation` "
+              "and none of them fails now or after extraction in that signoff; otherwise eco_partial")
+
+
+def last_signoff(st: dict) -> dict | None:
+    """The last signoff if it is of the design in force, else None."""
+    so = st.get("signoffs") or []
+    return so[-1] if so and so[-1]["design_revision"] == st["current"]["seq"] else None
+
+
+def drc_remainder(rec: dict) -> dict:
+    """Design-rule pins and route violations a signoff record leaves, split into fixable by ECO and floor."""
+    fix, floor, nets = 0, 0, []
+    for n in rec["extracted_violators"]["nets"]:
+        pins = n["max_slew_pins"] + n["max_capacitance_pins"]
+        f = 0 if n["driver_kind"] == "input_port" and n.get("port_edge_set_by_constraint") else pins if n["driver_kind"] in ("cell", "input_port") else 0
+        fix, floor = fix + f, floor + pins - f
+        if pins - f:
+            nets.append({"net": n["net"], "pins": pins, "floor_pins": pins - f, "driver": n.get("driver"),
+                         "why": "input port whose edge is set by a constraint (protected): no ECO changes that edge at these pins"
+                                if n["driver_kind"] == "input_port" else f"driver: {n['driver_kind']}"})
+    return {"signoff": rec["id"], "run_id": rec["constraints_in_force"]["run_id"], "design_revision": rec["design_revision"],
+            "fixable_pins": fix, "floor_pins": floor, "floor_nets": nets, "route_drc_violations": rec.get("route_drc_violations")}
+
+
+def _signoff_record(st: dict, s: dict) -> dict:
+    return json.loads((ROOT / s["record"]).read_text())
+
+
+def _design_rule_fixed(st: dict, disp: str) -> dict:
+    s = last_signoff(st)
+    if s is None:
+        if disp == "eco_fixed":
+            raise LedgerError("design_rule eco_fixed: no signoff of the design in force (design revision "
+                              f"{st['current']['seq']}); run `signoff`, or record eco_partial. " + FIXED_RULE)
+        return {"after_extraction": None}
+    r = drc_remainder(_signoff_record(st, s))
+    drc = r["route_drc_violations"] or 0
+    if disp == "eco_fixed" and (r["fixable_pins"] or drc):
+        raise LedgerError(f"design_rule eco_fixed: signoff {s['id']} of the design in force leaves {r['fixable_pins']} design-rule pin(s) an ECO "
+                          f"can fix and {drc} route violation(s); record eco_partial (or fix them). " + FIXED_RULE)
+    if disp == "eco_partial" and not r["fixable_pins"] and not drc:
+        raise LedgerError(f"design_rule eco_partial: signoff {s['id']} of the design in force leaves no fixable design-rule pin and no route "
+                          f"violation ({r['floor_pins']} pin(s) at the floor, recorded by the ledger); record eco_fixed. " + FIXED_RULE)
+    return {"after_extraction": r}
+
+
+def _signoff_failing(st: dict, s: dict, check: str) -> dict:
+    rec = _signoff_record(st, s)
+    rid = rec["constraints_in_force"]["run_id"]
+    rep = json.loads((ROOT / rec["files"] / "runs" / rid / "report.json").read_text())
+    return rid, {p["endpoint"]: p for p in rep["corners"][CORNER[check]]["violators"][check]}
+
+
+def _fixed_violation(st: dict, f: dict, ev: dict) -> dict:
+    v = f.get("violation") or {}
+    if v.get("run") not in ev["runs"] or v.get("check") not in CORNER:
+        raise LedgerError('real_violation eco_fixed needs "violation": {"run": <a run id in evidence.runs where they failed>, "check": "setup" | "hold", '
+                          '"endpoints": [..]} naming the endpoints the accepted ECOs fixed (leave endpoints out for every failing endpoint of that check '
+                          "in that run). " + FIXED_RULE)
+    was = _failing(st, v["run"], v["check"])
+    names = list(v.get("endpoints") or was)
+    bad = [n for n in names if n not in was]
+    if bad or not names:
+        raise LedgerError(f"violation.endpoints: {bad[:5] or 'no endpoint'} failing {v['check']} at {CORNER[v['check']]} in run {v['run']}"
+                          + (" (these do not fail there)" if bad else ""))
+    now = _failing(st, st["current"]["run_id"], v["check"])
+    still = [n for n in names if n in now]
+    if still:
+        raise LedgerError(f"real_violation eco_fixed: {len(still)} of these endpoints still fail {v['check']} in the current run "
+                          f"{st['current']['run_id']} (e.g. {still[0]}{', hold counts the routing margin' if v['check'] == 'hold' else ''}); "
+                          "record eco_partial. " + FIXED_RULE)
+    s = last_signoff(st)
+    if s is None:
+        raise LedgerError("real_violation eco_fixed: no signoff of the design in force; run `signoff`, or record eco_partial. " + FIXED_RULE)
+    rid, ext = _signoff_failing(st, s, v["check"])
+    late = [n for n in names if n in ext]
+    if late:
+        raise LedgerError(f"real_violation eco_fixed: {len(late)} of these endpoints fail {v['check']} after extraction in signoff {s['id']} "
+                          f"(run {rid}; e.g. {late[0]}, slack {ext[late[0]]['slack_ns']} ns); record eco_partial. " + FIXED_RULE)
+    return {"violation": {"run": v["run"], "check": v["check"], "corner": CORNER[v["check"]], "endpoints": names,
+                          "worst_slack_ns": min(was[n]["slack_ns"] for n in names), "current_run": st["current"]["run_id"], "still_failing": 0,
+                          "after_extraction": {"signoff": s["id"], "run_id": rid, "failing": 0}}}
+
+
 FIELDS = ("class", "disposition", "title", "subject", "clusters", "explanation", "evidence", "violation", "no_eco_reason")
 EVIDENCE = ("runs", "proofs", "eco", "proposals", "signoffs")
 
@@ -131,6 +227,10 @@ def _check(st: dict, f: dict) -> dict:
            "clusters": list(clusters), "explanation": f["explanation"], "evidence": ev}
     if disp in OPEN:
         rec |= _open_violation(st, f, ev, disp)
+    if cls == "design_rule" and disp in ("eco_fixed", "eco_partial"):
+        rec |= _design_rule_fixed(st, disp)
+    if cls == "real_violation" and disp == "eco_fixed":
+        rec |= _fixed_violation(st, f, ev)
     return rec
 
 
@@ -193,6 +293,20 @@ def revision(f: dict) -> int:
     return f.get("revision", 1)
 
 
+def route_open(st: dict) -> dict:
+    """Route (DRC) violations of the detailed route: open work while above zero."""
+    cur, so = st["current"], st.get("signoffs") or []
+    if W.routed(cur):
+        n, src = cur["route"]["route_drc_violations"], cur["route"]["made_by"] + " (the kept route of the design in force)"
+    elif so:
+        n, src = so[-1]["route_drc_violations"], f"signoff {so[-1]['id']}" + ("" if last_signoff(st) else " (of an earlier design revision)")
+    else:
+        return {"count": None, "note": "no detailed route yet: `signoff` routes the design in force and counts them"}
+    return {"count": n, "from": src, "open": bool(n),
+            "note": "violations the detailed router left (shorts, spacing); a design with any is not clean. Inserted cells crowd the routing: "
+                    "see gate routability_not_worse of the ECO records. 0 is the target"}
+
+
 def report(ws, st: dict) -> dict:
     base, cur = W.headline(st, st["baseline"]["run_id"]), W.headline(st)
     rep = {
@@ -244,6 +358,7 @@ def report(ws, st: dict) -> dict:
                      {"finding": f["id"], "disposition": f["disposition"], "check": None, "endpoints": None, "still_failing": None, "rejected_eco": {},
                       "subject": f["subject"], "clusters": f["clusters"], "cited_runs": f["evidence"]["runs"]}
                      for f in st["findings"] if f["class"] == "real_violation" and f["disposition"] == "needs_rtl_change"],
+                 "route_violations": route_open(st),
                  "proposals_awaiting_human": [p["id"] for p in st["proposals"] if p["status"] == "pending_human_approval"]},
     }
     (W.path(ws) / "report.json").write_text(json.dumps(rep, indent=1))

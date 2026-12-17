@@ -94,9 +94,10 @@ def sha256(path: Path) -> str:
 
 @lru_cache(maxsize=1)
 def tool_version() -> str:
-    cmd = opensta.docker_cmd(Path(BUILD))[:-4] + ["-version"]
+    name = opensta.container_name()
+    cmd = opensta.docker_cmd(Path(BUILD), name)[:-4] + ["-version"]
     try:
-        return subprocess.run(cmd, capture_output=True, text=True, timeout=120).stdout.strip()
+        return opensta.launch(cmd, name, 120).stdout.strip()
     except subprocess.TimeoutExpired:
         raise opensta.OpenSTAError("Docker did not start OpenSTA within 120 s (machine overloaded?); run the command again") from None
 

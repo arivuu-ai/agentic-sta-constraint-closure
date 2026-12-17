@@ -3,7 +3,10 @@
 state.json records the design files currently in force, every OpenSTA run,
 every ECO attempt, proof, proposal and finding. Scenario files are never edited.
 """
+import contextlib
+import fcntl
 import json
+import os
 import time
 from pathlib import Path
 
@@ -20,6 +23,48 @@ class WsError(RuntimeError):
 def path(ws) -> Path:
     p = Path(ws)
     return p if p.is_absolute() else (ROOT / p if (ROOT / p).exists() or str(ws).startswith("work") else WORK / p)
+
+
+# Workspace lock. Two commands at once in one workspace read the same state.json and the later write lost the other's
+# record (two proofs got the same id). Every command on a workspace holds an exclusive lock on work/<ws>/.lock while it
+# runs; a second command waits at most LOCK_WAIT_S for it and then stops without having read or changed anything,
+# naming the command that holds the lock. Short commands therefore run one after the other; a command started while a
+# long one (an ECO, a signoff) runs is refused cleanly and can be run again when that one has finished.
+LOCK_WAIT_S = 10
+
+
+class Busy(WsError):
+    pass
+
+
+@contextlib.contextmanager
+def lock(ws, command: str, wait: float | None = None):
+    wait = LOCK_WAIT_S if wait is None else wait
+    d = path(ws)
+    if not (d / "state.json").exists():   # no workspace (yet): nothing to protect; the command reports that itself
+        yield
+        return
+    f = open(d / ".lock", "a+")
+    try:
+        t0 = time.time()
+        while True:
+            try:
+                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                if time.time() - t0 >= wait:
+                    f.seek(0)
+                    held = f.read().strip() or "another command"
+                    raise Busy(f"workspace {rel(d)} is busy: {held}. Commands on one workspace run one at a time; nothing was "
+                               f"read or changed. Run this command again when that one has finished (waited {wait:.0f} s)") from None
+                time.sleep(0.2)
+        f.seek(0)
+        f.truncate()
+        f.write(f"`{command}` (pid {os.getpid()}) running since {time.strftime('%Y-%m-%dT%H:%M:%S')}\n")
+        f.flush()
+        yield
+    finally:
+        f.close()   # closing the file releases the lock
 
 
 def load(ws) -> dict:

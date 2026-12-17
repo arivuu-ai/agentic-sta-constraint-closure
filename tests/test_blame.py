@@ -148,6 +148,14 @@ def test_budget_rule_on_recorded_sequences():
     assert B.budget(seq("ArA" * 6))["exhausted"]                  # 24 points
 
 
+def stub_routability(monkeypatch, usage=lambda db: 30.0):
+    """Stand-in for the global-route measurement (routability.py): usage by layout database path."""
+    from sta_loop import routability as RB
+    m = lambda ws_dir, db, sdc: {"usage_pct": usage(str(db)), "overflow": 0, "log": "x", "seconds": 0.0, "wirelength_um": 1}
+    monkeypatch.setattr(RB, "of", m)
+    monkeypatch.setattr(RB, "start", lambda ws_dir, st: m(ws_dir, "start", None))
+
+
 @pytest.fixture
 def fake_ws(design, monkeypatch):
     """A workspace on disk plus a stand-in for the physical run: f2/D starts failing hold while a culprit op is in the patch."""
@@ -164,7 +172,7 @@ def fake_ws(design, monkeypatch):
     W.save(ws, st)
     state = {"culprits": set(), "calls": [], "hold": [], "quiet_cures": False, "tool_fails_on_call": (), "guard_only": False}
 
-    def attempt(ws_, st_, ops, out, tag, nl0, pre_gate, gate_sdc, label, hold="none", views=None, in_run=False):
+    def attempt(ws_, st_, ops, out, tag, nl0, pre_gate, gate_sdc, label, hold="none", views=None, in_run=False, route0=None):
         out.mkdir(parents=True, exist_ok=True)
         (out / "ops.json").write_text(json.dumps(ops))
         bad = [o for o in ops if B.desc(o) in state["culprits"]]
@@ -182,6 +190,7 @@ def fake_ws(design, monkeypatch):
         return ph, post, eco.gate(pre_gate, post, True, [], nl0, nl0, 0.010), nl0
 
     monkeypatch.setattr(eco, "_attempt", attempt)
+    stub_routability(monkeypatch)
     yield ws, state
     shutil.rmtree(ws, ignore_errors=True)
 
@@ -270,6 +279,7 @@ def test_resizes_the_place_and_route_run_measures_over_a_design_rule_are_left_ou
     st = W.load(ws)
     _guard(ws / "runs", W.report_of(st) | {"report": st["runs"][0]["report"]}, [("i0/A", -0.2), ("i1/A", -0.2)])
     monkeypatch.undo()                                             # the real _attempt, with stand-ins for OpenROAD and OpenSTA
+    stub_routability(monkeypatch)
     placed = []
 
     def fake_eco(db, sdc, ops_tcl, out, tag, hold="none", pre_drv=None, guard_scale=1.0):
@@ -378,6 +388,7 @@ def test_retry_after_a_guard_band_failure_drops_only_the_linked_op(fake_ws):
 def test_a_name_the_tool_cannot_resolve_is_refused_before_anything_runs(fake_ws, monkeypatch):
     ws, state = fake_ws
     monkeypatch.undo()                                             # the real _attempt, with a stand-in for the OpenROAD run
+    stub_routability(monkeypatch)
     def unresolved(db, sdc, ops_tcl, out, tag, hold="none", pre_drv=None, guard_scale=1.0):
         raise phys.Unresolved("buffer_net d[3]: net not found")
     monkeypatch.setattr(phys, "eco", unresolved)
@@ -385,3 +396,50 @@ def test_a_name_the_tool_cannot_resolve_is_refused_before_anything_runs(fake_ws,
     with pytest.raises(eco.EcoError, match=r"refused before it was applied .*no budget cost.*d\[3\]: net not found"):
         eco.apply(ws, W.load(ws), FAR[:1], "t")
     assert W.load(ws) == before and not (ws / "eco" / "E01").exists()            # no record, no budget point, nothing left behind
+
+
+# ---- H3: routability gate (global-route usage) ----
+
+def test_routability_gate_numbers():
+    from sta_loop import routability as RB
+    s, b = {"usage_pct": 30.0}, {"usage_pct": 31.0, "overflow": 0, "log": "a"}
+    a = lambda u: {"usage_pct": u, "overflow": 0, "log": "b"}
+    lim = 30.0 + RB.ROUTE_USAGE_RISE_PCT
+    assert RB.gate(s, b, a(lim))["pass"] and not RB.gate(s, b, a(lim + 0.01))["pass"]
+    over = {"usage_pct": lim + 1, "overflow": 0, "log": "a"}                      # a design already above the limit
+    assert RB.gate(s, over, a(lim + 0.5))["pass"] and not RB.gate(s, over, a(lim + 1.01))["pass"]
+    log = ("Total           177005         56404           31.87%             0 /  0 /  0\n"
+           "met1             55199         22065           39.97%             0 /  0 /  0\n[INFO GRT-0018] Total wirelength: 541215 um\n")
+    p = RB.parse(log)
+    assert (p["usage_pct"], p["overflow"], p["usage_pct_by_layer"]["met1"], p["wirelength_um"]) == (31.87, 0, 39.97, 541215)
+
+
+def test_a_patch_over_the_routability_limit_is_tried_in_halves(fake_ws, monkeypatch):
+    """Usage grows with the number of operations placed (stand-in): the whole patch is over the limit and is rejected by
+    the routability gate alone; a half within the limit is kept, the other half is left out (to submit again)."""
+    from sta_loop import routability as RB
+    ws, state = fake_ws
+    monkeypatch.undo()
+    st = W.load(ws)
+
+    def fake_eco(db, sdc, ops_tcl, out, tag, hold="none", pre_drv=None, guard_scale=1.0):
+        (out / "pnr.log").write_text("log")
+        return {"netlist": st["current"]["netlist"], "spef": "x", "db": str(out / "design.odb"), "ops_log": [], "log": str(out / "pnr.log"),
+                "area_before": {"area_um2": 1.0}, "area_after": {"area_um2": 1.0}}
+
+    def fake_sta(ws_, st_, files, sdc, label):
+        post = _report(ws / "runs", label, slew=[("i0/A", -0.2)])
+        st_["runs"].append({"run_id": label, "report": post["report"], "label": label})
+        return post
+    n_ops = lambda db: 0 if not db.endswith("design.odb") or "eco" not in db else len(json.loads((pathlib.Path(db).parent / "ops.json").read_text()))
+    stub_routability(monkeypatch, usage=lambda db: 30.0 + 1.0 * n_ops(db))
+    monkeypatch.setattr(phys, "eco", fake_eco)
+    monkeypatch.setattr(eco, "rel", str)
+    monkeypatch.setattr(W, "sta", fake_sta)
+    rec = eco.apply(ws, st, FAR, "t")                                            # 4 inserted cells: usage 34 > limit 33
+    att = rec["auto_trim"]["attempts"]
+    assert att[0]["failed_gates"] == ["routability_not_worse"] and att[0]["then"].endswith("(halves)")
+    assert rec["accepted"] and rec["operations"] == 2 and rec["routability"]["usage_pct"] == [30.0, 32.0] and rec["routability"]["limit_pct"] == 33.0
+    assert len(rec["auto_trim"]["dropped_ops"]) == 2 and "halves" in rec["auto_trim"]["dropped_ops"][0]["dropped_because"]
+    why = next(w for w in rec["why_rejected_as_submitted"] if w["gate"] == "routability_not_worse")
+    assert why["usage_pct"] == [30.0, 34.0] and why["operations_inserting_cells"] == 4

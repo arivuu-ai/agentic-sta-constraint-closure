@@ -13,6 +13,7 @@ variables set by one SDC stay visible to the next. Not worth a shared, stateful 
 """
 import os
 import subprocess
+import uuid
 from pathlib import Path
 
 from .paths import ROOT, rel
@@ -25,9 +26,32 @@ class OpenSTAError(RuntimeError):
     pass
 
 
-def docker_cmd(script: Path) -> list[str]:
+def container_name() -> str:
+    """Every container gets a name, so that it can be stopped when the call that started it gives up on it."""
+    return f"sta-loop-{os.getpid()}-{uuid.uuid4().hex[:12]}"
+
+
+def kill(name: str):
+    """Stop and remove a container by name (no error if it is gone already). Killing the docker CLI on a timeout does
+    not stop the container it started: measured, an OpenROAD run left this way kept running for its full length."""
+    try:
+        subprocess.run(["docker", "rm", "-f", name], capture_output=True, text=True, timeout=120)
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+
+
+def launch(cmd: list[str], name: str, timeout: int) -> subprocess.CompletedProcess:
+    """subprocess.run of a `docker run --name <name>` command; on a timeout (or any interruption) the container is killed."""
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+    except BaseException:
+        kill(name)
+        raise
+
+
+def docker_cmd(script: Path, name: str | None = None) -> list[str]:
     return [
-        "docker", "run", "--rm",
+        "docker", "run", "--rm", *(["--name", name] if name else []),
         "--user", f"{os.getuid()}:{os.getgid()}",
         "-v", f"{ROOT}:/work", "-w", "/work",
         "--entrypoint", STA_BIN, IMAGE,
@@ -37,11 +61,11 @@ def docker_cmd(script: Path) -> list[str]:
 
 def run_tcl(script: Path, log: Path, timeout: int = 900) -> str:
     """Run a Tcl script in OpenSTA, write the full log, return it. Raises on any Tcl error."""
-    cmd = docker_cmd(script)
+    name = container_name()
     try:
-        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+        proc = launch(docker_cmd(script, name), name, timeout)
     except subprocess.TimeoutExpired:
-        log.write_text(f"@@TIMEOUT: OpenSTA did not finish within {timeout} s\n")
+        log.write_text(f"@@TIMEOUT: OpenSTA did not finish within {timeout} s; container {name} was killed\n")
         raise OpenSTAError(f"OpenSTA did not finish within {timeout} s, see {log}") from None
     out = proc.stdout + proc.stderr
     log.write_text(out)
@@ -57,12 +81,17 @@ OPENROAD_BIN = "/OpenROAD-flow-scripts/tools/install/OpenROAD/bin/openroad"
 
 def run_openroad(script: Path, log: Path, env: dict[str, str], timeout: int = 3600) -> str:
     """Run a Tcl script in OpenROAD (place and route, repair). Raises on any error."""
-    cmd = ["docker", "run", "--rm", "--user", f"{os.getuid()}:{os.getgid()}",
+    name = container_name()
+    cmd = ["docker", "run", "--rm", "--name", name, "--user", f"{os.getuid()}:{os.getgid()}",
            "-v", f"{ROOT}:/work", "-w", "/work", "-e", "HOME=/tmp"]
     for k, v in env.items():
         cmd += ["-e", f"{k}={v}"]
     cmd += ["--entrypoint", OPENROAD_BIN, ORFS_IMAGE, "-no_init", "-no_splash", "-exit", rel(script)]
-    proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+    try:
+        proc = launch(cmd, name, timeout)
+    except subprocess.TimeoutExpired:
+        log.write_text(f"@@TIMEOUT: OpenROAD did not finish within {timeout} s; container {name} was killed\n")
+        raise OpenSTAError(f"OpenROAD did not finish within {timeout} s (container killed), see {log}") from None
     out = proc.stdout + proc.stderr
     log.write_text(out)
     errors = [ln for ln in out.splitlines() if ln.startswith(("[ERROR", "Error"))]
