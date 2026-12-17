@@ -9,7 +9,7 @@ import shutil
 import time
 from pathlib import Path
 
-from . import blame as B, cbpath as C, routed as RT, cluster, netlist as N, phys, run as R, sdc as S, view as V, ws as W
+from . import blame as B, cbpath as C, routability as RB, routed as RT, cluster, netlist as N, phys, run as R, sdc as S, view as V, ws as W
 from .opensta import OpenSTAError
 from .paths import HOLD_CORNER, ROOT, SETUP_CORNER, rel
 
@@ -53,8 +53,8 @@ def _clock_ports(st: dict) -> set:
     return {p for grp in ports for p in grp.split()}
 
 
-def validate(st: dict, nl: N.Netlist, ops: list[dict]) -> list[str]:
-    """Static checks before anything is run. Returns Tcl lines."""
+def validate(st: dict, nl: N.Netlist, ops: list[dict], routed: bool = False) -> list[str]:
+    """Static checks before anything is run. Returns Tcl lines. `reroute` is for a routed ECO only."""
     if not ops or len(ops) > MAX_OPS:
         raise EcoError(f"a patch needs 1..{MAX_OPS} operations")
     clocks, lib, tcl, noop = _clock_ports(st), N.libinfo(), [], []
@@ -114,8 +114,18 @@ def validate(st: dict, nl: N.Netlist, ops: list[dict]) -> list[str]:
             if not 1 <= count <= 4:
                 raise EcoError("hold_delay: count must be 1..4")
             tcl.append(f"eco_hold_delay {_tcl_name(pin)} {cell} {count}")
+        elif kind == "reroute":
+            net = op.get("net")
+            if not routed:
+                raise EcoError("reroute is for a routed ECO only (`eco --routed`): it removes the wires of a net of the kept detailed route and routes it again")
+            if net not in nl.driver:
+                raise EcoError(f"reroute: no driven net {net}")
+            root = nl.root_driver(net)
+            if root[0] == "<port>" and root[1] in clocks or any(lib[nl.cell(i)]["pins"][p]["clock"] for i, p in nl.loads.get(net, [])):
+                raise EcoError(f"reroute {net}: clock net; the clock network is out of scope for ECO")
+            tcl.append(f"eco_reroute {_tcl_name(net)}")
         else:
-            raise EcoError(f"unknown op {kind!r}; allowed: resize, buffer_net, repeater, hold_delay")
+            raise EcoError(f"unknown op {kind!r}; allowed: resize, buffer_net, repeater, hold_delay, reroute (routed ECO only)")
     if noop:
         raise EcoError("buffer_net would insert nothing on these nets (fanout already <= max_fanout); lower max_fanout or drop them: "
                        + ", ".join(f"{n} (fanout {f}, max_fanout {m})" for n, f, m in noop[:30]))
@@ -162,9 +172,12 @@ def _hold_margin(pre: dict, post: dict) -> dict | None:
 
 
 def gate(pre: dict, post: dict, equivalent: bool, ops_log: list[str], nl0: N.Netlist, nl1: N.Netlist, tol: float = 0.0,
-         route_drc: list | None = None) -> dict:
+         route_drc: list | None = None, routable: dict | None = None) -> dict:
     """route_drc [before, after]: violations of the detailed route (routed ECO mode only). Gate 5 then also requires
-    that the patched route has no more of them than the route it was made in (a stricter gate 5, never a looser one)."""
+    that the patched route has no more of them than the route it was made in (a stricter gate 5, never a looser one),
+    and fewer of them counts as an improvement for gate 3.
+    routable: the routability gate (routability.gate) of a global-route ECO; None in routed mode, where the route itself
+    is measured (gate 5)."""
     a, b = pre["corners"], post["corners"]
     s0, s1 = a[SETUP_CORNER]["setup"], b[SETUP_CORNER]["setup"]
     h0, h1 = a[HOLD_CORNER]["hold"], b[HOLD_CORNER]["hold"]
@@ -198,9 +211,10 @@ def gate(pre: dict, post: dict, equivalent: bool, ops_log: list[str], nl0: N.Net
                             "wns_ns": [s0["wns_ns"], s1["wns_ns"]], "tns_ns": [s0["tns_ns"], s1["tns_ns"]],
                             "failing_endpoints": [s0["failing_endpoints"], s1["failing_endpoints"]], "corner": SETUP_CORNER},
         "something_improves": {"pass": s1["wns_ns"] > s0["wns_ns"] + EPS or s1["tns_ns"] > s0["tns_ns"] + EPS or drv_better
-                               or h1["wns_ns"] > h0["wns_ns"] + EPS or h1["tns_ns"] > h0["tns_ns"] + EPS or hold_better,
+                               or h1["wns_ns"] > h0["wns_ns"] + EPS or h1["tns_ns"] > h0["tns_ns"] + EPS or hold_better
+                               or (route_drc is not None and route_drc[1] < route_drc[0]),
                                "note": "setup WNS, setup TNS, hold WNS, hold TNS, hold below the routing margin (worst slack or total "
-                                       "shortfall) or the number of design-rule pins must improve",
+                                       "shortfall), the number of design-rule pins, or (routed ECO) the number of route violations must improve",
                                "design_rule_pins_counted_in": gb["view"] if gb else R.plain_view(post)},
         "hold_not_worse": {"pass": not (hold1 - hold0) and h1["wns_ns"] >= h0["wns_ns"] - EPS and (hm is None or hm["pass"]),
                            "wns_ns": [h0["wns_ns"], h1["wns_ns"]], "tns_ns": [h0["tns_ns"], h1["tns_ns"]],
@@ -223,6 +237,7 @@ def gate(pre: dict, post: dict, equivalent: bool, ops_log: list[str], nl0: N.Net
                     "[before, after] (violations of the detailed route) may not rise"},
         "function_preserved": {"pass": equivalent, "method": "netlists compared with buffers removed: every non-buffer cell must keep "
                                "its logic function and the same source on every input, and every output port the same source"},
+        "routability_not_worse": routable if routable is not None else RB.routed_note(),
     }
     return {"accepted": all(g["pass"] for g in gates.values()), "gates": gates}
 
@@ -245,7 +260,7 @@ def _gate_view(ws, st: dict) -> tuple[Path, list[str]]:
 
 
 def _attempt(ws, st: dict, ops: list[dict], out: Path, tag: str, nl0: N.Netlist, pre_gate: dict, gate_sdc: Path, label: str, hold: str = "none", views: dict | None = None,
-             in_run: bool = False, cur: dict | None = None):
+             in_run: bool = False, cur: dict | None = None, route0: tuple | None = None):
     """One attempt: place and route `ops`, then every gate. With `in_run`, a placement whose resizes push a clean net
     over a design rule stops before anything is timed (phys.eco) and the patch is placed again without those resizes;
     they are returned in ph["taken_out"] and the caller takes them out of the patch. What is gated is always a
@@ -256,7 +271,7 @@ def _attempt(ws, st: dict, ops: list[dict], out: Path, tag: str, nl0: N.Netlist,
         pre_drv = {"plain": set(B._drv_net_names(pre_gate, nl0)), "guard": set(B._drv_net_names(pre_gate, nl0, True))}
     cur = cur or st["current"]
     if W.routed(cur):   # routed ECO: the patch goes into the kept detailed route (no in-run check, cells outside the patch held)
-        tcl = validate(st, nl0, ops)
+        tcl = validate(st, nl0, ops, True)
         (out / "ops.json").write_text(json.dumps(ops, indent=1))
         (out / "ops.tcl").write_text("\n".join(tcl) + "\n")
         ph = phys.eco_routed(ROOT / cur["db"], ROOT / st["sdc"], out / "ops.tcl", out, tag, phys.route_violation_nets(ROOT / cur["route"]["drc_report"]))
@@ -281,7 +296,11 @@ def _attempt(ws, st: dict, ops: list[dict], out: Path, tag: str, nl0: N.Netlist,
     tol = max(0.0, min(SETUP_TOL_NS, SETUP_TOL_BUDGET_NS - st.get("setup_tolerance_used_ns", 0.0)))
     same = nl0.canonical() == nl1.canonical()
     rd = [cur["route"]["route_drc_violations"], ph["route"]["route_drc_violations"]] if W.routed(cur) else None
-    run_gate = lambda a, b: gate(a, b, same, ph["ops_log"], nl0, nl1, tol, rd)
+    rg = None
+    if route0 is not None:   # global-route ECO: routability of the patched design against the design before it and the start
+        ph["routability"] = RB.of(W.path(ws), ROOT / ph["db"], ROOT / st["sdc"])
+        rg = RB.gate(route0[0], route0[1], ph["routability"])
+    run_gate = lambda a, b: gate(a, b, same, ph["ops_log"], nl0, nl1, tol, rd, rg)
     g = V.judge(run_gate, run_gate(pre_gate, post_gate), views, ws, st, ph, pre_gate, post_gate, label)   # views flagged by findings
     return ph, post_gate, g, nl1
 
@@ -315,7 +334,7 @@ def apply(ws, st: dict, ops: list[dict], reason: str, auto_trim: bool = True, ro
     routed = routed or W.routed(st["current"])
     cur = RT.source(st) if routed else st["current"]
     nl0 = N.read(ROOT / cur["netlist"])
-    validate(st, nl0, ops)
+    validate(st, nl0, ops, routed)
     eid = f"E{len(st['eco']) + 1:02d}"
     base = W.path(ws) / "eco" / eid
     gate_sdc, pending = _gate_view(ws, st)
@@ -333,12 +352,14 @@ def apply(ws, st: dict, ops: list[dict], reason: str, auto_trim: bool = True, ro
                            f"fail only because of a constraint bug by this workspace's evidence (explained-view run {cb['run_id']}), and none acts "
                            f"on a net with a design-rule violation or on a path that still fails in that view. First: {cb_left[0]['left_out_because']}")
         ops = [ops[i] for i in cb_keep]
-        validate(st, nl0, ops)
+        validate(st, nl0, ops, routed)
 
     # Retry with operations left out. Every attempt is a full run through every gate, unchanged; an attempt is
     # only ever made with fewer of the submitted operations, never with a relaxed check.
     # Legalisation escalates once, from shifting the patch's neighbours to holding every other cell in place,
     # when a failure has no structural link to the patch (it then comes from cells and wires that were moved).
+    # Routability (global-route ECO): usage of the design the workspace started from and of the design before this patch.
+    route0 = None if routed else (RB.start(W.path(ws), st), RB.of(W.path(ws), ROOT / cur["db"], ROOT / st["sdc"]))
     submitted, live, why_out, alts, steps, first, first_why, tries, hold, reverted = ops, list(range(len(ops))), {}, [], [], None, None, 0, HOLD_FIRST, 0
     if not any(o.get("op") == "resize" for o in ops) or routed:
         hold = HOLD_FIRST_INSERT_ONLY
@@ -347,7 +368,7 @@ def apply(ws, st: dict, ops: list[dict], reason: str, auto_trim: bool = True, ro
         out = base if tries == 0 else base / f"trim{tries}"
         try:
             res = _attempt(ws, st, ops, out, f"{eid.lower()}t{tries}", nl0, pre_gate, gate_sdc, f"eco-{eid}" + (f"-trim{tries}" if tries else ""), hold, views,
-                           auto_trim and IN_RUN_CHECK and len(ops) > 1, **({"cur": cur} if routed else {}))
+                           auto_trim and IN_RUN_CHECK and len(ops) > 1, **({"cur": cur} if routed else {"route0": route0}))
         except OpenSTAError as x:
             if not tries:
                 if isinstance(x, phys.Unresolved):   # found by the tool before it changed anything: refused, not judged, no budget cost
@@ -381,7 +402,7 @@ def apply(ws, st: dict, ops: list[dict], reason: str, auto_trim: bool = True, ro
         if not g["accepted"]:
             offs = B.offenders(pre_gate, post_gate, g["gates"], nl0, nl1, views)
             drop, split = B.plan(g["gates"], offs, ops, nl0)
-            why = B.explain(offs, ops)
+            why = B.explain(offs, ops) + B.route_why(g["gates"], ops)
             first_why = first_why or why
             if auto_trim and tries < MAX_RETRIES:
                 if hold != "all" and HOLD_ESCALATE and B.unexplained(offs) and all(k in B.SIDE_EFFECT_GATES for k, v in g["gates"].items() if not v["pass"]):
@@ -434,6 +455,10 @@ def apply(ws, st: dict, ops: list[dict], reason: str, auto_trim: bool = True, ro
            "setup_tolerance": {"used_before_ns": st.get("setup_tolerance_used_ns", 0.0), "budget_ns": SETUP_TOL_BUDGET_NS},
            "area_um2": [ph["area_before"]["area_um2"], ph["area_after"]["area_um2"]], "pnr_log": ph["log"],
            "routed": RT.record(cur, ph, steps) if routed else None,
+           "routability": None if routed or not ph.get("routability") else {
+               "start_usage_pct": route0[0]["usage_pct"], "usage_pct": [route0[1]["usage_pct"], ph["routability"]["usage_pct"]],
+               "limit_pct": RB.limit(route0[0]["usage_pct"]), "gate": g["gates"]["routability_not_worse"]["pass"],
+               "seconds_this_patch": sum(0 if x.get("cached") else x["seconds"] for x in (route0[1], ph["routability"]))},
            "time": time.strftime("%Y-%m-%dT%H:%M:%S")}
     low = R.below_hold_margin(post_gate) if g["accepted"] else None
     if low is not None:   # what an accepted patch leaves below the routing margin: a hold fix is finished only when this is empty

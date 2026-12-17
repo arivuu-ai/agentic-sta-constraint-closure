@@ -1,4 +1,5 @@
 import argparse
+import contextlib
 import json
 import subprocess
 import sys
@@ -387,7 +388,9 @@ def main(argv=None):
 
     a = ap.parse_args(argv)
     try:
-        a.fn(a)
+        # One command at a time per workspace (ws.lock); `score` only reads a finished workspace.
+        with (W.lock(a.ws, a.cmd) if getattr(a, "ws", None) and a.cmd not in ("score", "init") else contextlib.nullcontext()):
+            a.fn(a)
     except (W.WsError, eco.EcoError, sdc.SdcError, ledger.LedgerError, formal.FormalError, OpenSTAError, run_mod.ParseError) as e:
         out({"error": type(e).__name__, "message": str(e)})
         sys.exit(2)

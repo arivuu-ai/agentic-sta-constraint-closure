@@ -117,3 +117,12 @@ proc eco_hold_delay {pinname cell count} {
     }
     puts "@@ECO OK hold_delay $pinname: $count x $cell"
 }
+
+# Routed ECO only (eco_routed.tcl): the wires of the net are removed and the net is routed again; no cell is changed.
+proc eco_reroute {netname} {
+    set net [eco_net $netname]
+    if {$::eco_check} { if {[llength $net] != 1} { eco_unresolved "reroute [eco_plain $netname]: net not found" }; return }
+    if {[llength $net] != 1} { puts "@@ECO FAIL reroute $netname: net not found"; return }
+    lappend ::eco_reroute [sta::sta_to_db_net $net]
+    puts "@@ECO OK reroute [eco_plain $netname]"
+}

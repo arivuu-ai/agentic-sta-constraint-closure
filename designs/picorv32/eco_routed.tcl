@@ -18,6 +18,7 @@ set ::eco_tag $::env(ECO_TAG)
 set ::eco_n 0
 set ::eco_resized {}
 set ::eco_was {}
+set ::eco_reroute {}
 
 read_lef $plat/lef/sky130_fd_sc_hd.tlef
 read_lef $plat/lef/sky130_fd_sc_hd_merged.lef
@@ -63,6 +64,7 @@ proc eco_rip_inst {inst why} {
 set touched $::eco_resized
 foreach inst [$block getInsts] { if {[string first "${::eco_tag}_" [$inst getName]] == 0} { lappend touched $inst } }
 foreach inst $touched { eco_rip_inst $inst patch }
+foreach n $::eco_reroute { if {[$n getSigType] eq "SIGNAL"} { dict set ::rip [$n getName] [list $n patch] } }
 
 # 3. Nets named by the route violations of the routed design (ECO_REROUTE: one net name per line, taken by the caller
 #    from the route report of the run that made this route).

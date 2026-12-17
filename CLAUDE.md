@@ -22,7 +22,10 @@ finding with history (`finding --amend`), an analysis of extracted setup failure
 results in `docs/results/signoff_classes/`), a tool-enforced rule against ECO operations on paths the workspace's own evidence
 explains as a constraint bug (`cbpath.py`), a hold routing margin (`run.HOLD_ROUTE_MARGIN_NS`), and a routed ECO
 (`eco --routed`, `routed.py`: the patch is made inside the detailed route of the latest signoff, that route is kept and
-the gates are measured on parasitics extracted from it; see "Routed ECO").
+the gates are measured on parasitics extracted from it; see "Routed ECO"), a routability gate on every global-route ECO
+(`routability.py`, gate 7 below), a `reroute` operation for routed ECOs, one lock per workspace (`ws.lock`), named tool
+containers that are killed when a run times out (`opensta.py`), and one ledger rule for `eco_fixed` read from the last
+signoff (see "Findings ledger").
 Not built: a persistent STA session (measured: it would save at most
 0.4 s per corner of a 1.1 s run; see `src/sta_loop/opensta.py`).
 Known limits (measured, see `docs/results/`): until a routed ECO is accepted the gates use global-route
@@ -42,6 +45,9 @@ an `unjustified_exception` finding citing its what-if run is recorded.
   `openroad/opensta`; OpenROAD in `openroad/orfs`. Both are launched only
   from `src/sta_loop/opensta.py`. Each measurement starts fresh tool processes (no state is
   kept between runs); the two corners run side by side (`STA_LOOP_SERIAL=1`: one at a time).
+  Every container is named; a run that times out (or is interrupted) has its container killed.
+- One command at a time per workspace: every `--ws` command holds `work/<ws>/.lock`; another one waits
+  `ws.LOCK_WAIT_S` seconds and is then refused (`Busy`) without reading or changing anything.
 - Library: Sky130 HD. Setup signoff at ss_100C_1v60, hold at ff_n40C_1v95.
 - Physical stage: placed, clock tree built, global-routed. Parasitics are a
   global-route estimate (SPEF), clocks are propagated. No detailed route, no
@@ -93,13 +99,24 @@ discarded and the workspace is unchanged:
    function and the same source on every input, and every output port the
    same source (ports connected by `assign` included). Resize targets must
    have identical pins and Liberty function.
+7. Routability (global-route ECO; `routability.py`): a full global route of the patched design with the
+   signoff settings (`designs/picorv32/congestion.tcl`, fresh process, nothing written back) gives its
+   usage (routing demand / resources, all layers, percent). It may not exceed the usage of the design the
+   workspace started from plus `ROUTE_USAGE_RISE_PCT` (one constant), and a design already above that
+   limit may not get a higher usage. Measured: buffering a few hundred nets raised usage by about 5.8
+   points and the detailed route of signoff then left 29 to 185 shorts / spacing violations; runs that
+   rose by at most 1.86 points routed with none (`docs/results/h3-routability.md`). Global-route overflow
+   is reported but was 0 everywhere. A patch that fails it is retried in halves. In a routed ECO this
+   gate is not used (the route itself is measured: gate 5 counts route violations).
 Before running, a patch is refused if it touches the clock network or
 changes a cell's function. The tool then looks up every name of the patch
 before it edits anything; a name it cannot find refuses the patch (no record,
 no budget cost). ECO re-routes incrementally so untouched nets keep their parasitics.
 - Ops: `resize`; `buffer_net` (splits a net's loads, max_fanout >= 2); `repeater`
   (one buffer directly after a net's driver, in front of all it feeds, output port
-  included: for nets too small to split); `hold_delay`.
+  included: for nets too small to split); `hold_delay`; `reroute` (routed ECO only: the wires of a net
+  are removed and it is routed again, no cell changes). In a routed ECO fewer route violations count as an
+  improvement for gate 3.
 - Guard band (`run.DRV_GUARD_CAP_SCALE`, one constant): the global-route estimate
   under-states wire capacitance compared with extraction after detailed route, so
   design rules are also measured by OpenSTA with every wire capacitance of the
@@ -268,7 +285,13 @@ open is recorded as `eco_rejected` or `eco_not_attempted`, never as fixed: the e
 the failing endpoints of a cited run, and the ledger checks that they fail there and still
 fail now, that the cited ECOs were rejected and acted on those paths (or that no attempt
 did), and stores the gates each one failed. `report` lists these under
-`open.real_violations_not_fixed`.
+`open.real_violations_not_fixed`, and route violations of the last detailed route under `open.route_violations`.
+- `eco_fixed` follows one rule, read from the last signoff of the design in force (none: `eco_fixed` is refused).
+  `design_rule`: `eco_fixed` only if that signoff leaves no design-rule pin an ECO can fix (pins on nets driven by a
+  cell, or by an input port through its driving cell) and no route violation; then `eco_partial` is refused, and the
+  pins left (nets driven by an input port whose edge a constraint sets) are stored under `after_extraction`.
+  `real_violation`: `eco_fixed` names the fixed endpoints in `violation` (failing in a cited run); none may fail in the
+  current run (hold: none below the routing margin) nor in that signoff's run under the constraints in force.
 - Amend: `finding --amend Fnn --json changes.json --reason "..."` changes a recorded finding. The file holds only the
   fields to change (inside `evidence`, each list given replaces that list). The merged entry passes through every check
   of a new finding against the workspace as it is now, so a class or disposition can only become one whose requirements
