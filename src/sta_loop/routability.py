@@ -25,10 +25,10 @@ from .paths import CORNERS, DESIGN, ROOT, SETUP_CORNER, rel
 
 CONGESTION_TCL = DESIGN / "congestion.tcl"
 # Chosen from measurements (docs/results/h3-routability.md): global-route usage of a design minus that of the scenario
-# it started from, against the route DRC violations of its detailed route (signoff). 51 finished runs with 0 route
-# violations rose by at most 1.86 points (OpenROAD's own repair: at most 0.65); the 5 runs with 29 to 185 violations
-# rose by 5.72 to 5.88. Partial patches of one of those runs: +1.34 points gave 0 violations, +2.81 gave 0, +5.8 gave
-# 76 (see the document). The limit is set at the largest rise measured with a clean route, rounded up.
+# it started from, against the route DRC violations of its detailed route (signoff). 44 finished blind runs with 0 route
+# violations rose by 0.34 to 1.86 points (OpenROAD's own repair: 0.12 to 0.65); the 5 runs with 29 to 185 violations rose
+# by 5.72 to 5.88. Half of one of those patches alone: +2.44 points, 0 violations (h3-t00h). The limit sits above every
+# rise measured with a clean route and well below the smallest rise measured with violations.
 ROUTE_USAGE_RISE_PCT = 3.0
 TOTAL_RE = re.compile(r"^Total\s+(\d+)\s+(\d+)\s+([\d.]+)%\s+(\d+)\s*/\s*(\d+)\s*/\s*(\d+)", re.M)
 LAYER_RE = re.compile(r"^(met\d)\s+(\d+)\s+(\d+)\s+([\d.]+)%", re.M)
