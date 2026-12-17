@@ -16,7 +16,7 @@ scorecard, and the `sta-triage` skill.
 Also built: hold-fixing ECO (`hold_delay`), a signoff step (`sta-loop signoff`:
 detailed route + extracted parasitics, re-timed; it lists the extracted design-rule
 violators and calibrates the guard band per net, see "Signoff step"), a two-pass tool-repair baseline
-(setup corner, then hold corner), a second design (`designs/aes`, top `crypt_top`),
+(setup corner, then hold corner), a second design (`designs/aes`, top `crypt_top`), a third (`designs/chanfilt`, top `chan_top`),
 a transcript audit (`bench/audit.py`), `path` under a what-if run (`--whatif`, `--endpoint`), amending a recorded
 finding with history (`finding --amend`), an analysis of extracted setup failures by cause (`bench/signoff_classes.py`,
 results in `docs/results/signoff_classes/`), a tool-enforced rule against ECO operations on paths the workspace's own evidence
@@ -52,7 +52,10 @@ an `unjustified_exception` finding citing its what-if run is recorded.
   -setup` at ss, then `repair_timing -hold` at ff. The loop is compared against it.
 - Second design: `designs/aes/rtl/crypt_top.v` = OpenCores AES-128 core + register
   interface, reset synchronizer, phased post-processing stage, crossings to
-  `clk_aux`. Scenario families: `sNN` (picorv32), `aNN` (aes); `--prefix` adds more.
+  `clk_aux`.
+- Third design: `designs/chanfilt/rtl/chan_top.v` = 8-tap FIR filter channel + statistics
+  block + coefficient register interface, reset synchronizer, crossings to `clk_io`.
+  Scenario families: `sNN` (picorv32), `aNN` (aes), `cNN` (chanfilt); `--prefix` adds more.
 
 ## Rules
 - Ground truth only: never estimate slack, arrival or capacitance. Every
@@ -280,7 +283,7 @@ shown to every agent, so it stays free of benchmark answers).
 
 ## Commands
 - `.venv/bin/pytest -q`
-- `.venv/bin/sta-loop bench --scenarios 10 --seed 1` (`--design aes`, `--prefix t`)
+- `.venv/bin/sta-loop bench --scenarios 10 --seed 1` (`--design aes|chanfilt`, `--prefix t`)
 - `.venv/bin/sta-loop init --scenario bench/scenarios/s03 --ws s03` then the
   commands listed in the skill (`clusters`, `path`, `drv`, `sdc`, `whatif`,
   `net`, `check-reset-sync`, `check-crossing`, `prove-mcp`, `propose-sdc`, `eco`,

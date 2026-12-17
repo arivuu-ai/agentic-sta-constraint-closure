@@ -29,6 +29,9 @@ def cmd_bench(a):
     if a.design == "aes":
         from bench import seed_aes
         seed_aes.main_generate(a.scenarios, a.seed, a.prefix or "a")
+    elif a.design == "chanfilt":
+        from bench import seed_chanfilt
+        seed_chanfilt.main_generate(a.scenarios, a.seed, a.prefix or seed_chanfilt.PREFIX)
     else:
         from bench import seed
         seed.main_generate(a.scenarios, a.seed, a.prefix or "s")
@@ -295,8 +298,8 @@ def main(argv=None):
     b = add("bench", cmd_bench, "generate seeded scenarios and their baselines", ws=False)
     b.add_argument("--scenarios", type=int, default=8)
     b.add_argument("--seed", type=int, default=1)
-    b.add_argument("--design", choices=["picorv32", "aes"], default="picorv32")
-    b.add_argument("--prefix", help="scenario name prefix (default s for picorv32, a for aes); one family per prefix")
+    b.add_argument("--design", choices=["picorv32", "aes", "chanfilt"], default="picorv32")
+    b.add_argument("--prefix", help="scenario name prefix (default s for picorv32, a for aes, c for chanfilt); one family per prefix")
     add("score", cmd_score, "grade a finished workspace against the answer key (not for the agent under test)")
 
     i = add("init", cmd_init, "create a workspace for a scenario and run baseline STA", ws=False)
