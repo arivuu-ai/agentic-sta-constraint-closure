@@ -121,12 +121,81 @@ def _existing(ws, st: dict) -> tuple[dict, dict, dict]:
     return old, ph, reps
 
 
+def _time(st: dict, ph: dict, o: Path) -> dict:
+    """The two OpenSTA runs of a signoff on extracted parasitics: constraints in force, and with pending proposals."""
+    pend = [p for p in st["proposals"] if p["status"] == "pending_human_approval"]
+    (o / "with_proposals.sdc").write_text((ROOT / st["sdc"]).read_text().rstrip("\n") + "\n" + "".join("\n".join(p["lines"]) + "\n" for p in pend))
+    return {name: R.run(ROOT / ph["netlist"], f, spef=ROOT / ph["spef"], out_root=o / "runs", label=f"signoff-{name}", top_paths=3,
+                        top=st.get("top", "soc_top"), extracted=True)
+            for name, f in (("constraints_in_force", ROOT / st["sdc"]), ("with_pending_proposals", o / "with_proposals.sdc"))}
+
+
+def _by_driver(viol: dict) -> dict:
+    by = {"cell": 0, "input_port": 0, "undriven": 0, "of_input_port_with_the_edge_set_by_constraint": 0}
+    for row in viol["nets"]:
+        by[row["driver_kind"]] += row["max_slew_pins"] + row["max_capacitance_pins"]
+        if row.get("port_edge_set_by_constraint"):
+            by["of_input_port_with_the_edge_set_by_constraint"] += row["max_slew_pins"] + row["max_capacitance_pins"]
+    return by
+
+
+def _routed(ws, st: dict, sid: str, o: Path, top: str) -> dict:
+    """Signoff of a detail-routed design in force (routed ECO mode): the kept route is extracted again (no re-route) and
+    re-timed. Nothing is calibrated (the design in force is already measured on extracted parasitics); the record says
+    whether this extraction reproduces the numbers the design in force was accepted with."""
+    cur, done, t0 = st["current"], st["signoffs"], time.time()
+    ph = phys.reextract(ROOT / cur["db"], o)
+    (o / "phys.json").write_text(json.dumps(ph, indent=1))
+    secs = {"extraction_of_the_kept_route": round(time.time() - t0, 1)}
+    t1 = time.time()
+    reps = _time(st, ph, o)
+    secs["timing_with_extracted_parasitics"] = round(time.time() - t1, 1)
+    nl = N.read(ROOT / cur["netlist"])
+    est, ext = net_caps(ROOT / cur["spef"]), net_caps(ROOT / ph["spef"])
+    viol = _violators(reps["constraints_in_force"], nl, st, est, ext)
+    viol["violating_pins_by_driver"] = _by_driver(viol)
+    now = R.headline(W.report_of(st))
+    again = R.headline(reps["constraints_in_force"])
+    keys = ("setup", "hold", "drv_violating_pins")
+    diff = max((abs(ext[n] - c) for n, c in est.items() if n in ext), default=0.0)
+    same = {"run_of_the_design_in_force": now["run_id"], "run_of_this_extraction": again["run_id"],
+            "nets_in_both": len(set(est) & set(ext)), "nets_only_in_one": len(set(est) ^ set(ext)), "largest_wire_cap_difference": diff,
+            "setup_hold_design_rules_equal": all({k: v for k, v in now[k].items() if k != "failing_by_group"} == {k: v for k, v in again[k].items() if k != "failing_by_group"} for k in keys)}
+    root = W.path(ws) / "signoff"
+    rec = {"id": sid, "workspace": st["workspace"], "time": time.strftime("%Y-%m-%dT%H:%M:%S"), "design_revision": cur["seq"],
+           "record": rel(root / f"{sid}.json"), "files": rel(o), "taken_from_an_existing_signoff": False,
+           "netlist_unchanged": nl.canonical() == N.read(ROOT / ph["netlist"]).canonical(),
+           "route": f"kept: the design in force is detail-routed ({cur['route']['made_by']}); extracted again, not re-routed",
+           "route_drc_violations": cur["route"]["route_drc_violations"], "parasitics": "extracted from the kept detailed route (OpenRCX)",
+           "estimate_run_id": now["run_id"], "estimate": now,
+           "constraints_in_force": again, "with_pending_proposals": R.headline(reps["with_pending_proposals"]),
+           "extracted_violators": viol, "same_as_the_design_in_force": same,
+           "guard_calibration": {"skipped": "the design in force is measured on extracted parasitics; the guard band is not used"}, "seconds": secs}
+    if done:
+        p, b = done[-1], _brief(rec)
+        rec["since_previous_signoff"] = {"previous": p["id"], **{k: [p[k], b[k]] for k in (
+            "design_revision", "drv_violating_pins", "drv_violating_pins_by_driver", "setup_failing_endpoints", "hold_failing_endpoints", "route_drc_violations")}}
+        for q in done:
+            for f in LARGE:
+                if (ROOT / q["files"] / f) != ROOT / cur["db"]:
+                    (ROOT / q["files"] / f).unlink(missing_ok=True)
+    (root / f"{sid}.json").write_text(json.dumps(rec, indent=1))
+    done.append(_brief(rec) | {"files": rec["files"]})
+    (root / "signoff.json").write_text(json.dumps(rec | {"history": done}, indent=1))
+    W.save(ws, st)
+    return rec | {"history": done}
+
+
 def run(ws, st: dict, threads: int = 8, from_existing: bool = False) -> dict:
     cur, top = st["current"], st.get("top", "soc_top")
     done = st.setdefault("signoffs", [])
     sid = f"S{len(done) + 1:02d}"
     root = W.path(ws) / "signoff"
     secs, t0 = {}, time.time()
+    if W.routed(cur):
+        if from_existing:
+            raise W.WsError("--from-existing does not apply: the design in force is detail-routed (routed ECO); `signoff` extracts that route again")
+        return _routed(ws, st, sid, root / sid, top)
     if from_existing:
         old, ph, reps = _existing(ws, st)
         o, drc = root, old["route_drc_violations"]
@@ -136,20 +205,12 @@ def run(ws, st: dict, threads: int = 8, from_existing: bool = False) -> dict:
         drc = ph["route_drc_violations"]
         secs["detailed_route_and_extraction"] = round(time.time() - t0, 1)
         t1 = time.time()
-        pend = [p for p in st["proposals"] if p["status"] == "pending_human_approval"]
-        (o / "with_proposals.sdc").write_text((ROOT / st["sdc"]).read_text().rstrip("\n") + "\n" + "".join("\n".join(p["lines"]) + "\n" for p in pend))
-        reps = {name: R.run(ROOT / ph["netlist"], f, spef=ROOT / ph["spef"], out_root=o / "runs", label=f"signoff-{name}", top_paths=3, top=top)
-                for name, f in (("constraints_in_force", ROOT / st["sdc"]), ("with_pending_proposals", o / "with_proposals.sdc"))}
+        reps = _time(st, ph, o)
         secs["timing_with_extracted_parasitics"] = round(time.time() - t1, 1)
     nl = N.read(ROOT / cur["netlist"])
     est, ext = net_caps(ROOT / cur["spef"]), net_caps(ROOT / ph["spef"])
     viol = _violators(reps["constraints_in_force"], nl, st, est, ext)
-    by = {"cell": 0, "input_port": 0, "undriven": 0, "of_input_port_with_the_edge_set_by_constraint": 0}
-    for row in viol["nets"]:
-        by[row["driver_kind"]] += row["max_slew_pins"] + row["max_capacitance_pins"]
-        if row.get("port_edge_set_by_constraint"):
-            by["of_input_port_with_the_edge_set_by_constraint"] += row["max_slew_pins"] + row["max_capacitance_pins"]
-    viol["violating_pins_by_driver"] = by
+    viol["violating_pins_by_driver"] = _by_driver(viol)
 
     # The estimate as the gates saw it before this signoff, then the same design measured again with the factors
     # this signoff adds. Timing is identical in both (same netlist, parasitics and constraints); only the
@@ -199,6 +260,10 @@ def run(ws, st: dict, threads: int = 8, from_existing: bool = False) -> dict:
 def public(rec: dict, top: int = 30) -> dict:
     """The record as printed: the violator list cut to `top` nets (the file keeps all)."""
     v = rec["extracted_violators"]
+    if "same_as_the_design_in_force" in rec:
+        return rec | {"extracted_violators": v | {"nets": v["nets"][:top]},
+                      "next": "the design in force is detail-routed: `drv` lists these violators already (it reads the extracted parasitics of the kept route). "
+                              "Fix cell-driven ones with `eco` (routed, all gates apply); record what remains in the design_rule finding."}
     return rec | {"extracted_violators": v | {"nets": v["nets"][:top]},
                   "next": "nets driven by a cell, or by an input port through its driving cell, are fixable in kind: `drv` lists them now; fix them with an ECO (all gates apply), "
                           "together with the other nets `drv` shows (within the route-variation margin of a limit), then run `signoff` again to confirm. Record what a signoff still shows in the design_rule finding."}

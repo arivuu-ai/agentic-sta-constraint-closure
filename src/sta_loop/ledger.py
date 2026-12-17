@@ -2,7 +2,7 @@
 import json
 import time
 
-from . import cbpath, cluster, netlist as N, run as R, view, ws as W
+from . import cbpath, cluster, netlist as N, routed, run as R, view, ws as W
 from .paths import ROOT, rel
 
 CLASSES = {
@@ -198,6 +198,7 @@ def report(ws, st: dict) -> dict:
     rep = {
         "workspace": st["workspace"], "scenario": st["scenario"],
         "timing": {"at_start": base, "now": cur},
+        "design_in_force": routed.describe(st),
         "constraints_in_force": st["sdc"],
         "conditional_on_human_confirmation": {
             "note": "these accepted ECOs were gated with endpoints set aside on the strength of a protected-constraint finding; if a human "
@@ -213,7 +214,8 @@ def report(ws, st: dict) -> dict:
             "note": "these ECOs were gated with a view derived from a finding whose class or cited evidence was amended afterwards; the ECO record keeps the view it was "
                     "gated under (gate_views in state.json). Later ECOs are gated under the amended citations.", "eco": view.amended_since(st)},
         "eco": [{k: e[k] for k in ("id", "reason", "operations", "accepted", "pre_run_id", "post_run_id", "area_um2")} |
-                {"failed_gates": [g for g, v in e["gates"].items() if not v["pass"]]} for e in st["eco"]],
+                {"failed_gates": [g for g, v in e["gates"].items() if not v["pass"]]} |
+                ({"routed": {k: e["routed"][k] for k in ("started_from", "route_drc_violations")}} if e.get("routed") else {}) for e in st["eco"]],
         "proofs": [{k: p[k] for k in ("id", "kind", "verdict", "result")} for p in st["proofs"]],
         "eco_ops_on_constraint_bug_paths": cbpath.summary(st),
         "open": {"setup_failing_endpoints": cur["setup"]["failing_endpoints"], "hold_failing_endpoints": cur["hold"]["failing_endpoints"],
@@ -223,14 +225,16 @@ def report(ws, st: dict) -> dict:
                              "a hold fix is complete only when none is left. Empty for a run without this view."},
                  "design_rule_pins": cur["drv_violating_pins"],
                  "design_rule_pins_by_view": {
-                     "plain_estimate": cur["drv_violating_pins"] | {"view": "global-route estimate"},
+                     "plain_estimate": cur["drv_violating_pins"] | {"view": R.plain_view(W.report_of(st))},
                      "guard_band": cur.get("drv_guard_violating_pins"),
                      "after_extraction": ({k: v for k, v in st["signoffs"][-1].items() if k != "files"}
                                           | {"of_the_design_in_force": st["signoffs"][-1]["design_revision"] == st["current"]["seq"],
                                              "signoffs": [x["id"] for x in st["signoffs"]]}) if st.get("signoffs") else None,
                      "note": "the ECO gates enforce both views; the guard band (wire capacitance scaled up, margin for detailed route) is the "
                              "stricter one and the one `drv` lists. design_rule_pins is the plain estimate. guard_band is null for a run without it. "
-                             "after_extraction is the last `signoff` (detailed route, extracted parasitics); null if none was run."},
+                             "after_extraction is the last `signoff` (detailed route, extracted parasitics); null if none was run. "
+                             "After a routed ECO the design in force is detail-routed: plain_estimate then holds the extracted numbers of the "
+                             "kept route (its view says so), guard_band is null, and the gates measure that view."},
                  "real_violations_not_fixed": [
                      {"finding": f["id"], "disposition": f["disposition"], "check": (v := f["violation"])["check"], "endpoints": len(v["endpoints"]),
                       "still_failing": len(set(v["endpoints"]) & set(_failing(st, st["current"]["run_id"], v["check"]))),

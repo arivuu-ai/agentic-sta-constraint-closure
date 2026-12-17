@@ -7,6 +7,7 @@ afterwards by `run.run` in OpenSTA from netlist.v + parasitics.spef.
 import hashlib
 import json
 import re
+import time
 from pathlib import Path
 
 from . import opensta
@@ -112,5 +113,70 @@ def signoff(db: Path, sdc: Path, out: Path, threads: int = 8) -> dict:
         "PNR_DB": rel(db), "PNR_SDC": rel(sdc), "PNR_LIB": rel(CORNERS[SETUP_CORNER]), "PNR_OUT": rel(out),
         "PNR_THREADS": str(threads)}, timeout=7200)
     drc = re.search(r"^@@PNR route_drc_violations (\d+)$", log, re.M)
-    return _finish(out, {"kind": "detailed route + extracted parasitics (OpenRCX)", "source_db": rel(db),
+    reextract(out / "design.odb", out, log_name="extract.log")
+    return _finish(out, {"kind": "detailed route + extracted parasitics (OpenRCX)", "source_db": rel(db), "extraction": EXTRACTION,
                          "route_drc_violations": int(drc.group(1)) if drc else None})
+
+
+ECO_ROUTED_TCL = DESIGN / "eco_routed.tcl"
+REEXTRACT_TCL = DESIGN / "reextract.tcl"
+ROUTE_THREADS = 4
+DRC_SRC_RE = re.compile(r"net:(\S+)")
+
+
+def route_violation_nets(rpt: Path) -> list[str]:
+    """Nets named by the violations of a detailed-route report (route_drc.rpt)."""
+    if not Path(rpt).exists():
+        return []
+    nets = []
+    for ln in Path(rpt).read_text().splitlines():
+        if ln.strip().startswith("srcs:"):
+            nets += DRC_SRC_RE.findall(ln)   # database names, escapes kept (that is how findNet looks them up)
+    return sorted(set(nets))
+
+
+def _num(log: str, key: str):
+    m = re.search(rf"^@@PNR {key} (\S+)$", log, re.M)
+    return None if m is None else float(m.group(1)) if "." in m.group(1) else int(m.group(1))
+
+
+def eco_routed(db: Path, sdc: Path, ops_tcl: Path, out: Path, tag: str, reroute: list[str], threads: int = ROUTE_THREADS) -> dict:
+    """Apply listed operations to a detail-routed design and keep its route (eco_routed.tcl): cells outside the patch
+    are held in place, only the nets on the patch's cells (and nets named by route violations) are routed again, then
+    parasitics are extracted (OpenRCX). The result is a routed design with extracted parasitics."""
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "reroute.txt").write_text("".join(n + "\n" for n in reroute))
+    env = {"PNR_DB": rel(db), "PNR_SDC": rel(sdc), "PNR_LIB": rel(CORNERS[SETUP_CORNER]), "PNR_OUT": rel(out),
+           "ECO_OPS": rel(ops_tcl), "ECO_TAG": tag, "PNR_THREADS": str(threads), "ECO_REROUTE": rel(out / "reroute.txt")}
+    log = opensta.run_openroad(ECO_ROUTED_TCL, out / "pnr.log", env, timeout=7200)
+    t0 = time.time()
+    bad = [ln[18:] for ln in log.splitlines() if ln.startswith("@@ECO UNRESOLVED ")]
+    if bad:
+        raise Unresolved("; ".join(bad[:20]) + (f" .. ({len(bad)} in all)" if len(bad) > 20 else ""))
+    unrouted = _num(log, "unrouted_nets")
+    if unrouted:
+        raise opensta.OpenSTAError(f"the detailed route left {unrouted} net(s) without wires, see {out / 'pnr.log'}")
+    rr = re.search(r"^@@PNR rerouted_nets (\d+) (\d+) (\d+) (\d+)$", log, re.M)
+    reextract(out / "design.odb", out, log_name="extract.log")
+    areas = _areas(log)
+    route = {"route_drc_violations": _num(log, "route_drc_violations"), "drc_report": rel(out / "route_drc.rpt"),
+             "rerouted_nets": dict(zip(("all", "on_the_patch", "named_by_a_route_violation", "stored_wire_misread_by_the_router"), map(int, rr.groups()))) if rr else None,
+             "seconds": {"global_route": _num(log, "seconds_global_route"), "to_end_of_detailed_route": _num(log, "seconds_detailed_route"),
+                         "patch_and_route": _num(log, "seconds_total"), "extraction": round(time.time() - t0, 1)}}
+    return _finish(out, {"kind": "routed eco", "parasitics": "extracted", "extraction": EXTRACTION, "source_db": rel(db), "area_before": areas[0], "area_after": areas[-1],
+                         "route": route, "ops_log": [ln[6:] for ln in log.splitlines() if ln.startswith("@@ECO ") and not ln.startswith("@@ECO REROUTE")]})
+
+
+EXTRACTION = "OpenRCX on the written layout database, in a fresh process (reextract.tcl)"
+
+
+def reextract(db: Path, out: Path, log_name: str = "pnr.log") -> dict:
+    """Parasitic extraction (OpenRCX) of a detail-routed design as it is: no cell and no wire is changed. Every
+    extraction of a routed design (signoff, routed ECO, signoff of a routed design) is made this way, so that two
+    measurements of one route are the same (measured: two runs give identical SPEF files)."""
+    out.mkdir(parents=True, exist_ok=True)
+    opensta.run_openroad(REEXTRACT_TCL, out / log_name, {"PNR_DB": rel(db), "PNR_OUT": rel(out)}, timeout=3600)
+    v = out / "netlist.v"
+    v.write_text(TAP_RE.sub("", v.read_text()))
+    return {"kind": "extraction of a routed design (no re-route)", "parasitics": "extracted", "extraction": EXTRACTION, "source_db": rel(db),
+            "netlist": rel(v), "spef": rel(out / "parasitics.spef"), "db": rel(db), "log": rel(out / log_name)}

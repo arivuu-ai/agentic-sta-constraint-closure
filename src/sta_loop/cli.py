@@ -4,7 +4,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import blame, cbpath, cluster, eco, evidence, formal, ledger, netlist, run as run_mod, sdc, synth as synth_mod, view, ws as W
+from . import blame, cbpath, routed, cluster, eco, evidence, formal, ledger, netlist, run as run_mod, sdc, synth as synth_mod, view, ws as W
 from .opensta import OpenSTAError
 from .paths import ROOT, rel
 
@@ -53,6 +53,7 @@ def cmd_status(a):
     st = W.load(a.ws)
     out({"workspace": st["workspace"], "design_revision": st["current"]["seq"], "current_netlist": st["current"]["netlist"],
          "current_netlist_note": "the design in force; an ECO directory's own netlist.v can be a rejected attempt (the kept retry is under trimN/)",
+         "design_in_force": routed.describe(st),
          "sdc": st["sdc"], "timing": W.headline(st),
          "eco": [{"id": e["id"], "accepted": e["accepted"]} for e in st["eco"]], "eco_budget": blame.budget(st["eco"]),
          "proofs": [{"id": p["id"], "kind": p["kind"], "verdict": p["verdict"]} for p in st["proofs"]],
@@ -234,7 +235,7 @@ def cmd_approve(a):
 
 def cmd_eco(a):
     ops = json.loads(Path(a.ops).read_text())
-    out(eco.apply(a.ws, W.load(a.ws), ops, a.reason, auto_trim=not a.no_trim))
+    out(eco.apply(a.ws, W.load(a.ws), ops, a.reason, auto_trim=not a.no_trim, routed=a.routed))
 
 
 def cmd_variants(a):
@@ -363,6 +364,8 @@ def main(argv=None):
                    "{op: repeater, net, cell, position} / {op: hold_delay, pin, cell, count}")
     e.add_argument("--reason", required=True)
     e.add_argument("--no-trim", action="store_true", help="do not retry with the operations linked to a failed gate left out")
+    e.add_argument("--routed", action="store_true", help="routed ECO: make the patch in the detailed route of the latest signoff (which must be "
+                   "of the design in force) and keep that route; gated on extracted parasitics. Once one is accepted, every later ECO is routed")
     v = add("variants", cmd_variants, "drive-strength variants of a library cell (valid resize targets)", ws=False)
     v.add_argument("--cell", required=True)
     v.add_argument("--buffers", action="store_true", help="also list plain buffer cells")
@@ -373,7 +376,8 @@ def main(argv=None):
                    "ones (inside evidence, each list given replaces that list); every check of a new finding is run again; history is kept")
     f.add_argument("--reason", help="with --amend: what is corrected and why")
     g = add("signoff", cmd_signoff, "detailed route + extracted parasitics of the design in force, re-timed (10 to 30 minutes); lists the "
-            "extracted design-rule violators and makes `drv` and the design-rule gate show them")
+            "extracted design-rule violators and makes `drv` and the design-rule gate show them. Of a routed design in force (after a "
+            "routed ECO): extraction of the kept route again, no re-route (a few minutes)")
     g.add_argument("--threads", type=int, default=8)
     g.add_argument("--top", type=_nonneg, default=30, help="number of violating nets to print (the record file keeps all)")
     g.add_argument("--from-existing", action="store_true", help="do not route: take the signoff an older version of the tool left in the "
