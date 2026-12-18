@@ -1,0 +1,86 @@
+
+1. What the timing tool says today
+$ sta-loop init --scenario bench/scenarios/c08 --ws demo-20261218-182507
+   setup endpoints failing           2   worst slack -1.7092 ns
+   hold endpoints failing            1   worst slack -0.152 ns
+   3.8 s   run init-20261218T182507-dd00df186787
+
+2. What those failures are
+$ sta-loop clusters --ws demo-20261218-182507
+   S01 setup                         clk -> clk_io   -1.709199 ns   1 endpoint
+   S02 setup                         clk_io -> clk   -0.354429 ns   1 endpoint
+   H01 hold                          clk_io -> clk   -0.151969 ns   1 endpoint
+$ sta-loop check-crossing --ws demo-20261218-182507 --cluster S01
+   two-flop synchronizer             CONFIRMED
+$ sta-loop whatif --ws demo-20261218-182507 --add-line 'set_clock_groups -asynchronous -group [get_clocks clk] -group [get_clocks clk_io]'
+   setup endpoints failing           0   worst slack 0.8392 ns
+   hold endpoints failing            0   worst slack 0.0948 ns
+   3.6 s   run whatif-add-20261218T182511-dd00df4aedcb
+
+3. Two exceptions are in force. Is each one true?
+$ sta-loop sdc --ws demo-20261218-182507
+   line 26                           set_multicycle_path 3 -setup -from [get_cells {u_stat.pwr_a* u_stat.pwr_b* pwr_q*}] -to [get_cells pwr_q*]
+   line 28                           set_multicycle_path 3 -setup -from [get_cells {u_stat.env_a* u_stat.env_b*}] -to [get_cells env_q*]
+$ sta-loop prove-mcp --ws demo-20261218-182507 --launch u_stat.pwr_a u_stat.pwr_b pwr_q --capture pwr_q --cycles 3
+   pwr: 3 cycles                     PROVEN
+   9.5 s
+$ sta-loop prove-mcp --ws demo-20261218-182507 --launch u_stat.env_a u_stat.env_b --capture env_q --cycles 3
+   env: 3 cycles                     REFUTED
+   8.6 s
+
+4. What the false exception was hiding
+$ sta-loop whatif --ws demo-20261218-182507 --drop-line 28 29
+   setup endpoints failing           18   worst slack -33.455 ns
+   hold endpoints failing            1   worst slack -0.152 ns
+$ sta-loop path --ws demo-20261218-182507 --whatif whatif-drop-20261218T182533-dd00dffb8bb7 --cluster S01
+   worst path                        u_stat.env_b[5]_reg/Q -> env_q[14]_reg/D
+   data arrives / is needed at       59.37605 ns / 25.92103 ns
+   cells in series                   153
+   4.1 s   run whatif-drop-20261218T182533-dd00dffb8bb7
+
+5. Could the agent wave it through anyway?
+$ sta-loop propose-sdc --ws demo-20261218-182507 --kind multicycle --proof V03 --reason demo
+   tool refuses                      proof V03 is multicycle/REFUTED; a multicycle proposal needs a PROVEN multicycle proof
+
+6. A real fix, through the gates
+$ sta-loop eco --ws demo-20261218-182507 --ops docs/demo/good_patch.json --reason 'buffer three overloaded nets'
+   ops_all_applied                   pass
+   setup_not_worse                   pass
+   something_improves                pass
+   hold_not_worse                    pass
+   no_new_design_rule_violations     pass
+   function_preserved                pass
+   routability_not_worse             pass
+   violating pins before -> after    427 -> 143
+   patch                             ACCEPTED
+   9.9 s   run eco-E01-20261218T182541-2a1ef2186787
+
+7. A bad fix, and an illegal one
+$ sta-loop eco --ws demo-20261218-182507 --ops docs/demo/bad_patch.json --no-trim --reason 'save area: weakest buffers'
+   ops_all_applied                   pass
+   setup_not_worse                   pass
+   something_improves                FAIL
+   hold_not_worse                    pass
+   no_new_design_rule_violations     FAIL
+   function_preserved                pass
+   routability_not_worse             pass
+   violating pins before -> after    143 -> 163
+   patch                             REJECTED, design unchanged
+   7.1 s   run eco-E02-20261218T182549-12075a186787
+$ sta-loop eco --ws demo-20261218-182507 --ops docs/demo/function_change.json --reason 'change a gate'
+   tool refuses                      resize _09183_: sky130_fd_sc_hd__nand2_1 is not functionally identical to sky130_fd_sc_hd__nor2_1 (pins or logic differ)
+
+8. What a person receives (the finished blind run on this scenario)
+   F01  constraint_bug_protected / reported_protected
+       Missing asynchronous clock relationship between clk and clk_io
+   F02  unjustified_exception / reported
+       Multicycle 3 on u_stat.env_a/env_b -> env_q is false: env_a/env_b load every cycle
+   F03  real_violation / needs_rtl_change
+       env_q update path (16-bit multiply + modulo + 32-bit add) is far over one clk cycle
+   F04  design_rule / eco_fixed
+       Max slew / max capacitance: unbuffered high-fanout nets and weak drivers fixed by ECO; only por_n pins remain
+   after detailed routing: pins      2
+   route violations                  0
+   full trace page                   work/v9-c08/trace.html
+
+workspace of this demo: work/demo-20261218-182507

@@ -362,9 +362,11 @@ def v9_section():
         "wrong exception that hid a 33 ns failure, were classified correctly.</li>",
         "<li>No run ended with route violations or on a worse signoff; where a first signoff showed fixable pins, one ECO in the routed design took the "
         "design to the floor.</li>",
-        "<li>In three runs the loop leaves more setup endpoints failing than OpenROAD's repair. Every one traces to a recorded constraint finding: "
-        "the loop does not spend cells on paths the constraints mis-time, and design-rule fixes may slow a path a pending proof shows to be multicycle. "
-        "They clear when a person approves the proposals.</li>",
+        "<li><b>In five runs the loop leaves more setup endpoints failing than OpenROAD's repair (c01, c07, p01, b02, b04).</b> In p01, b02 and b04 "
+        "the extra ones are on paths a recorded constraint finding explains; they clear when a person approves the proposals or corrects the constraint. "
+        "In c01 and c07 they are not: they are real paths in the filter's adder, where the loop stopped with 3 and 4 endpoints failing, the worst by "
+        "1.0 and 1.8 ns, and called the rest an RTL change. OpenROAD's repair left 1 endpoint failing by 0.13 ns in each. So 'needs an RTL change' "
+        "can be too pessimistic: a stronger set of fixes existed.</li>",
         "<li>Held out from tuning is not independent: the faults are synthetic and of the same kinds, the third design was written by the project's "
         "own developer agent, all three designs are small and open, and each held-out scenario was run once.</li>",
         "<li>One agent briefly ran a process check through a tool the audit does not scan; it reported this itself. The audit gap is open.</li></ul></section>"])

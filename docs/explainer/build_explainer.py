@@ -826,9 +826,12 @@ B(["<b>Round 4 found a gap the gates did not cover.</b> In the worst runs the ag
    "<b>Round 5 held on a design the loop was never developed on.</b> All 10 of its scenarios were classified correctly, "
    "including three look-alike traps and a wrong multicycle that hid a 33 ns failure. No run ended with route violations; where a "
    "first signoff showed fixable pins, one ECO in the routed design took the design to the floor and the next check reproduced it.",
-   "<b>Remaining timing failures are all explained.</b> The loop's 4 hold failures are clock crossings explained by a missing "
-   "clock-group constraint. In three runs the loop leaves more setup endpoints failing than OpenROAD; each traces to a recorded "
-   "constraint finding and clears when a person approves the proposals or corrects the protected line."])
+   "<b>Most remaining timing failures trace to constraints.</b> The loop's 4 hold failures are clock crossings explained by a missing "
+   "clock-group constraint. In three runs (p01, b02, b04) the loop leaves more setup endpoints failing "
+   "than OpenROAD on paths a constraint finding explains; they clear when a person acts on the finding.",
+   "<b>In two runs OpenROAD repaired real paths better.</b> In c01 and c07 the loop stopped with 3 and 4 endpoints of the filter's "
+   "adder failing, the worst by 1.0 and 1.8 ns, and called the rest an RTL change. OpenROAD left 1 endpoint failing by 0.13 ns in "
+   "each. The violations were correctly called real, but 'not closable by ECO' was too pessimistic."])
 
 # ================================================================= PART 7
 H1("Part 7 · What is not solved yet", "Honest limits")
@@ -843,6 +846,8 @@ B(["<b>Router noise.</b> Re-reading a stored route makes the router repair a few
    "<b>Marked side-effects.</b> A design-rule fix allowed on a constraint-bug path still changes that path's timing. It is "
    "marked, not prevented. In one held-out run such fixes slowed a path a pending proof shows to be multicycle; it passes only "
    "if the proposal is approved.",
+   "<b>Giving up too early on real paths.</b> The loop can report that a path needs an RTL change while stronger sizing would "
+   "still have closed most of it. Nothing checks that claim today; running OpenROAD's repair on just those paths would.",
    "<b>Audit gaps.</b> The audit checks the file and shell tools; one agent briefly ran a process check through a monitoring "
    "tool the audit does not scan, and reported it itself."])
 H2("Not yet shown")
