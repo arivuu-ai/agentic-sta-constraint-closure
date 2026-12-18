@@ -291,7 +291,7 @@ def fig_gates():
     d = Drawing(W, 150)
     steps = [("Patch\nfrom the agent", PANEL, LINE), ("Pre-checks\nnames exist, no clock\nnet, same function,\nconstraint-bug rule", PANEL, LINE),
              ("Place + route\nthe change\n(design-rule check\ninside the run)", PANEL, LINE), ("Time it\nOpenSTA, slow and\nfast corner, several\nviews", PANEL, LINE),
-             ("Six gates\nALL must pass", ACCENT_L, ACCENT)]
+             ("Seven gates\nALL must pass", ACCENT_L, ACCENT)]
     bw = 82
     gap = (W - 5 * bw) / 4
     X = [i * (bw + gap) for i in range(5)]
@@ -358,7 +358,7 @@ story.append(Spacer(1, 10))
 story.append(Paragraph("What the project is trying to do, from the basics: the problem, the approach, "
                        "and what the evidence shows so far", ss["subtitle"]))
 story.append(Spacer(1, 1.2 * cm))
-story.append(Paragraph("Proof of concept · status as of 14 December 2026<br/>"
+story.append(Paragraph("Proof of concept · status as of 18 December 2026<br/>"
                        "Tools: OpenSTA 3.2.0, OpenROAD, Yosys · Library: SkyWater Sky130 HD", ss["small"]))
 story.append(Spacer(1, 5 * cm))
 callout("How to read this document",
@@ -388,16 +388,18 @@ callout("What this project builds",
          "for each group of failures), and a deterministic tool around OpenSTA does every measurement and enforces the rules. "
          "The agent cannot type a number, cannot edit a constraint, and cannot keep a design change that fails the checks.",
          "Constraint changes are only <b>proposed</b>, and only with a proof made by the tool (a formal proof on the design "
-         "source, or a structural check). A person approves them. Design changes are kept only if six acceptance gates pass. "
+         "source, or a structural check). A person approves them. Design changes are kept only if seven acceptance gates pass. "
          "Everything ends in an auditable report: what was fixed, what is proposed, what is still open and why.",
          "The goal is a <b>correct, auditable classification</b>, not closing timing at any price. "
          "\"Not closable by ECO\" is a valid answer."], "info")
 callout("Where it stands",
-        ["On a benchmark of 29 scenarios with seeded faults, run blind, the agent classified 51 of 51 faults correctly with "
-         "no false waivers. After the latest changes, six re-runs classified 14 of 14 correctly; their results after detailed "
-         "routing were cleaner than OpenROAD's own repair on design rules and hold.",
-         "Not yet shown: results on real industrial designs and constraint files, on scenarios the loop was not tuned on, or "
-         "with repeats. Design-rule clean-up after detailed routing does not always converge. Details in Parts 6 and 7."], "warn")
+        ["On 29 benchmark scenarios with seeded faults, each run blind twice, the agent classified 102 of 102 faults correctly "
+         "with no false waivers, and the two runs of every scenario agreed. On 21 further scenarios held back until the code was "
+         "final, including a third design the loop had never seen, it classified 34 of 34 correctly, again with no false waivers. "
+         "After detailed routing those 21 runs had fewer design-rule violations than OpenROAD's own repair or the same, "
+         "fewer hold failures, and no route violations.",
+         "Not yet shown: results on real industrial designs and real constraint files. The faults are synthetic, the designs small "
+         "and open, and the third design was written by the project itself. Details in Parts 6 and 7."], "warn")
 
 # ================================================================= PART 1
 H1("Part 1 · The basics", "How a chip gets from source code to silicon")
@@ -553,7 +555,7 @@ table([
     ["A person approves", "Proposals wait in the workspace for sta-loop approve, which is a human action the agent may not run."],
     ["Protected constraints are report-only", "Clock periods, uncertainty, I/O delays and transitions, loads, clock groups and similar lines "
                                               "cannot be proposed at all. A suspected error is recorded as a finding for a person."],
-    ["Design changes pass every gate", "An ECO is kept only if all six acceptance gates pass. Otherwise the design is unchanged."],
+    ["Design changes pass every gate", "An ECO is kept only if all seven acceptance gates pass. Otherwise the design is unchanged."],
 ], [0.28, 0.72])
 
 H2("The loop, step by step")
@@ -568,8 +570,8 @@ table([
     ["4. Classify", "For each cluster decide the cause using the RTL, what-if runs and proofs.", "whatif, prove-mcp, check-crossing"],
     ["5. Propose", "For a provable constraint bug, write a proposal (with its what-if run) for a person to approve.", "propose-sdc"],
     ["6. Fix", "For real violations and design rules, submit ECO patches; the tool gates each one.", "eco"],
-    ["7. Sign off", "Route in detail, extract real parasitics and re-time; fix what only shows there; stop when only "
-                    "unfixable pins remain.", "signoff"],
+    ["7. Sign off", "Route in detail, extract real parasitics and re-time; fix what only shows there inside the routed design; "
+                    "stop when only unfixable pins and no route violations remain.", "signoff, eco --routed"],
     ["8. Record", "One finding per distinct cause, with class, disposition and evidence; then the report.", "finding, report"],
 ], [0.15, 0.62, 0.23])
 
@@ -609,6 +611,9 @@ table([
                                          "and in a stricter \"guard band\" view that anticipates real wires."],
     ["6. Function preserved", "with buffers removed, every cell computes the same function from the same sources; every "
                               "output is driven by the same source."],
+    ["7. Routability not worse", "a full global route of the patched design uses at most 3 percentage points more of the routing "
+                                 "resources than the starting design (a design already above that may not use more). Added from "
+                                 "18 December: crowded routing had left real wiring violations that no other gate saw."],
 ], [0.28, 0.72])
 P("Some details matter in practice:")
 B(["<b>The gates look in several views.</b> Paths explained by a pending, proven proposal do not block a real fix. A path "
@@ -638,6 +643,11 @@ table([
 P("The <b>signoff step</b> goes further: it routes and extracts the design, lists the nets that violate only with real "
   "wires, and stores each net's measured ratio of real to estimated capacitance, so that later gates see those nets as they "
   "really are. A single factor cannot do this: the nets that fail only after extraction have ratios from 1.3 to above 5.")
+P("<b>ECO in the routed design.</b> A new detailed route differs from the last one, so fixing the violators of one route and "
+  "routing again used to bring a few new nets over a limit each time. After a signoff, fixes are now made inside that routed "
+  "design: cells outside the patch stay where they are, only the nets the patch touches are re-routed, the result is extracted "
+  "and gated on real wires (route violations may not rise), and the next signoff re-extracts the same route instead of making a "
+  "new one. Route violations themselves are open work: the procedure may not stop while any remain.")
 
 H2("What a person receives")
 P("The <b>findings ledger</b> holds one entry per distinct cause: its class (constraint bug, protected-constraint bug, "
@@ -734,9 +744,10 @@ callout("Two other patterns the benchmark checks",
          "around those endpoints as conditional on a person confirming the finding."], "info")
 
 # ================================================================= PART 6
-H1("Part 6 · Results so far", "Three rounds of blind runs")
-P("The loop has been run blind three times, with fixes in between. Each round used fresh agents with no memory of the "
-  "previous one.")
+H1("Part 6 · Results so far", "Five rounds of blind runs")
+P("The loop has been run blind five times, with fixes in between. Each round used fresh agents with no memory of the "
+  "previous one. The first three rounds are below; rounds 4 and 5, which ran every scenario twice and then tested 21 held-out "
+  "scenarios, follow after them.")
 table([
     ["", "Round 1 · 6 Dec", "Round 2 · 10–11 Dec", "Round 3 · 14 Dec"],
     ["Runs", "39 (29 scenarios, 10 repeated)", "29", "6 (where round 2 fell short)"],
@@ -787,40 +798,74 @@ B(["Hold now survives routing in all four scenarios where it had failed. The one
    "delay; design-rule fixes on those paths speed them up as a side effect, and how many then pass depends on which fixes "
    "were chosen. The tool marks every such operation (40 in these runs, 0 unjustified)."])
 
+H2("Rounds 4 and 5: every scenario twice, then 21 scenarios nobody had seen")
+P("Round 4 ran all 29 scenarios blind twice each (58 runs) on the loop of round 3 plus small fixes, to measure consistency. "
+  "Its problems were then fixed: ECO in the routed design, the routability gate, and several tool fixes. Round 5 ran 21 new "
+  "scenarios, generated and held back from everyone until the code was final: 10 on a third design written for the test (a "
+  "receive channel with an 8-tap filter, a statistics block and a second clock), 6 on the processor and 5 on the AES core with "
+  "new random seeds. They carry 34 faults, 8 of them traps.")
+table([
+    ["", "Round 4 · 17 Dec · 58 runs", "Round 5 · 18 Dec · 21 held-out runs"],
+    ["Seeded faults correct", "102 of 102", "34 of 34"],
+    ["False waivers", "0", "0"],
+    ["Fault-free scenarios kept clean", "6 of 6", "3 of 3"],
+    ["Same classification in both runs of a scenario", "29 of 29", "one run each"],
+    ["Forbidden reads in audited tool calls", "0 in 2,289", "0 in 754"],
+    ["ECO attempts accepted", "382 of 385", "131 of 134"],
+    ["Fewer violating pins than OpenROAD after routing", "56 of 56 routed runs", "12 of 21; equal on 9 (all on the small third design)"],
+    ["Reached the floor (only pins no ECO can change)", "40 of 56", "21 of 21"],
+    ["Last signoff worse than the one before", "12 of 56", "0 of 21"],
+    ["Runs ending with route violations (OpenROAD)", "12, five with 29–185 (4)", "0 (1)"],
+    ["Hold endpoints failing after routing, all runs (OpenROAD)", "12 (74)", "4 (21)"],
+], [0.40, 0.30, 0.30])
+B(["<b>Round 4 found a gap the gates did not cover.</b> In the worst runs the agent buffered 300 or more nets at once. The "
+   "routing became so crowded that the detailed route left up to 185 wiring violations, while the design-rule pin count looked "
+   "clean and the agent reported success. A full global route of each patch now measures routing use: the five bad runs had "
+   "raised it by 5.7–5.9 points, clean runs by at most 1.9, so the gate allows 3. Replaying the three worst runs under the new "
+   "gate ended with 0 route violations.",
+   "<b>Round 5 held on a design the loop was never developed on.</b> All 10 of its scenarios were classified correctly, "
+   "including three look-alike traps and a wrong multicycle that hid a 33 ns failure. No run ended with route violations; where a "
+   "first signoff showed fixable pins, one ECO in the routed design took the design to the floor and the next check reproduced it.",
+   "<b>Remaining timing failures are all explained.</b> The loop's 4 hold failures are clock crossings explained by a missing "
+   "clock-group constraint. In three runs the loop leaves more setup endpoints failing than OpenROAD; each traces to a recorded "
+   "constraint finding and clears when a person approves the proposals or corrects the protected line."])
+
 # ================================================================= PART 7
 H1("Part 7 · What is not solved yet", "Honest limits")
 H2("Not solved")
-B(["<b>Design rules after detailed routing do not always converge.</b> Every signoff is a new route and brings a few new "
-   "nets over a limit (mostly small nets with weak drivers; about 60% of their extra capacitance is coupling to neighbours). "
-   "In a04 the count went 45, 7, then 14, and the run ended on 14 with one route violation. Closing this needs ECO inside the "
-   "routed design with incremental routing, which is not built.",
+B(["<b>Router noise.</b> Re-reading a stored route makes the router repair a few spacing violations, which can move a "
+   "clock wire by a fraction of a picosecond. The gates allow it within their small setup tolerance; it is not zero. The "
+   "routability gate predicts heavy congestion but not the occasional 1–9 route violations that come from route-to-route noise.",
    "<b>Delay cells inside synchronisers.</b> Hold fixes put delay cells between synchroniser stages. Function is unchanged, "
    "but settling time is reduced. The tool lists it; it does not judge it. A person must.",
    "<b>Conditional ECOs.</b> Where a protected line is suspected wrong, ECOs are gated with its endpoints set aside and "
    "listed as conditional. If the person decides the line was right after all, those ECOs need review.",
-   "<b>Marked side-effects.</b> A design-rule fix allowed on a constraint-bug path still speeds that path up. It is marked, "
-   "not prevented."])
+   "<b>Marked side-effects.</b> A design-rule fix allowed on a constraint-bug path still changes that path's timing. It is "
+   "marked, not prevented. In one held-out run such fixes slowed a path a pending proof shows to be multicycle; it passes only "
+   "if the proposal is approved.",
+   "<b>Audit gaps.</b> The audit checks the file and shell tools; one agent briefly ran a process check through a monitoring "
+   "tool the audit does not scan, and reported it itself."])
 H2("Not yet shown")
-B(["<b>Real designs and real constraint files.</b> Everything so far is synthetic faults on two small open designs.",
-   "<b>Unseen scenarios.</b> The loop was changed after seeing failures on these same 29 scenarios. Each agent saw its "
-   "scenario for the first time, but the developers did not.",
-   "<b>Repeats and breadth.</b> Round 3 re-ran 6 of 29 scenarios once each. One model and one procedure were tried.",
+B(["<b>Real designs and real constraint files.</b> Everything so far is synthetic faults on three small open designs.",
+   "<b>Truly independent test material.</b> The 21 held-out scenarios were kept from the developers until the code was final, "
+   "but they use the same twelve kinds of fault, and the third design was written by the project's own developer agent.",
+   "<b>Repeats of the held-out set and other models.</b> Each held-out scenario ran once; one model and one procedure were tried.",
    "<b>Industrial signoff conditions.</b> One corner each for setup and hold, no on-chip variation, no crosstalk-aware timing, "
    "no power grid. The margins (1.3, 40 ps, 1.25) are calibrated on the same two designs.",
    "<b>Run time.</b> A run now takes one to three hours, mostly detailed routes during signoff."])
 H2("What would make it credible on real designs")
 table([
     ["Doable without outside data", "Needs data from outside"],
-    ["Re-run all 29 scenarios on the current loop, with repeats", "Constraint files and timing reports from taped-out or in-flight blocks, "
+    ["Repeat the held-out runs; try other models", "Constraint files and timing reports from taped-out or in-flight blocks, "
      "with the history of what was wrong in them — the only real test of classification"],
-    ["New scenarios and a third design the loop was never tuned on", "A commercial library and signoff flow: multiple corners, on-chip "
+    ["Fault kinds written by someone outside the project", "A commercial library and signoff flow: multiple corners, on-chip "
      "variation, crosstalk"],
-    ["ECO inside the detailed-routed design", "Larger designs with real multi-clock structure, for scale"],
+    ["Close the audit gap; cut run time (a run takes 15 minutes to a few hours)", "Larger designs with real multi-clock structure, for scale"],
 ], [0.5, 0.5])
 callout("The one-sentence summary",
         "On a benchmark built to be hard in the right ways, an AI agent constrained by a tool that measures everything, proves "
-        "every constraint change and gates every design change has so far sorted timing failures into the right causes "
-        "without ever waiving a real one; whether that holds on real chips is the open question this proof of concept now "
+        "every constraint change and gates every design change has, in its last two rounds, sorted 136 of 136 seeded "
+        "faults into the right causes, including on 21 scenarios it had never seen, and has never waived a real one; whether that holds on real chips is the open question this proof of concept now "
         "needs to answer.", "info")
 
 # ================================================================= GLOSSARY

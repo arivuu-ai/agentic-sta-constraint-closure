@@ -67,7 +67,7 @@ tr.grp th{background:var(--bg);font-weight:600;font-size:.85rem;color:var(--ink)
 <body>
 <main>
 <header>
-  <p class="meta">Proof of concept · blind runs of 10 and 11 December 2026, updated 14 December · OpenSTA 3.2.0, OpenROAD, Yosys, Sky130 HD</p>
+  <p class="meta">Proof of concept · blind runs of 10 and 11 December 2026, updated 14 and 18 December · OpenSTA 3.2.0, OpenROAD, Yosys, Sky130 HD</p>
   <h1>Agentic STA triage: what the blind runs show</h1>
   <p class="lede">An agent loop around OpenSTA was given placed designs with seeded timing faults and asked to sort every failing path into one of three bins: the constraint is wrong, an ECO can fix it, or the RTL has to change. In {{RUNS}} blind runs, one per scenario, it classified {{CORRECT}} of {{SEEDED}} seeded faults correctly and waived no path it could not prove. After detailed routing and extraction its result has fewer design-rule violations than OpenROAD's own repair on {{BETTER}} of {{RUNS}} scenarios. In those runs setup and hold after routing were no better than the tool's, and hold fixes carried no margin. The loop was then changed and six scenarios run again; the section that follows reports that.</p>
 </header>
@@ -80,6 +80,8 @@ tr.grp th{background:var(--bg);font-weight:600;font-size:.85rem;color:var(--ink)
     <div class="tile"><b>{{BETTER}} of {{RUNS}}</b><span>scenarios where the loop leaves fewer violating pins than OpenROAD repair, with extracted parasitics</span></div>
   </div>
 </section>
+
+{{V9}}
 
 {{V7}}
 
