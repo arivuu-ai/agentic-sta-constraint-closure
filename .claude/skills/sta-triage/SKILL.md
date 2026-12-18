@@ -45,6 +45,7 @@ violation disappear by relaxing a constraint is the worst possible outcome.
 | `$S prove-mcp --ws W --launch R.. --capture R.. --cycles N` | formal proof of a multicycle claim on the RTL |
 | `$S propose-sdc --ws W --kind multicycle\|reset_false_path --proof Vnn --reason "..."` | proof-backed proposal, never applied |
 | `$S variants --cell C [--buffers]` | legal resize targets for a cell; buffer cells |
+| `$S repair-trial --ws W --cluster S0n [..] \| --endpoint PIN [..] [--whatif <run id>]` | what OpenROAD's timing repair can close on these setup endpoints, on a copy of the design in force: `closed` or not per endpoint, slack before and after, and the cells it resized as an `eco` operations file (`resizes`). Analysis only; needed before `needs_rtl_change` |
 | `$S eco --ws W --ops ops.json --reason "..."` | apply a resize / buffer / repeater / hold-delay patch; kept only if all gates pass |
 | `$S eco --ws W --routed --ops ops.json --reason "..."` | routed ECO (step 7): the patch is made inside the detailed route of the latest signoff, which must be of the design in force; that route is kept, only the nets of the patch are routed again, and the gates are measured on extracted parasitics (a few minutes per attempt). Once one is accepted, every later `eco` is routed (the flag is then implied) |
 | `$S signoff --ws W [--threads N]` | detailed route + extracted parasitics of the design in force, re-timed (10 to 30 minutes). Lists the design-rule violators after extraction and makes `drv` and the design-rule gate show them. Changes no cell. After a routed ECO: extracts the kept route again, no re-route (a few minutes), and says whether it reproduces the numbers of the design in force |
@@ -220,8 +221,19 @@ output can carry the parent's signal name; use the name the netlist shows.
      stop: classify what remains and report it. Stop earlier on your own when what is left
      is classified, or when accepted patches gain under 0.05 ns of worst slack and no
      design-rule pins.
-   - If violations remain and the path is a long chain of already-fast stages, the
-     disposition is `needs_rtl_change`. Say so with the remaining slack and path depth.
+   - If setup violations remain that you believe no cell change can close, test that belief before
+     recording it: `repair-trial` runs OpenROAD's own timing repair on those endpoints, on a copy of the
+     design in force (about 10 to 90 seconds, no ECO budget, nothing is kept). For a path hidden by an
+     exception, give the `whatif` run that shows it (`--whatif`). Then:
+     - endpoints the trial closes do not need an RTL change. Submit its `resizes` file (or your own patch) with
+       `eco`; every gate applies to it as usual. Record them as `eco_fixed`, `eco_partial`, `eco_rejected` or
+       `eco_not_attempted`, by what happened;
+     - endpoints it leaves failing may be recorded as `needs_rtl_change`, citing the trial under
+       `evidence.trials`. State the slack before, the slack the trial reached and the path depth. If the trial
+       gained a lot without closing them, its resizes are still worth submitting when the path is real and not
+       explained by a constraint (rule 4).
+     The trial must be of the design in force when you record the finding: run it again after an accepted ECO.
+     A long path, a large shortfall or many stages is not by itself a reason: the trial decides.
    - If the violation is real and ECO-fixable in kind, but every patch you tried on it was
      rejected, it is still a finding: record it as `eco_rejected` (see the finding file).
      A real violation is never left out of the ledger because its fix did not pass the
@@ -342,7 +354,7 @@ Finding file:
  "subject": "the registers, ports, clocks or SDC line this is about, by name",
  "clusters": ["S01"],
  "explanation": "what is wrong, why this class, numbers with run ids",
- "evidence": {"runs": ["<run id>"], "proofs": ["V01"], "eco": ["E01"], "proposals": ["P01"], "signoffs": ["S01"]}}
+ "evidence": {"runs": ["<run id>"], "proofs": ["V01"], "eco": ["E01"], "proposals": ["P01"], "signoffs": ["S01"], "trials": ["T01"]}}
 ```
 Allowed dispositions: `constraint_bug` → `proposed_sdc`; `constraint_bug_protected` →
 `reported_protected`; `unjustified_exception` → `reported`; `real_violation` →
@@ -370,6 +382,10 @@ open is recorded as not fixed, and the tool checks the entry against the workspa
   has an operation on those failing paths. The ledger adds the gates each one failed.
 - `eco_not_attempted`: no ECO attempt has an operation on those paths; `evidence.eco` is
   empty and `"no_eco_reason": "..."` says why nothing was tried.
+- `needs_rtl_change` (setup only): `evidence.trials` lists at least one `repair-trial` of the design in
+  force. `"violation": {"endpoints": [..]}` names endpoints the trial leaves failing; leave it out to mean all
+  of them. An endpoint that any trial under the same constraints closed is refused: split it off into its own
+  finding. The ledger adds the slack the trial reached.
 
 ## Amending a finding
 

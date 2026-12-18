@@ -2,7 +2,7 @@
 import json
 import time
 
-from . import cbpath, cluster, netlist as N, routed, run as R, view, ws as W
+from . import cbpath, cluster, netlist as N, routed, run as R, trial, view, ws as W
 from .paths import ROOT, rel
 
 CLASSES = {
@@ -179,8 +179,48 @@ def _fixed_violation(st: dict, f: dict, ev: dict) -> dict:
                           "after_extraction": {"signoff": s["id"], "run_id": rid, "failing": 0}}}
 
 
+def _needs_rtl_change(st: dict, f: dict, ev: dict) -> dict:
+    """The claim that no cell change closes these setup paths, checked against repair trials (trial.py) of the design in
+    force: only endpoints that every trial under the same constraints left failing may be named."""
+    cited = [t for t in st.get("trials", []) if t["id"] in ev["trials"]]
+    if not cited:
+        raise LedgerError("needs_rtl_change must cite a repair trial of the design in force under evidence.trials: run `repair-trial` on these "
+                          "endpoints (OpenROAD's own timing repair on a copy of the design). Only endpoints it leaves failing can be recorded as needing "
+                          "an RTL change. Setup only: a hold violation is closed by delay cells, never recorded as needs_rtl_change")
+    old = [t["id"] for t in cited if t["design_revision"] != st["current"]["seq"]]
+    if old:
+        raise LedgerError(f"trial(s) {old} are of an earlier design revision than the design in force ({st['current']['seq']}); run `repair-trial` again")
+    left, closed = {}, {}
+    for t in cited:
+        for e in t["endpoints"]:
+            if not e["closed"]:
+                left[e["endpoint"]] = min(left.get(e["endpoint"], e["slack_before_ns"]), e["slack_before_ns"])
+        for x in trial.same_view(st, t):   # cited or not: a trial that closed the endpoint counts
+            closed |= {e["endpoint"]: x["id"] for e in x["endpoints"] if e["closed"]}
+    v = f.get("violation") or {}
+    if v.get("check", "setup") != "setup":
+        raise LedgerError("needs_rtl_change is about setup paths; a hold violation is closed by delay cells")
+    names = list(v.get("endpoints") or [e for e in left if e not in closed])
+    hit = {e: closed[e] for e in names if e in closed}
+    if hit or not names:
+        e, t = next(iter((hit or closed).items()))
+        raise LedgerError(f"{len(hit or closed)} of these endpoints were closed by a repair trial without any RTL change (e.g. {e} in {t}): they do not need "
+                          "one. Submit the trial's resizes (or your own patch) with `eco`, and record these endpoints as eco_fixed, eco_partial, eco_rejected or "
+                          "eco_not_attempted. Name only the endpoints the trial leaves failing in violation.endpoints")
+    miss = [e for e in names if e not in left]
+    if miss:
+        raise LedgerError(f"violation.endpoints names {miss[:5]}, which the cited trial(s) {[t['id'] for t in cited]} did not try; run `repair-trial` on them")
+    after = [e["slack_after_ns"] for t in cited for e in t["endpoints"] if e["endpoint"] in names and not e["closed"]]
+    return {"violation": {"run": cited[-1]["pre_run_id"], "check": "setup", "corner": CORNER["setup"], "endpoints": names,
+                          "worst_slack_ns": min(left[e] for e in names),
+                          "repair_trials": {"ids": [t["id"] for t in cited], "design_revision": st["current"]["seq"],
+                                            "worst_slack_after_ns": min(after), "post_run_ids": [t["post_run_id"] for t in cited],
+                                            "note": "what OpenROAD's timing repair reached on these endpoints: evidence that cell changes do not "
+                                                    "close them, not a proof"}}}
+
+
 FIELDS = ("class", "disposition", "title", "subject", "clusters", "explanation", "evidence", "violation", "no_eco_reason")
-EVIDENCE = ("runs", "proofs", "eco", "proposals", "signoffs")
+EVIDENCE = ("runs", "proofs", "eco", "proposals", "signoffs", "trials")
 
 
 def _check(st: dict, f: dict) -> dict:
@@ -203,7 +243,7 @@ def _check(st: dict, f: dict) -> dict:
     ev = {k: list(evidence.get(k, [])) for k in EVIDENCE}
     known = {"runs": {r["run_id"] for r in st["runs"]}, "proofs": {p["id"] for p in st["proofs"]},
              "eco": {e["id"] for e in st["eco"]}, "proposals": {p["id"] for p in st["proposals"]},
-             "signoffs": {s["id"] for s in st.get("signoffs", [])}}
+             "signoffs": {s["id"] for s in st.get("signoffs", [])}, "trials": {t["id"] for t in st.get("trials", [])}}
     for k, ids in ev.items():
         bad = [i for i in ids if i not in known[k]]
         if bad and k == "runs" and any(str(i).startswith("signoff-") and "-calibrated-" not in str(i) for i in bad):
@@ -231,6 +271,8 @@ def _check(st: dict, f: dict) -> dict:
         rec |= _design_rule_fixed(st, disp)
     if cls == "real_violation" and disp == "eco_fixed":
         rec |= _fixed_violation(st, f, ev)
+    if disp == "needs_rtl_change":
+        rec |= _needs_rtl_change(st, f, ev)
     return rec
 
 
@@ -354,10 +396,17 @@ def report(ws, st: dict) -> dict:
                       "still_failing": len(set(v["endpoints"]) & set(_failing(st, st["current"]["run_id"], v["check"]))),
                       "rejected_eco": {r["id"]: r["failed_gates"] for r in f.get("rejected_eco", [])}}
                      for f in st["findings"] if f["disposition"] in OPEN] + [
-                     # Not fixable by ECO by the finding's own account: open until the RTL changes. No endpoint list is recorded for it.
-                     {"finding": f["id"], "disposition": f["disposition"], "check": None, "endpoints": None, "still_failing": None, "rejected_eco": {},
+                     # Open until the RTL changes. A finding recorded before repair trials existed has no endpoint list.
+                     {"finding": f["id"], "disposition": f["disposition"], "check": (v := f.get("violation") or {}).get("check"),
+                      "endpoints": len(v["endpoints"]) if v else None,
+                      "still_failing": len(set(v["endpoints"]) & set(_failing(st, st["current"]["run_id"], "setup"))) if v else None, "rejected_eco": {},
                       "subject": f["subject"], "clusters": f["clusters"], "cited_runs": f["evidence"]["runs"]}
+                     | ({"repair_trials": v["repair_trials"] | {"of_the_design_in_force": v["repair_trials"]["design_revision"] == st["current"]["seq"]}} if v else {})
                      for f in st["findings"] if f["class"] == "real_violation" and f["disposition"] == "needs_rtl_change"],
+                 "closed_by_a_repair_trial_but_still_failing": {
+                     "endpoints": trial.closable_open(st),
+                     "note": "setup endpoints that fail now although a repair trial closed them by cell changes alone (that repair passed no gate): "
+                             "open ECO work, not a need for an RTL change"},
                  "route_violations": route_open(st),
                  "proposals_awaiting_human": [p["id"] for p in st["proposals"] if p["status"] == "pending_human_approval"]},
     }

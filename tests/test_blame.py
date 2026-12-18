@@ -123,6 +123,18 @@ def test_design_rule_offenders_and_unlinked_failures(design):
     assert B.plan(g | {"something_improves": {"pass": False}}, offs, [SIDE, FAR[0]], nl) == ({}, False)
 
 
+def test_ops_are_named_also_when_no_retry_follows(design):
+    """A patch that fails a gate which is never retried, or that has one operation, still gets its operations named."""
+    d, nl = design
+    pre, post = _report(d, "pre"), _report(d, "post", slew=[("g1/A", -0.05)])
+    g = _gates(pre, post, nl)
+    for gates, ops in ((g | {"something_improves": {"pass": False}}, [SIDE, FAR[0]]), (g, [SIDE])):
+        offs = B.offenders(pre, post, gates, nl, nl)
+        assert B.plan(gates, offs, ops, nl) == ({}, False)
+        (why,) = B.explain(offs, ops)
+        assert why["unlinked"] == 0 and why["worst"][0]["ops_loading_it"] == ["resize g2 -> inv_4"] and "link" not in why["worst"][0]
+
+
 def test_inserted_cells_are_traced_back_to_the_net_they_split(design, tmp_path):
     d, nl0 = design
     f = tmp_path / "n1.v"

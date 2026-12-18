@@ -222,12 +222,12 @@ def plan(gates: dict, offs: dict, ops: list[dict], nl0: N.Netlist) -> tuple[dict
     links any op to the failure, or every op is linked to it), so the caller may try the patch in halves.
     The routability gate links no single operation (usage is a sum over the whole design): a patch that fails it is
     tried in halves, so that a part that keeps the usage within the limit can be kept."""
+    blame = attribute(offs, ops, nl0)   # always: `explain` reads the links, also when no retry follows
     failed = [k for k, v in gates.items() if not v["pass"]]
     if not failed or any(k not in SIDE_EFFECT_GATES + (ROUTE_GATE,) for k in failed) or len(ops) < 2:
         return {}, False
     if ROUTE_GATE in failed:
         return {}, True
-    blame = attribute(offs, ops, nl0)
     if len(blame) >= len(ops):
         return {}, True
     return blame, not blame

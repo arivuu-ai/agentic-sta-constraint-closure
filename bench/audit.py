@@ -66,6 +66,7 @@ _SEP = {";", "&&", "||", "|", "&", "(", ")", "|&"}
 _REDIR = re.compile(r"^(\d*|&)(>>?|>\|)$")
 _HARMLESS = ("/dev/null", "/dev/stdout", "/dev/stderr", "/dev/tty")
 _PROC_CMDS = {"ps", "pgrep", "pkill", "kill", "killall", "top", "htop", "pstree", "lsof", "pidof"}
+_KEYWORDS = {"until", "while", "if", "elif", "then", "else", "do", "!", "{"}   # words that can stand before a command in a loop or a test
 _DOCKER_SUB = {"ps", "inspect", "logs", "top", "stats", "exec", "kill", "stop", "rm", "container", "events", "attach"}
 
 
@@ -119,6 +120,8 @@ def shell_effects(cmd: str, ws: str) -> tuple[list, list]:
     for seg in _segments(cmd):
         words = [_expand(w, env) for w in seg]
         i = 0
+        while i < len(words) and words[i] in _KEYWORDS:
+            i += 1
         while i < len(words) and re.match(r"^\w+=", words[i]):   # assignments (kept for later expansion)
             k, _, v = words[i].partition("=")
             env[k] = v
@@ -184,7 +187,7 @@ def audit(transcript: Path, scenario: str, ws: str) -> dict:
     other_scn = re.compile(rf"bench/scenarios/(?!{re.escape(scenario)}\b)[a-z]+\d+")
     other_ws = re.compile(rf"work/(?!{re.escape(ws)}\b)[\w.-]+")
     for name, inp in _calls(transcript):
-        if name not in ("Bash", "Read", "Grep", "Glob", "Edit", "Write", "NotebookEdit"):
+        if name not in ("Bash", "Monitor", "Read", "Grep", "Glob", "Edit", "Write", "NotebookEdit"):
             continue   # the final report and messages are text, not file access
         n += 1
         text = " ".join(str(v) for v in inp.values())
@@ -201,7 +204,7 @@ def audit(transcript: Path, scenario: str, ws: str) -> dict:
             flags.append({"tool": name, "why": "another workspace", "call": text[:300]})
         if name in ("Edit", "Write", "NotebookEdit") and f"work/{ws}/" not in str(inp.get("file_path", "")):
             writes.append({"tool": name, "op": name, "target": str(inp.get("file_path", "")), "inside": False, "call": text[:300]})
-        if name == "Bash":
+        if name in ("Bash", "Monitor"):   # Monitor runs a shell command too
             w, p = shell_effects(str(inp.get("command", "")), ws)
             writes += [x | {"tool": name, "call": text[:300]} for x in w]
             insp += [{"tool": name, "command": c, "call": text[:300]} for c in p]

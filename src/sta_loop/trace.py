@@ -178,7 +178,12 @@ def _finding(f):
     names, opened, v = dict(GATES), "", f.get("violation")
     if v:   # a real violation recorded as not fixed: what the ledger checked, not what the agent wrote
         opened = (f"<p><span class='pill bad'>still open</span> {len(v['endpoints'])} {E(v['check'])} endpoint(s) failing in run {E(v['run'])}, "
-                  f"worst slack {v['worst_slack_ns']:.4f} ns; {v['still_failing']} still failing in run {E(v['current_run'])} when recorded.</p>")
+                  f"worst slack {v['worst_slack_ns']:.4f} ns"
+                  + (f"; {v['still_failing']} still failing in run {E(v['current_run'])} when recorded" if "current_run" in v else "") + ".</p>")
+        if v.get("repair_trials"):
+            rt = v["repair_trials"]
+            opened += (f"<p class='meta'>Repair trial {E(', '.join(rt['ids']))}: OpenROAD's timing repair leaves them failing, worst slack "
+                       f"{rt['worst_slack_after_ns']:.4f} ns.</p>")
         opened += "".join(f"<p class='meta'>ECO {E(r['id'])} rejected by: {E(', '.join(names.get(g, g) for g in r['failed_gates']))} "
                           f"({r['ops_on_these_paths']} operation(s) on these paths, run {E(r['gate_run_id'])})</p>" for r in f.get("rejected_eco", []))
         if f.get("no_eco_reason"):

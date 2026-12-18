@@ -25,7 +25,7 @@ explains as a constraint bug (`cbpath.py`), a hold routing margin (`run.HOLD_ROU
 the gates are measured on parasitics extracted from it; see "Routed ECO"), a routability gate on every global-route ECO
 (`routability.py`, gate 7 below), a `reroute` operation for routed ECOs, one lock per workspace (`ws.lock`), named tool
 containers that are killed when a run times out (`opensta.py`), and one ledger rule for `eco_fixed` read from the last
-signoff (see "Findings ledger").
+signoff (see "Findings ledger"), and a repair trial that tests every `needs_rtl_change` claim (`repair-trial`, `trial.py`; see "Repair trial").
 Not built: a persistent STA session (measured: it would save at most
 0.4 s per corner of a 1.1 s run; see `src/sta_loop/opensta.py`).
 Known limits (measured, see `docs/results/`): until a routed ECO is accepted the gates use global-route
@@ -265,6 +265,18 @@ k-induction on the RTL, with non-vacuity checks) for a multicycle, or
 `work/<ws>/proposed/` with a what-if run and wait for `sta-loop approve`,
 which is a human action.
 
+## Repair trial (`src/sta_loop/trial.py`, `designs/picorv32/trial.tcl`)
+`sta-loop repair-trial` runs OpenROAD's timing repair (upsize, buffer, clone, pin swap) on a copy of the design in force, limited to
+the named setup endpoints (every other endpoint is a false path inside that process only), and times the result in OpenSTA
+under the same constraints: those in force plus pending proposals, or those of a `--whatif` run for paths an exception hides.
+- It tests the claim "no cell change closes this path". Nothing it makes is kept; it passes no gate and costs no ECO budget.
+- The ledger accepts `needs_rtl_change` only with a cited trial of the design in force (`evidence.trials`), only for setup, and only for
+  endpoints that every trial of that design under the same constraints left failing. A trial that closed one counts whether cited or not.
+- A trial that leaves an endpoint failing is evidence, not a proof. The entry stores the slack the trial reached.
+- `resizes` (per trial) is an `eco` operations file with the cells the trial resized, without its buffers: submitted like any other patch.
+- `report` lists endpoints a trial closed that still fail (`open.closed_by_a_repair_trial_but_still_failing`).
+- The recipe (two rounds on global-route parasitics, 0.3 ns extra slack) was chosen by measurement: `docs/results/repair-trial.md`.
+
 ## Structural checks (`src/sta_loop/evidence.py`)
 `check-reset-sync` and `check-crossing` look through buffers and delay cells (single input, output = input: the cells
 gate 6 removes before it compares function), so a hold delay cell or a repeater that an accepted ECO put between two
@@ -310,10 +322,10 @@ shown to every agent, so it stays free of benchmark answers).
 
 ## Layout
 - `designs/` RTL, Liberty, `synth.ys.in`, `pnr.tcl`, `repair.tcl`, `eco.tcl`, `eco_ops.tcl` (the ECO operations),
-  `eco_routed.tcl` (routed ECO), `signoff.tcl`, `reextract.tcl`
+  `eco_routed.tcl` (routed ECO), `trial.tcl` (repair trial), `signoff.tcl`, `reextract.tcl`
 - `src/sta_loop/` `opensta.py` (tool launch), `synth.py`, `phys.py`, `run.py`
   (STA + parser), `netlist.py` (structure), `ws.py` (workspace),
-  `cluster.py`, `evidence.py`, `pathview.py` (path under a recorded run), `formal.py`, `sdc.py`, `eco.py`, `view.py` (gate views), `cbpath.py` (operations on constraint-bug paths), `blame.py`
+  `cluster.py`, `evidence.py`, `pathview.py` (path under a recorded run), `trial.py` (repair trial), `formal.py`, `sdc.py`, `eco.py`, `view.py` (gate views), `cbpath.py` (operations on constraint-bug paths), `blame.py`
   (rejection account, retry plan, budget), `signoff.py` (signoff step, per-net guard factors), `routed.py` (routed ECO mode), `ledger.py`,
   `cli.py`
 - `.claude/skills/sta-triage/SKILL.md` the agent procedure
@@ -330,7 +342,7 @@ shown to every agent, so it stays free of benchmark answers).
 - `.venv/bin/sta-loop init --scenario bench/scenarios/s03 --ws s03` then the
   commands listed in the skill (`clusters`, `path`, `drv`, `sdc`, `whatif`,
   `net`, `check-reset-sync`, `check-crossing`, `prove-mcp`, `propose-sdc`, `eco`,
-  `signoff`, `finding`, `report`)
+  `repair-trial`, `signoff`, `finding`, `report`)
 - `.venv/bin/sta-loop trace --ws s03` writes `work/s03/trace.html`: steps, proofs, gate verdicts and findings in order (for people; the agent does not need it)
 - `.venv/bin/sta-loop score --ws s03`
 - `.venv/bin/python -m bench.signoff_classes` (after `signoff` of the workspaces and of the baselines)

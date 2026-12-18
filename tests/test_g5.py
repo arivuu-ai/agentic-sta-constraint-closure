@@ -298,7 +298,7 @@ def test_amend_keeps_history_and_runs_every_ledger_check_again(tmp_path):
     st["current"]["run_id"] = "r1"
     refused({"disposition": "eco_rejected", "evidence": {"eco": ["E01"]}, "violation": {"run": "r0", "check": "hold"}})
     # a finding recorded before amendments existed (no revision field) is amended the same way
-    st["findings"][0] = {k: v for k, v in first.items() if k != "revision"} | {"disposition": "needs_rtl_change"}
+    st["findings"][0] = {k: v for k, v in first.items() if k != "revision"} | {"disposition": "eco_partial", "evidence": first["evidence"] | {"eco": ["E02"]}}
     d = ledger.amend(tmp_path, st, "F01", {"subject": "a_reg/D"}, "name the pin")
     assert d["revision"] == 2 and d["history"][0]["revision"] == 1
 

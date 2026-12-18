@@ -58,6 +58,7 @@ def cmd_status(a):
          "sdc": st["sdc"], "timing": W.headline(st),
          "eco": [{"id": e["id"], "accepted": e["accepted"]} for e in st["eco"]], "eco_budget": blame.budget(st["eco"]),
          "proofs": [{"id": p["id"], "kind": p["kind"], "verdict": p["verdict"]} for p in st["proofs"]],
+         "repair_trials": [{k: t[k] for k in ("id", "design_revision", "closed", "still_failing", "worst_slack_ns", "post_run_id")} for t in st.get("trials", [])],
          "proposals": [{"id": p["id"], "status": p["status"]} for p in st["proposals"]],
          "findings": [{"id": f["id"], "class": f["class"], "disposition": f["disposition"], "title": f["title"], "clusters": f.get("clusters", []),
                        "cited_runs": f["evidence"]["runs"], "revision": ledger.revision(f)}
@@ -257,6 +258,12 @@ def cmd_signoff(a):
     out(signoff.public(signoff.run(a.ws, W.load(a.ws), a.threads, a.from_existing), a.top))
 
 
+def cmd_repair_trial(a):
+    """What OpenROAD's timing repair can close on the named setup endpoints, on a copy of the design in force (trial.py)."""
+    from . import trial
+    out(trial.run(a.ws, W.load(a.ws), a.cluster, a.endpoint, a.whatif))
+
+
 def cmd_finding(a):
     f = json.loads(Path(a.json).read_text())
     if a.amend:
@@ -370,6 +377,11 @@ def main(argv=None):
     v = add("variants", cmd_variants, "drive-strength variants of a library cell (valid resize targets)", ws=False)
     v.add_argument("--cell", required=True)
     v.add_argument("--buffers", action="store_true", help="also list plain buffer cells")
+    t = add("repair-trial", cmd_repair_trial, "run OpenROAD's timing repair on named setup endpoints, on a copy of the design in force, and show "
+            "which it closes (analysis only; needed before needs_rtl_change)")
+    t.add_argument("--cluster", nargs="+", default=[], metavar="ID", help="setup clusters (S01 ..) of the current run, or of the --whatif run")
+    t.add_argument("--endpoint", nargs="+", default=[], metavar="PIN", help="endpoints by name, e.g. some_reg/D")
+    t.add_argument("--whatif", metavar="RUN", help="run id of a `whatif` run on the design in force: use its constraints (for paths an exception in force hides)")
     f = add("finding", cmd_finding, "record a classified finding with cited evidence")
     f.add_argument("--json", required=True, help="JSON file with class, disposition, title, subject, clusters, explanation, evidence; "
                    "with --amend: only the fields to change")
