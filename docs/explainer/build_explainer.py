@@ -810,7 +810,7 @@ table([
     ["False waivers", "0", "0"],
     ["Fault-free scenarios kept clean", "6 of 6", "3 of 3"],
     ["Same classification in both runs of a scenario", "29 of 29", "one run each"],
-    ["Forbidden reads in audited tool calls", "0 in 2,289", "0 in 754"],
+    ["Forbidden reads in audited tool calls", "0 in 2,397", "0 in 780"],
     ["ECO attempts accepted", "382 of 385", "131 of 134"],
     ["Fewer violating pins than OpenROAD after routing", "56 of 56 routed runs", "12 of 21; equal on 9 (all on the small third design)"],
     ["Reached the floor (only pins no ECO can change)", "40 of 56", "21 of 21"],
@@ -830,8 +830,10 @@ B(["<b>Round 4 found a gap the gates did not cover.</b> In the worst runs the ag
    "clock-group constraint. In three runs (p01, b02, b04) the loop leaves more setup endpoints failing "
    "than OpenROAD on paths a constraint finding explains; they clear when a person acts on the finding.",
    "<b>In two runs OpenROAD repaired real paths better.</b> In c01 and c07 the loop stopped with 3 and 4 endpoints of the filter's "
-   "adder failing, the worst by 1.0 and 1.8 ns, and called the rest an RTL change. OpenROAD left 1 endpoint failing by 0.13 ns in "
-   "each. The violations were correctly called real, but 'not closable by ECO' was too pessimistic."])
+   "adder failing, the worst by 1.0 and 1.8 ns; in c07 it called them an RTL change. OpenROAD left 1 endpoint failing by 0.13 ns in "
+   "each. The violations were correctly called real, but 'not closable by ECO' was too pessimistic. This is now fixed: before the loop may "
+   "say a path needs an RTL change, the tool runs OpenROAD's repair on just those endpoints, and any it can close are refused. Run "
+   "again by fresh agents, both adders close completely after full routing. The two cases were no longer unseen by then."])
 
 # ================================================================= PART 7
 H1("Part 7 · What is not solved yet", "Honest limits")
@@ -846,10 +848,11 @@ B(["<b>Router noise.</b> Re-reading a stored route makes the router repair a few
    "<b>Marked side-effects.</b> A design-rule fix allowed on a constraint-bug path still changes that path's timing. It is "
    "marked, not prevented. In one held-out run such fixes slowed a path a pending proof shows to be multicycle; it passes only "
    "if the proposal is approved.",
-   "<b>Giving up too early on real paths.</b> The loop can report that a path needs an RTL change while stronger sizing would "
-   "still have closed most of it. Nothing checks that claim today; running OpenROAD's repair on just those paths would.",
-   "<b>Audit gaps.</b> The audit checks the file and shell tools; one agent briefly ran a process check through a monitoring "
-   "tool the audit does not scan, and reported it itself."])
+   "<b>'Needs an RTL change' is tested, not proven.</b> The claim is accepted only for endpoints OpenROAD's repair also fails to "
+   "close. Another tool or more effort might still close one. Checked on earlier runs, 14 of 24 such claims had named "
+   "some endpoints that cell changes can close; those runs were not repeated, except c07.",
+   "<b>Audit limits.</b> The audit checks what each tool call names. A file opened indirectly, by a script the agent runs, would "
+   "not be seen."])
 H2("Not yet shown")
 B(["<b>Real designs and real constraint files.</b> Everything so far is synthetic faults on three small open designs.",
    "<b>Truly independent test material.</b> The 21 held-out scenarios were kept from the developers until the code was final, "
@@ -865,7 +868,7 @@ table([
      "with the history of what was wrong in them — the only real test of classification"],
     ["Fault kinds written by someone outside the project", "A commercial library and signoff flow: multiple corners, on-chip "
      "variation, crosstalk"],
-    ["Close the audit gap; cut run time (a run takes 15 minutes to a few hours)", "Larger designs with real multi-clock structure, for scale"],
+    ["Cut run time (a run takes 15 minutes to a few hours)", "Larger designs with real multi-clock structure, for scale"],
 ], [0.5, 0.5])
 callout("The one-sentence summary",
         "On a benchmark built to be hard in the right ways, an AI agent constrained by a tool that measures everything, proves "

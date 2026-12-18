@@ -67,6 +67,26 @@ workspaces were not touched). All four were accepted through every gate. The tri
 c01 was first refused by the hold gate and accepted on the built-in retry with every other cell held in place. The other
 failing endpoints of c01 and c07 (the deep paths of the same workspaces) are unchanged. No signoff was run after these ECOs.
 
+## Blind re-runs of c01 and c07
+
+Fresh agents, commit f2c6758, one run each. Both cases were known by then: the recipe was chosen with them in the table.
+Numbers are after detailed route and extraction, constraints in force as seeded.
+
+| | c01 before (v9) | c01 now (v10) | OpenROAD | c07 before (v9) | c07 now (v10) | OpenROAD |
+|---|---|---|---|---|---|---|
+| Adder endpoints failing | 3 | **0** | 1 | 4 | **0** | 1 |
+| Worst adder slack (ns) | -1.037 | met | -0.126 | -1.807 | met | -0.127 |
+| All setup endpoints failing | 21 | 18 | 19 | 20 | 16 | 17 |
+| Worst setup slack, the 33 ns path (ns) | -35.52 | -31.31 | -29.94 | -35.59 | -31.59 | -29.84 |
+| ECO attempts / budget points | 13 / 14 | 8 / 9 | | 8 / 8 | 7 / 8 | |
+| Design-rule pins, route violations | | 2, 0 | 2, 0 | | 1, 0 | 2, 0 |
+
+- All 5 seeded faults were classified correctly, with no false waiver and no forbidden read in 40 audited tool calls. (The audit
+  lists one shell write in c07 as unresolved; its variable is set to the run's own workspace.)
+- Both agents ran the trial first, submitted its resizes, and recorded `needs_rtl_change` only for the 16 endpoints the trial left
+  failing by about 30 ns.
+- OpenROAD's full repair still gets 1.4 to 1.8 ns more on that deep path, which neither closes.
+
 ## What a trial does not show
 
 - An endpoint it leaves failing is evidence, not a proof: another tool or more effort might close it.

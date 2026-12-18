@@ -100,9 +100,10 @@ as still open; that was a gap in the tool, since fixed. It has never called a re
 **Is it better than OpenROAD's repair?** They do different jobs. Repair trusts the constraints and fixes what it is shown.
 On the larger designs the loop ends with far fewer electrical violations (2 or 3 pins against 128 to 378). On this small
 block the two are equal. On raw speed-up OpenROAD can be stronger: in two of the 21 cases it repaired a real adder path almost
-completely (0.13 ns short) where our agent stopped at 1.0 and 1.8 ns and asked for a design change. In three more it leaves
-fewer setup failures, on paths whose constraints are wrong. The natural next step is to use both: our loop decides what is real,
-then OpenROAD repairs only that.
+completely (0.13 ns short) where our agent stopped at 1.0 and 1.8 ns. We fixed that: before the agent may say "needs a design change", the tool now runs
+OpenROAD's repair on just those paths and refuses the claim for any it can close. Re-run, both adders close completely. We knew
+those two cases by then, so it shows the fix works, not that it generalises. In three more cases OpenROAD leaves fewer setup
+failures, on paths whose constraints are wrong.
 
 **What went wrong along the way?** In the 58 repeat runs, 12 ended with wiring violations, 185 in the worst case, because the
 agent added too many buffers at once and nothing checked for it. That is why there is now a seventh check. None since, in 21 runs.

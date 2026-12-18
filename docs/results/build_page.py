@@ -365,11 +365,14 @@ def v9_section():
         "<li><b>In five runs the loop leaves more setup endpoints failing than OpenROAD's repair (c01, c07, p01, b02, b04).</b> In p01, b02 and b04 "
         "the extra ones are on paths a recorded constraint finding explains; they clear when a person approves the proposals or corrects the constraint. "
         "In c01 and c07 they are not: they are real paths in the filter's adder, where the loop stopped with 3 and 4 endpoints failing, the worst by "
-        "1.0 and 1.8 ns, and called the rest an RTL change. OpenROAD's repair left 1 endpoint failing by 0.13 ns in each. So 'needs an RTL change' "
-        "can be too pessimistic: a stronger set of fixes existed.</li>",
+        "1.0 and 1.8 ns. In c07 it called them an RTL change. OpenROAD's repair left 1 endpoint failing by 0.13 ns in each. So 'needs an RTL change' "
+        "could be too pessimistic. <b>Fixed on 18 December:</b> before the loop may say so, the tool runs OpenROAD's repair on just those endpoints, "
+        "and any it can close are refused. Fresh agents then re-ran both cases: no adder endpoint fails after full routing, and setup failures are "
+        "18 and 16 against OpenROAD's 19 and 17. Both cases were known by then, so this shows the fix works, not that it generalises.</li>",
         "<li>Held out from tuning is not independent: the faults are synthetic and of the same kinds, the third design was written by the project's "
         "own developer agent, all three designs are small and open, and each held-out scenario was run once.</li>",
-        "<li>One agent briefly ran a process check through a tool the audit does not scan; it reported this itself. The audit gap is open.</li></ul></section>"])
+        "<li>One agent briefly ran a process check through a tool the audit did not scan; it reported this itself. The audit now covers that tool, and "
+        "process checks inside shell loops, which it had also missed. Re-audited, all 79 runs still show 0 forbidden reads.</li></ul></section>"])
 
 
 o_seeded, o_correct = tot(old, lambda r: r["seeded"]), tot(old, lambda r: r["correct"])
