@@ -338,7 +338,8 @@ shown to every agent, so it stays free of benchmark answers).
 
 ## Commands
 - `.venv/bin/pytest -q`
-- `.venv/bin/sta-loop bench --scenarios 10 --seed 1` (`--design aes|chanfilt`, `--prefix t`)
+- `.venv/bin/sta-loop bench --scenarios 10 --seed 1` (`--design aes|chanfilt`, `--prefix t`; for a held-out
+  set also `--new-only` and `--util N`: a new seed alone can recreate a known scenario exactly)
 - `.venv/bin/sta-loop init --scenario bench/scenarios/s03 --ws s03` then the
   commands listed in the skill (`clusters`, `path`, `drv`, `sdc`, `whatif`,
   `net`, `check-reset-sync`, `check-crossing`, `prove-mcp`, `propose-sdc`, `eco`,

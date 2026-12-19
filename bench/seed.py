@@ -161,7 +161,7 @@ def weak_driver_targets(trim: int, rng: random.Random) -> list[str]:
     return sorted(rng.sample(chain, rng.randint(8, 14)))
 
 
-def pick_faults(n: int, rng: random.Random) -> list[list[str]]:
+def pick_faults(n: int, rng: random.Random, used=()) -> list[list[str]]:
     """n distinct fault sets; every fault is the primary of at least one scenario when n >= len(FAULTS)."""
     names = list(FAULTS)
     plans, queue = [], []
@@ -177,7 +177,7 @@ def pick_faults(n: int, rng: random.Random) -> list[list[str]]:
         for f in extras[: rng.randint(0, 2)]:
             if f not in chosen and not any(f in g and any(c in g for c in chosen) for g in EXCLUSIVE):
                 chosen.append(f)
-        if sorted(chosen) not in plans:
+        if sorted(chosen) not in plans and sorted(chosen) not in used:
             plans.append(sorted(chosen))
     raise SystemExit(f"could not build {n} distinct scenarios")
 
@@ -273,6 +273,28 @@ def validate_golden() -> dict:
     return out
 
 
+# Set by `sta-loop bench --new-only`. A scenario is fixed by its fault set (and, for weak drivers, the cells drawn), the
+# netlist and the placement: another seed alone can make an exact copy of a scenario of another family (measured: 4 of
+# the 21 held-out scenarios of 18 December were copies of known ones).
+NEW_ONLY = False
+
+
+def used_sets(prefix: str, names) -> list[list[str]]:
+    """Fault sets the other families of the same design already use (none unless NEW_ONLY)."""
+    if not NEW_ONLY:
+        return []
+    sets = [sorted(f["id"] for f in json.loads(p.read_text())["faults"]) for p in KEYS.glob("*.json") if not re.fullmatch(prefix + r"\d\d", p.stem)]
+    return [s for s in sets if s and set(s) <= set(names)]
+
+
+def copies(prefix: str) -> dict:
+    """Scenarios of this family whose netlist and constraints equal those of a scenario of another family."""
+    h = lambda d: tuple(R.sha256(d / f) for f in ("netlist.v", "constraints.sdc"))
+    mine = {d.name: h(d) for d in sorted(SCEN.iterdir()) if re.fullmatch(prefix + r"\d\d", d.name)}
+    rest = {d.name: h(d) for d in sorted(SCEN.iterdir()) if d.name not in mine and (d / "netlist.v").exists()}
+    return {s: [o for o, y in rest.items() if y == x] for s, x in mine.items() if x in rest.values()}
+
+
 def clear(prefix: str):
     """Remove one scenario family (its directories, keys and baselines); other families are kept."""
     for d in (SCEN, KEYS, BASE):
@@ -287,7 +309,7 @@ def main_generate(n: int, seed: int, prefix: str = "s"):
     clear(prefix)
     golden = validate_golden()
     print(json.dumps({"golden": golden}))
-    plans = [[]] + pick_faults(n - 1, rng)
+    plans = [[]] + pick_faults(n - 1, rng, used_sets(prefix, FAULTS))
     summary = []
     for i, faults in enumerate(plans):
         key = build_scenario(i, faults, rng, prefix)

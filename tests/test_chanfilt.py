@@ -1,5 +1,6 @@
 """Third design (chan_top) wiring: constraints rendering, fault catalogue, scorer tables, CLI dispatch, and (with the
 tools) the structures the fault catalogue relies on."""
+import json
 import random
 import re
 import shutil
@@ -136,3 +137,25 @@ def test_golden_has_a_reset_synchronizer_and_two_flop_crossings():
     assert r["verdict"] == "CONFIRMED" and len(r["chain"]) == 2, r
     x = E.crossing_synchronizers(nl, ["ev_s[0]_reg/D", "req_s[0]_reg/D"])
     assert x["verdict"] == "CONFIRMED", x
+
+
+def test_a_held_out_set_skips_used_fault_sets_and_finds_copies(tmp_path, monkeypatch):
+    """Another seed alone can recreate a known scenario exactly; --new-only must prevent it."""
+    from bench import seed as S
+    for name in ("SCEN", "KEYS"):
+        monkeypatch.setattr(S, name, tmp_path / name.lower())
+        (tmp_path / name.lower()).mkdir()
+    known = C.pick_faults(4, random.Random(5))
+    for i, p in enumerate(known):
+        (S.KEYS / f"c{i:02d}.json").write_text(json.dumps({"faults": [{"id": f} for f in p]}))
+    (S.KEYS / "a00.json").write_text(json.dumps({"faults": [{"id": "aes_missing_multicycle"}]}))   # another design: not counted
+    assert S.used_sets("f", C.FAULTS) == []                          # off by default
+    monkeypatch.setattr(S, "NEW_ONLY", True)
+    used = S.used_sets("f", C.FAULTS)
+    assert sorted(used) == sorted(known) and S.used_sets("c", C.FAULTS) == []
+    assert not [p for p in C.pick_faults(4, random.Random(5), used) if p in known]
+    for sid, text in (("c00", "x"), ("f00", "x"), ("f01", "y")):
+        (S.SCEN / sid).mkdir()
+        for f in ("netlist.v", "constraints.sdc"):
+            (S.SCEN / sid / f).write_text(text)
+    assert S.copies("f") == {"f00": ["c00"]}

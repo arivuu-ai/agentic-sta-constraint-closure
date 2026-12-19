@@ -210,7 +210,7 @@ def weak_driver_targets(mode: int, rng: random.Random) -> list[str]:
     return sorted(rng.sample(chain, rng.randint(WEAK_MIN, WEAK_MAX)))
 
 
-def pick_faults(n: int, rng: random.Random) -> list[list[str]]:
+def pick_faults(n: int, rng: random.Random, used=()) -> list[list[str]]:
     names, plans, queue = list(FAULTS), [], []
     for _ in range(1000):
         if len(plans) == n:
@@ -224,7 +224,7 @@ def pick_faults(n: int, rng: random.Random) -> list[list[str]]:
         for f in extras[: rng.randint(0, 2)]:
             if f not in chosen and not any(f in g and any(c in g for c in chosen) for g in EXCLUSIVE):
                 chosen.append(f)
-        if sorted(chosen) not in plans:
+        if sorted(chosen) not in plans and sorted(chosen) not in used:
             plans.append(sorted(chosen))
     raise SystemExit(f"could not build {n} distinct scenarios")
 
@@ -282,7 +282,7 @@ def main_generate(n: int, seed: int, prefix: str = PREFIX):
     golden = validate_golden()
     print(json.dumps({"golden": golden}))
     summary = []
-    for i, faults in enumerate([[]] + pick_faults(n - 1, rng)):
+    for i, faults in enumerate([[]] + pick_faults(n - 1, rng, S.used_sets(prefix, FAULTS))):
         sid = f"{prefix}{i:02d}"
         key = build_scenario(sid, faults, rng)
         d = S.SCEN / sid

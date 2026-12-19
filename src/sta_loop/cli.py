@@ -27,6 +27,9 @@ def cmd_run(a):
 
 def cmd_bench(a):
     sys.path.insert(0, str(ROOT))
+    from bench import seed
+    from . import phys
+    seed.NEW_ONLY, phys.UTIL = a.new_only, a.util or phys.UTIL
     if a.design == "aes":
         from bench import seed_aes
         seed_aes.main_generate(a.scenarios, a.seed, a.prefix or "a")
@@ -34,8 +37,11 @@ def cmd_bench(a):
         from bench import seed_chanfilt
         seed_chanfilt.main_generate(a.scenarios, a.seed, a.prefix or seed_chanfilt.PREFIX)
     else:
-        from bench import seed
         seed.main_generate(a.scenarios, a.seed, a.prefix or "s")
+    prefix = a.prefix or {"aes": "a", "chanfilt": "c"}.get(a.design, "s")
+    dup = seed.copies(prefix) if a.new_only else {}
+    if dup:
+        raise SystemExit(f"COPIES of scenarios of other families (not a held-out set): {dup}")
 
 
 def cmd_score(a):
@@ -309,6 +315,9 @@ def main(argv=None):
     b.add_argument("--seed", type=int, default=1)
     b.add_argument("--design", choices=["picorv32", "aes", "chanfilt"], default="picorv32")
     b.add_argument("--prefix", help="scenario name prefix (default s for picorv32, a for aes, c for chanfilt); one family per prefix")
+    b.add_argument("--new-only", action="store_true", help="held-out set: skip fault sets other families of the design use, and fail if a "
+                   "scenario is an exact copy of another family's")
+    b.add_argument("--util", type=int, help="core utilization of the placement in percent (default 40): another value gives a new layout")
     add("score", cmd_score, "grade a finished workspace against the answer key (not for the agent under test)")
 
     i = add("init", cmd_init, "create a workspace for a scenario and run baseline STA", ws=False)
