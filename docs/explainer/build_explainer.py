@@ -395,7 +395,8 @@ callout("What this project builds",
 callout("Where it stands",
         ["On 29 benchmark scenarios with seeded faults, each run blind twice, the agent classified 102 of 102 faults correctly "
          "with no false waivers, and the two runs of every scenario agreed. On 21 further scenarios held back until the code was "
-         "final, including a third design the loop had never seen, it classified 34 of 34 correctly, again with no false waivers. "
+         "final, including a third design the loop had never seen, it classified 34 of 34 correctly, again with no false waivers "
+         "(4 of the 21 later proved to be copies of known scenarios; on the 17 new ones it was 31 of 31). "
          "After detailed routing those 21 runs had fewer design-rule violations than OpenROAD's own repair or the same, "
          "fewer hold failures, and no route violations.",
          "Not yet shown: results on real industrial designs and real constraint files. The faults are synthetic, the designs small "
@@ -798,12 +799,13 @@ B(["Hold now survives routing in all four scenarios where it had failed. The one
    "delay; design-rule fixes on those paths speed them up as a side effect, and how many then pass depends on which fixes "
    "were chosen. The tool marks every such operation (40 in these runs, 0 unjustified)."])
 
-H2("Rounds 4 and 5: every scenario twice, then 21 scenarios nobody had seen")
+H2("Rounds 4 and 5: every scenario twice, then 21 held-out scenarios")
 P("Round 4 ran all 29 scenarios blind twice each (58 runs) on the loop of round 3 plus small fixes, to measure consistency. "
   "Its problems were then fixed: ECO in the routed design, the routability gate, and several tool fixes. Round 5 ran 21 new "
   "scenarios, generated and held back from everyone until the code was final: 10 on a third design written for the test (a "
   "receive channel with an 8-tap filter, a statistics block and a second clock), 6 on the processor and 5 on the AES core with "
-  "new random seeds. They carry 34 faults, 8 of them traps.")
+  "new random seeds. They carry 34 faults, 8 of them traps. Checked on 19 December, 4 of them (b00, b03, p00, p03) are exact copies of known "
+  "scenarios, because a new seed can recreate an old one; 17 are new, with 31 faults, all classified correctly. The generator now refuses copies.")
 table([
     ["", "Round 4 · 17 Dec · 58 runs", "Round 5 · 18 Dec · 21 held-out runs"],
     ["Seeded faults correct", "102 of 102", "34 of 34"],
@@ -834,6 +836,17 @@ B(["<b>Round 4 found a gap the gates did not cover.</b> In the worst runs the ag
    "each. The violations were correctly called real, but 'not closable by ECO' was too pessimistic. This is now fixed: before the loop may "
    "say a path needs an RTL change, the tool runs OpenROAD's repair on just those endpoints, and any it can close are refused. Run "
    "again by fresh agents, both adders close completely after full routing. The two cases were no longer unseen by then."])
+H2("Round 6: 14 new scenarios, checked to be new")
+P("On 19–21 December, 14 more scenarios were run blind once each: 5 on the processor, 4 on the AES core, 5 on the filter channel. Each faulty one "
+  "uses a fault combination its design had not had before, all have a new physical layout, and none shares a netlist with an earlier scenario.")
+B(["<b>20 of 20 faults classified correctly, no false waivers, 0 forbidden reads in 313 audited tool calls.</b>",
+   "<b>Against OpenROAD's repair after full routing:</b> fewer violating pins in 12 runs and equal in 2; no route violations against 1; 2 hold "
+   "failures against 22. The 2 are clock crossings a missing constraint explains.",
+   "<b>2 of 3 fault-free scenarios kept clean by the strict rule.</b> In the third the agent reported a setup failure that is real: the "
+   "untouched design misses by 0.09 ns once fully routed, which the benchmark had not checked.",
+   "<b>'Needs an RTL change' was claimed for 25 endpoints in four runs.</b> No repair trial of those runs closed any of them.",
+   "<b>OpenROAD still does better on some real paths.</b> In q04 both leave 3 endpoints failing, the loop's worst by 1.39 ns and OpenROAD's by 1.00 ns. "
+   "Part of the reason is known: the loop cannot yet buffer off a net's less urgent loads."])
 
 # ================================================================= PART 7
 H1("Part 7 · What is not solved yet", "Honest limits")
@@ -848,6 +861,8 @@ B(["<b>Router noise.</b> Re-reading a stored route makes the router repair a few
    "<b>Marked side-effects.</b> A design-rule fix allowed on a constraint-bug path still changes that path's timing. It is "
    "marked, not prevented. In one held-out run such fixes slowed a path a pending proof shows to be multicycle; it passes only "
    "if the proposal is approved.",
+   "<b>'Fixed' is not really tested for a path a wrong exception hides.</b> The tool tests it under the constraints that hide it, so "
+   "the test passes by itself. One recorded claim depended on it; re-checked without the exception, it is true.",
    "<b>'Needs an RTL change' is tested, not proven.</b> The claim is accepted only for endpoints OpenROAD's repair also fails to "
    "close. Another tool or more effort might still close one. Checked on earlier runs, 14 of 24 such claims had named "
    "some endpoints that cell changes can close; those runs were not repeated, except c07.",
@@ -855,7 +870,8 @@ B(["<b>Router noise.</b> Re-reading a stored route makes the router repair a few
    "not be seen."])
 H2("Not yet shown")
 B(["<b>Real designs and real constraint files.</b> Everything so far is synthetic faults on three small open designs.",
-   "<b>Truly independent test material.</b> The 21 held-out scenarios were kept from the developers until the code was final, "
+   "<b>Truly independent test material.</b> Of the 21 held-out scenarios, 4 turned out to be exact copies of known ones; on the 17 "
+   "new ones the loop got 31 of 31 faults right. They were kept from the developers until the code was final, "
    "but they use the same twelve kinds of fault, and the third design was written by the project's own developer agent.",
    "<b>Repeats of the held-out set and other models.</b> Each held-out scenario ran once; one model and one procedure were tried.",
    "<b>Industrial signoff conditions.</b> One corner each for setup and hold, no on-chip variation, no crosstalk-aware timing, "
@@ -872,8 +888,8 @@ table([
 ], [0.5, 0.5])
 callout("The one-sentence summary",
         "On a benchmark built to be hard in the right ways, an AI agent constrained by a tool that measures everything, proves "
-        "every constraint change and gates every design change has, in its last two rounds, sorted 136 of 136 seeded "
-        "faults into the right causes, including on 21 scenarios it had never seen, and has never waived a real one; whether that holds on real chips is the open question this proof of concept now "
+        "every constraint change and gates every design change has, in two rounds, sorted 136 of 136 seeded "
+        "faults into the right causes, then 20 of 20 on 14 scenarios checked to be new, and has never waived a real one; whether that holds on real chips is the open question this proof of concept now "
         "needs to answer.", "info")
 
 # ================================================================= GLOSSARY

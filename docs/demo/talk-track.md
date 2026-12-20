@@ -67,16 +67,19 @@ Switch to the trace page and scroll once, top to bottom: every step, proof and g
 
 ## Results (2 min)
 
-> That block was one of 21 test cases nobody had seen, neither the agent nor the people building it, until the code was
-> frozen. They carry 34 planted faults, 8 of them traps like this one.
+> That block was one of 21 test cases held back until the code was frozen. They carry 34 planted faults, 8 of them traps like
+> this one. Four of the 21 turned out to be copies of cases we already knew. On the 17 new ones it was 31 of 31.
 
-| | 21 unseen cases |
+| | 21 held-back cases |
 |---|---|
 | Faults classified correctly | 34 of 34 |
 | Real failures waved through | 0 |
 | Clean designs wrongly flagged | 0 of 3 |
 | Designs left with wiring violations | 0 (OpenROAD's repair: 1) |
 | Hold failures after routing, all cases | 4, all from a missing clock constraint (OpenROAD's repair: 21) |
+
+> Because of those four copies we made 14 more cases and checked that none repeats an old one: 20 of 20 faults, nothing waved
+> through, 2 hold failures after routing against 22 for OpenROAD's repair.
 
 > On the 29 cases we developed on, we ran everything twice: 102 of 102, and both runs agreed every time.
 
@@ -106,12 +109,12 @@ those two cases by then, so it shows the fix works, not that it generalises. In 
 failures, on paths whose constraints are wrong.
 
 **What went wrong along the way?** In the 58 repeat runs, 12 ended with wiring violations, 185 in the worst case, because the
-agent added too many buffers at once and nothing checked for it. That is why there is now a seventh check. None since, in 21 runs.
+agent added too many buffers at once and nothing checked for it. That is why there is now a seventh check. None since, in 35 held-back runs.
 
 **What if the agent makes something up?** It cannot enter a number. Findings must cite a recorded run or proof, and the tool
 checks them. It cannot edit constraints or approve its own proposals.
 
-**How long does a full run take?** 12 to 87 minutes on the unseen cases. Almost all of it is detailed routing.
+**How long does a full run take?** 12 to 87 minutes on the held-back cases. Almost all of it is detailed routing.
 
 **Will it scale to a real block?** Not shown. Our largest design is about 17,000 cells.
 

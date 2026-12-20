@@ -310,6 +310,44 @@ def _rnd(wss):
     return r
 
 
+# 19-21 December: 14 scenarios with new layouts, none a copy of a known one (code de17492, OpenROAD baselines beside them).
+NEW14 = [f"{f}{i:02d}" for f, n in (("q", 5), ("d", 4), ("f", 5)) for i in range(n)]
+
+
+def v11_section():
+    if not all((ROOT / f"build/score-v11-{s}.json").exists() for s in NEW14):
+        return ""
+    h = _rnd([f"v11-{s}" for s in NEW14])
+    row = lambda name, x: f"<tr><td>{name}</td><td class='n'>{x}</td></tr>"
+    return "\n".join([
+        "<section><h2>Update, 21 December: 14 new scenarios, checked to be new</h2>",
+        "<p>The earlier held-out set contained four copies of known scenarios. This one was generated so that it cannot: every faulty scenario uses a "
+        "fault combination its design had not had before, every design has a new physical layout, and no netlist is shared with an earlier scenario. 5 are on "
+        "the processor, 4 on the AES core, 5 on the filter channel. They also test the new check on 'needs a design change' claims.</p>",
+        "<div class='scroll'><table><thead><tr><th></th><th class='n'>14 new scenarios</th></tr></thead><tbody>",
+        row("Seeded faults classified correctly", f"<b>{h['c']} of {h['s']}</b>"), row("False waivers", f"<b>{h['fw']}</b>"),
+        row("Fault-free scenarios kept clean (strict rule)", f"{h['cleanok']} of {h['clean']}"),
+        row("Forbidden reads in audited tool calls", f"{h['reads']} in {h['calls']:,}"),
+        row("ECO attempts accepted", f"{h['acc']} of {h['att']}"),
+        row("Fewer violating pins than OpenROAD's repair (equal / more)", f"{h['better']} ({h['tie']} / {h['worse']})"),
+        row("Runs ending with route violations (OpenROAD)", f"{h['drc']} ({h['tool_drc']})"),
+        row("Hold endpoints failing after routing, all runs together (OpenROAD)", f"{h['hold_l']} ({h['hold_t']})"),
+        "</tbody></table></div>",
+        "<p class='note'>After detailed routing and extraction, constraints as seeded. The loop's 2 hold failures are clock crossings that a missing "
+        "clock-group constraint explains. A usage limit interrupted five runs (q01, q02, d01, d02, f02); they were resumed with a neutral message.</p><ul>",
+        "<li><b>The 'needs a design change' check was used in four runs (q01, q03, q04, d03).</b> None of the 25 endpoints claimed was closed by "
+        "any repair trial of its run. Where a trial closed real paths, the agents submitted its resizes: f01, f03 and f04 end with no real setup failure.</li>",
+        "<li><b>The one case not kept clean, q00, is a real violation.</b> The untouched design misses setup on one endpoint by 0.09 ns once "
+        "it is fully routed. The benchmark had checked it before routing only. The agent found it and fixed it; the strict rule still counts it as a false alarm.</li>",
+        "<li><b>OpenROAD does better on one set of real paths.</b> In q04 both leave 3 setup endpoints failing, but the loop's worst is 1.39 ns and OpenROAD's "
+        "1.00 ns. In q01, q03 and q04 the trial closed endpoints by buffering off a net's less urgent loads, which the loop has no operation for.</li>",
+        "<li><b>In three runs the loop leaves more setup endpoints failing than OpenROAD (d01, d02, q02).</b> All are on paths the runs' constraint "
+        "findings explain: none fails once those are applied (checked after routing for d01 and q02, on the routing estimate for d02).</li>",
+        "<li><b>A gap in the tool's own checks:</b> for a path hidden by a wrong exception, 'fixed' is tested under the constraints that hide it, so the test "
+        "passes by itself. One recorded claim depended on it (q01) and was re-checked without the exception: it is true. The gap is open.</li>",
+        "<li>The faults are still synthetic and of the same twelve kinds, on the same three small designs, and each scenario ran once.</li></ul></section>"])
+
+
 def v9_section():
     if not all((ROOT / f"build/score-v9-{s}.json").exists() for s in HELD):
         return ""
@@ -322,7 +360,7 @@ def v9_section():
     row = lambda name, x, y: f"<tr><td>{name}</td><td class='n'>{x}</td><td class='n'>{y}</td></tr>"
     pct = lambda r, k: f"{r[k]} of {r['signed']}"
     return "\n".join([
-        "<section><h2>Update, 17–18 December: every scenario twice, then 21 scenarios nobody had seen</h2>",
+        "<section><h2>Update, 17–18 December: every scenario twice, then 21 held-out scenarios</h2>",
         "<p>Two more rounds. First, all 29 scenarios were run blind twice each on the loop of 16 December (58 runs), to measure consistency "
         "and what still goes wrong after detailed routing. The problems found were fixed (below). Then 21 new scenarios were generated, held back "
         "from everyone until the code was final, and run blind once each: 10 on a third design written for this test (a receive channel with an "
@@ -358,6 +396,9 @@ def v9_section():
         "other's records; one rule decides 'fixed' versus 'partly fixed' from the last routed check; the audit also counts shell writes outside the "
         "workspace and inspection of other processes.</li></ul>",
         "<h3>What the held-out runs do and do not show</h3><ul>",
+        "<li><b>Correction, 19 December: 17 of the 21 were new, not all of them.</b> b00, b03, p00 and p03 turned out to be exact copies of known "
+        "scenarios (a00, a05, s00, t05): the generator can recreate an old scenario from a new seed, and this was not checked. On the 17 new ones "
+        "the loop classified 31 of 31 faults correctly, with the one fault-free scenario kept clean. The generator now refuses copies.</li>",
         "<li>The classification held on a design the loop was never developed on: all 10 of its scenarios, including three look-alike traps and a "
         "wrong exception that hid a 33 ns failure, were classified correctly.</li>",
         "<li>No run ended with route violations or on a worse signoff; where a first signoff showed fixable pins, one ECO in the routed design took the "
@@ -383,7 +424,7 @@ sub = {
     "OLD_BETTER": sum(1 for r in allr if r["sg"]["old"] < r["sg"]["tool"]),
     "FAM_ROWS": fam_table(), "RUN_ROWS": run_table(), "SIGNOFF_ROWS": signoff_table(), "SHORTFALLS": shortfalls(), "DEEP_ROWS": deep_rows(),
     "O_RUNS": len(old), "O_CORRECT": o_correct, "O_SEEDED": o_seeded, "O_ATT": o_att, "O_ACC": o_acc,
-    "O_STALLED": sum(1 for r in old if r["pins"][2] > 3), "V7": v7_section(), "V9": v9_section(), "OPEN_REAL": len(open_real), "OPEN_REAL_NAMES": names(open_real) or "none",
+    "O_STALLED": sum(1 for r in old if r["pins"][2] > 3), "V7": v7_section(), "V9": v11_section() + v9_section(), "OPEN_REAL": len(open_real), "OPEN_REAL_NAMES": names(open_real) or "none",
 }
 page = (Path(__file__).parent / "template.html").read_text()
 for k, v in sub.items():
