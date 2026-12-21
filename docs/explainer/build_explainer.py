@@ -705,7 +705,7 @@ P("The first rounds use 29 scenarios: 10 and 10 on the processor design (two ran
 callout("What the benchmark cannot tell you",
         "The faults are synthetic, twelve kinds, written by the same people who wrote the agent's procedure, on three small "
         "designs. Across all scenarios there are only 26 fault instances (a kind at one place with one value), and the procedure "
-        "has a branch for each kind. Grading matches a finding's class and a word pattern, not endpoints. A perfect score here shows the mechanism works on these kinds of fault. It does not show how real "
+        "has a branch for each kind. Grading matches a finding's class and a word pattern; since 21 December it is repeated by the endpoints a finding's cited runs show it is about, with the same result wherever the records hold endpoints. A perfect score here shows the mechanism works on these kinds of fault. It does not show how real "
         "constraint files fail.", "warn")
 
 # ================================================================= PART 5

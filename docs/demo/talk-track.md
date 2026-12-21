@@ -137,6 +137,11 @@ calls refused, all of them a mistyped file path. Against OpenROAD's own repair o
 after routing (loop / first recipe / fair recipe): 9 / 1,613 / 43 violating pins, 0 / 19 / 2 hold failures, 53 / 48 / 44 setup
 endpoints failing.
 
+**Is the grading just matching words in the agent's findings?** It was. It is now done a second time without reading any
+text: the endpoints a finding's own tool runs show it is about, against the endpoints where the fault sits. Over all 104
+scored runs, 164 of 175 gradings come out the same; the other 11 are older "needs a design change" findings whose records
+hold no endpoints, so they cannot be graded that way. None is contradicted, and the three latest rounds agree in full.
+
 **Did your own review find anything wrong?** Yes. Some "fixed" claims were not tight enough: 36 runs called the electrical
 violations fixed with 2 pins left on the reset input, where one more buffer leaves 1. Those now read "partly fixed". A
 "fixed" claim on a path that a wrong exception hides was tested with the exception still in place; it is now tested without

@@ -323,7 +323,8 @@ output can carry the parent's signal name; use the name the netlist shows.
    names or explains), `fixed_claims_checked_on_an_earlier_design` (an `eco_fixed` entry recorded before
    a later ECO changed the design: amend it so that it is checked again),
    `eco_before_the_constraint_finding` (accepted ECOs with operations on paths that a constraint finding
-   recorded afterwards explains: say so), and `interrupted_eco_attempts`.
+   recorded afterwards explains; `screened_after_the_fact` names the operations the rule would have left
+   out had the finding been recorded first: say so), and `interrupted_eco_attempts`.
 
 ## How findings change the ECO gate
 

@@ -30,7 +30,8 @@ Audit of 21 December (three independent reviews; `docs/results/index.html`, firs
 per-endpoint hold gate, the cost of an interrupted ECO, the check on `whatif` text, two more conditions in `prove-mcp`, an allow-list
 transcript audit (`bench/audit.py`), a one-to-one scorer count, a second OpenROAD baseline (`bench/strong_baseline.py`,
 `designs/picorv32/repair_strong.tcl`) and a replay of recorded findings through the current rules (`bench/recheck.py`).
-Agents under test can be run in a sandbox (`bench/sandbox/`: a headless session with five tools only, no shell and no file
+The scorer also grades by endpoints (`by_endpoints`: a finding is matched to a fault by the failing endpoints its cited runs show it
+is about, no text read). Agents under test can be run in a sandbox (`bench/sandbox/`: a headless session with five tools only, no shell and no file
 tools; the reading rules above are then enforced by the tool server, the workspace's records are read-only to the agent, and
 its scripts run in a container without network), and scenarios can be generated without tell-tale marks (`bench --hardened`).
 Not built: a persistent STA session (measured: it would save at most
@@ -44,7 +45,7 @@ driven by an input port whose edge the constraints set above the limit stay; end
 wrong value on one protected line (not for a missing or path-removing constraint such as
 clock groups) and only for setup; a path hidden by an exception in force is gated only once
 an `unjustified_exception` finding citing its what-if run is recorded; an ECO accepted before the constraint
-finding that explains its paths was recorded is not screened by the constraint-bug-path rule (`report` lists it); a set-aside
+finding that explains its paths was recorded is screened by the constraint-bug-path rule only afterwards, from recorded runs (`report` names the operations the rule would have left out; they stay in the design); a set-aside
 takes the value of the cited what-if run as given (such ECOs are conditional on a human); outside the sandbox nothing but the
 transcript audit stops an agent from reading outside its files or from editing `state.json`; `prove-mcp` is a proof about settled register values on
 one clock (see "Formal proof").
@@ -340,7 +341,9 @@ did), and stores the gates each one failed. `report` lists these under
   is left by necessity (the one the port drives); with more loads the others can go behind a `repeater` and count as
   fixable (measured: 2 pins to 1 on the reset port net of picorv32, all gates passed).
 - `report` also lists, under `open`: `failing_endpoints_no_finding_accounts_for` (failing now, named or explained by no
-  finding), `fixed_claims_checked_on_an_earlier_design`, `eco_before_the_constraint_finding`, `interrupted_eco_attempts`.
+  finding), `fixed_claims_checked_on_an_earlier_design`, `eco_before_the_constraint_finding` (each such ECO is screened after the fact by the
+  rule of `cbpath.py`, on its own pre run and the endpoints the later findings explain: `screened_after_the_fact` counts design-rule
+  fixes, shared operations and those the rule would have left out, and names the last), `interrupted_eco_attempts`.
   `real_violation`: `eco_fixed` names the fixed endpoints in `violation` (failing in a cited run); none may fail in the
   current run (hold: none below the routing margin) nor in that signoff's run under the constraints in force.
 - A violation cited from a `whatif` run (`violation.run` under other constraints than those in force, e.g. with an

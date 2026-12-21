@@ -534,24 +534,50 @@ def _stale_fixed(st: dict) -> list[dict]:
 def _eco_before_explanation(st: dict) -> list[dict]:
     """Accepted ECOs with operations on paths that a constraint finding recorded LATER explains (the endpoints its cited
     proposal or what-if run makes pass). The constraint-bug-path rule is applied when a patch is submitted, with the
-    evidence the workspace has then; a patch submitted before the proof or the finding is not screened by it."""
-    out = []
-    for f in st["findings"]:
-        ex = {e for x in list(f.get("explained_by_proposals", {}).values()) + list(f.get("explained_by_what_if", {}).values())
-              for c in ("setup", "hold") for e in x[c]["names"]}
-        if not ex:
+    evidence the workspace has then, so such a patch was not screened. Here it is screened after the fact, by the same
+    rule (cbpath.classify), on the ECO's own pre run: an operation is a design-rule fix (its net violated then), shared
+    (its target is also on a path that failed then and that no constraint finding explains), or one the rule would have
+    left out. Nothing is undone; the operations of the last kind are named for a reviewer."""
+    said = lambda f: {e for x in list(f.get("explained_by_proposals", {}).values()) + list(f.get("explained_by_what_if", {}).values())
+                      for c in ("setup", "hold") for e in x[c]["names"]}
+    told = {f["id"]: (f, s) for f in st["findings"] if (s := said(f))}
+    every = set().union(*(s for _, s in told.values())) if told else set()
+    out, netlist = [], st["baseline"].get("netlist")
+    for e in st["eco"]:
+        if not e["accepted"]:
             continue
-        for e in st["eco"]:
-            if not e["accepted"] or e.get("time", "") >= f.get("time", ""):
-                continue
-            try:
-                pre = W.report_of(st, e["pre_run_id"])
-            except W.WsError:
-                continue
-            paths = [p for c, k in (("ss", "setup"), ("ff", "hold")) for p in pre["corners"][c]["violators"][k] if p["endpoint"] in ex]
-            n = _touches(e, paths) if paths else 0
-            if n:
-                out.append({"eco": e["id"], "operations_on_these_paths": n, "explained_later_by_finding": f["id"], "class": f["class"]})
+        mine, netlist = netlist, e.get("current_netlist") or netlist
+        late = {i: s for i, (f, s) in told.items() if e.get("time", "") < f.get("time", "")}
+        ex = set().union(*late.values()) if late else set()
+        try:
+            pre = W.report_of(st, e["pre_run_id"])
+        except W.WsError:
+            continue
+        fail = [p for c, k in (("ss", "setup"), ("ff", "hold")) for p in pre["corners"][c]["violators"][k]]
+        paths = [p for p in fail if p["endpoint"] in ex]
+        n = _touches(e, paths) if paths else 0
+        if not n:
+            continue
+        row = {"eco": e["id"], "operations_on_these_paths": n,
+               "explained_later_by_findings": sorted(i for i, s in late.items() if any(p["endpoint"] in s for p in paths))}
+        try:
+            if not mine:
+                raise ValueError("the workspace does not record the design it started from")
+            nl = N.read(ROOT / mine)
+            rest = [p for p in fail if p["endpoint"] not in every]
+            bug, opn, viol = cbpath._targets(paths), cbpath._targets(rest), cbpath.drv_nets(pre, nl)
+            hold = {p["endpoint"] for p in pre["corners"]["ff"]["violators"]["hold"]} - every
+            got = [(o, v) for o in json.loads((ROOT / e["ops"]).read_text()) if (v := cbpath.classify(o, nl, bug, opn, hold, viol))]
+            left = [{k: o[k] for k in ("op", "instance", "net", "pin", "cell") if k in o} | {"constraint_bug_endpoints": v["constraint_bug_endpoints"]}
+                    for o, v in got if "left_out_because" in v]
+            row |= {"operations_on_these_paths": len(got), "screened_after_the_fact": {
+                "design_rule_fix": sum(v.get("marked") == cbpath.MARK_DRV for _, v in got),
+                "shared_with_a_path_no_constraint_finding_explains": sum(v.get("marked") == cbpath.MARK_OPEN for _, v in got),
+                "would_have_been_left_out": len(left), "would_have_been_left_out_ops": left[:cbpath.LIST_CAP],
+                "pre_run_id": pre["run_id"]}}
+        except (OSError, KeyError, ValueError) as err:   # the design this ECO started from is not readable any more
+            row |= {"screened_after_the_fact": None, "not_screened_because": f"{type(err).__name__}: {err}"[:200]}
+        out.append(row)
     return out
 
 
@@ -638,8 +664,12 @@ def report(ws, st: dict) -> dict:
                  "interrupted_eco_attempts": st.get("eco_interrupted", []),
                  "eco_before_the_constraint_finding": {
                      "eco": _eco_before_explanation(st),
-                     "note": "accepted ECOs with operations on paths that a constraint finding recorded afterwards explains: they were not "
-                             "screened as operations on a constraint-bug path, because the evidence did not exist yet. A reviewer should read them"},
+                     "note": "accepted ECOs with operations on paths that a constraint finding recorded afterwards explains. The constraint-bug-path "
+                             "rule did not screen them when they ran, because the evidence did not exist yet. `screened_after_the_fact` applies the "
+                             "same rule to the ECO's own pre run and to the endpoints the later findings explain (the explained view of that earlier "
+                             "design is not timed again: its parasitics are not kept). Operations under `would_have_been_left_out` are in the "
+                             "design and speed up a path that fails only because of a constraint error: a reviewer should read them. To avoid "
+                             "them, record the constraint finding before the ECO"},
                  "route_violations": route_open(st),
                  "proposals_awaiting_human": [p["id"] for p in st["proposals"] if p["status"] == "pending_human_approval"]},
     }

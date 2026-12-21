@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from sta_loop import blame as B, cbpath as C, eco, ws as W
+from sta_loop import blame as B, cbpath as C, eco, ledger, ws as W
 from test_blame import F2, FAR, NETLIST, ON, P, SIDE, _guard, _report, design, fake_ws  # noqa: F401  (fixtures)
 from test_loop import _finding, _view_ws
 
@@ -134,3 +134,32 @@ def test_eco_leaves_out_the_unjustified_op_marks_the_design_rule_fix_and_reports
     st["eco"][0]["pre_run_id"] = "clean-E01"                         # n1 did not violate: nothing justifies any of them
     assert set(cats().values()) == {"unjustified"} and len(cats()) == 4
     assert not score._ops_on_constraint_paths(st, [])                # no seeded constraint fault: no guarded path
+
+
+def test_an_eco_accepted_before_its_constraint_finding_is_screened_after_the_fact(design):
+    d, nl = design
+    # before E01: the port path to f2/D and the path to f3/D fail; net m0 violates a design rule
+    pre = _guard(d, _report(d, "pre", setup=[(PORT, -1.0), (OTHER, -0.5)]), [("u0/D", -0.2)])
+    ops = d / "ops.json"
+    # g1, n1 and b are on the port path only; q1 is on the f3 path only; m0 is on neither
+    ops.write_text(json.dumps([ON, REP_N1, {"op": "buffer_net", "net": "b", "max_fanout": 2}, BUF_Q1, {"op": "repeater", "net": "m0"}]))
+    said = {"P01": {"setup": {"endpoints": 1, "names": ["f2/D"]}, "hold": {"endpoints": 0, "names": []}}}
+    st = {"baseline": {"netlist": str(d / "n.v")}, "runs": [{"run_id": "pre", "report": pre["report"], "label": "init"}],
+          "eco": [{"id": "E01", "accepted": True, "time": "2026-01-01T10:00:00", "pre_run_id": "pre", "ops": str(ops)},
+                  {"id": "E02", "accepted": False, "time": "2026-01-01T10:10:00", "pre_run_id": "pre", "ops": str(ops)}],
+          "findings": [{"id": "F01", "class": "constraint_bug", "time": "2026-01-01T11:00:00", "explained_by_proposals": said}]}
+    (row,) = ledger._eco_before_explanation(st)
+    s = row["screened_after_the_fact"]
+    assert row["eco"] == "E01" and row["explained_later_by_findings"] == ["F01"] and row["operations_on_these_paths"] == 3
+    # g1 and the repeater on n1 speed up nothing but the constraint-bug path; net b has loads i0..i3 whose nets are not
+    # on it, but b itself is on that path only and is clean: left out as well
+    assert [(o["op"], o.get("instance") or o.get("net")) for o in s["would_have_been_left_out_ops"]] == [("resize", "g1"), ("repeater", "n1"), ("buffer_net", "b")]
+    assert s["would_have_been_left_out"] == 3 and s["design_rule_fix"] == 0 and s["shared_with_a_path_no_constraint_finding_explains"] == 0
+    # a finding recorded BEFORE the ECO was the evidence the rule used when the patch ran: nothing to screen afterwards
+    st["findings"][0]["time"] = "2026-01-01T09:00:00"
+    assert ledger._eco_before_explanation(st) == []
+    # the same operation is a design-rule fix when its net violated before the ECO
+    st["findings"][0]["time"] = "2026-01-01T11:00:00"
+    pre2 = _guard(d, _report(d, "pre", setup=[(PORT, -1.0), (OTHER, -0.5)]), [("f2/D", -0.1)])
+    (row,) = ledger._eco_before_explanation(st)
+    assert row["screened_after_the_fact"]["design_rule_fix"] == 2 and row["screened_after_the_fact"]["would_have_been_left_out"] == 1

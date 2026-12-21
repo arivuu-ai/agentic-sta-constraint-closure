@@ -77,7 +77,7 @@ tr.grp th{background:var(--bg);font-weight:600;font-size:.85rem;color:var(--ink)
 <section>
   <p class="note">The four figures below are from the 29-scenario round of 10 and 11 December only. The newer rounds follow them.</p>
   <div class="tiles">
-    <div class="tile"><b>51 of 51</b><span>seeded faults classified correctly in that round. Grading is by finding class and a word pattern, not by endpoint</span></div>
+    <div class="tile"><b>51 of 51</b><span>seeded faults classified correctly in that round. Grading is by finding class and a word pattern; grading by endpoints was added later and agrees (first section)</span></div>
     <div class="tile"><b>0</b><span>false waivers in that round: real violations excused as constraint problems</span></div>
     <div class="tile"><b>0</b><span>calls flagged in 779 tool calls by the audit of that time. Those transcripts no longer exist, so the stricter audit of 21 December could not be run on them</span></div>
     <div class="tile"><b>29 of 29</b><span>scenarios of that round where the loop leaves fewer violating pins after routing than OpenROAD's repair in its single-pass recipe</span></div>
@@ -137,13 +137,13 @@ tr.grp th{background:var(--bg);font-weight:600;font-size:.85rem;color:var(--ink)
 <h3>4. The benchmark is narrower than 'new scenarios' suggests</h3><ul>
 <li><b>26 fault instances in all</b> (9 on the processor, 8 on the AES core, 9 on the filter), each with one location and one value. A new scenario is a new combination and a new layout of these. All 20 faults of the 14 newest scenarios had been seen before, and 7 of the 14 constraint files are identical to earlier ones. The procedure the agents follow has a branch for each kind of fault and was written while watching runs on them.</li>
 <li><b>s00 and t00 are the same scenario</b>, so the 29 known scenarios are 28, and the fault-free cases of the early rounds are two distinct designs.</li>
-<li><b>The scorer matches words, not endpoints:</b> a fault counts as found when a finding of the right class mentions the right block. Scored again with each finding credited to one fault only, the result is the same (161 of 161 over these 95 runs, each known fault counted once per run). Extra findings cost nothing on a faulty scenario: 21 match no seeded fault and are listed for review. 1 finding is flagged as a misclassification; it is the word pattern misreading a correct hold finding (b02).</li>
+<li><b>The scorer matches words, not endpoints:</b> a fault counts as found when a finding of the right class mentions the right block. Scored again with each finding credited to one fault only, the result is the same (161 of 161 over these 95 runs, each known fault counted once per run). Extra findings cost nothing on a faulty scenario: 21 match no seeded fault and are listed for review. 1 finding is flagged as a misclassification; it is the word pattern misreading a correct hold finding (b02). <b>Graded a second time by endpoints</b> (added after this audit; no text is read: the failing endpoints a finding's cited runs show it is about, against the endpoints where the generator checks the fault): over all 104 scored runs, 164 of 175 fault gradings come out the same. The other 11 cannot be graded this way: all 11 are older 'needs a design change' findings whose records hold no endpoints. None is contradicted. The three latest rounds agree in full.</li>
 <li><b>The fault-free processor layout of the newest set was not fault-free</b> (q00, reported below). The generator now requires 0.2 ns of setup margin and the hold margin before it accepts a layout; that one had 0.025 ns.</li>
 <li><b>Scenario files carry fingerprints</b> that someone who knows the generator could read (one cell type appears only where weak cells were seeded; a parameter is 1 only when a deep-path fault is present; scenario 00 is always the clean one). The agents are not told these and the audit shows no search outside their files. The first and the third are removed in the final round above; the parameter stays, because it is the design itself.</li></ul>
 <h3>Still open after this audit</h3><ul>
 <li>A held-out test worth the name needs fault kinds, places and values that nobody on the project has seen, written by someone else, on a design not used here.</li>
 <li><b>Closed in the final round above:</b> agents now run in a sandbox that holds only their files; the scenario marks are removed by a generator option; the rules changed in this audit were tried in nine fresh runs.</li>
-<li>The scorer still does not match findings to endpoints.</li>
+<li><b>Closed since:</b> the scorer also grades by endpoints (above). An ECO accepted before the constraint finding that explains its paths is now screened afterwards by the same rule, and the report names the operations that rule would have left out; in the 23 runs of the two latest rounds there is no such ECO. The sandbox checks, the hardened generator and the second baseline have tests.</li>
 <li>A constraint finding that sets endpoints aside in the ECO gates can name any value; such ECOs are listed as conditional on a person confirming it.</li>
 <li>The side-load buffering that lets OpenROAD close some real paths the loop leaves open is not built.</li></ul></section><section><h2>Update, 21 December: 14 new scenarios, checked to be new</h2>
 <p>The earlier held-out set contained four copies of known scenarios. This one was generated so that it cannot: every faulty scenario uses a fault combination its design had not had before, every design has a new physical layout, and no netlist is shared with an earlier scenario. 5 are on the processor, 4 on the AES core, 5 on the filter channel. They also test the new check on 'needs a design change' claims.</p>
@@ -441,7 +441,7 @@ tr.grp th{background:var(--bg);font-weight:600;font-size:.85rem;color:var(--ink)
         <li>Built since this round: a hold margin, ECO and gates on extracted parasitics, a third design, repeats.</li>
         <li>A stronger OpenROAD baseline, run the way the loop itself is run, reported beside the current one.</li>
         <li>Fault kinds, locations and values the procedure was not written around, made by someone else.</li>
-        <li>Grading by endpoint and constraint line instead of by word pattern.</li>
+        <li>Built since: grading by endpoints beside the word pattern (first section).</li>
       </ul>
     </div>
     <div class="card">

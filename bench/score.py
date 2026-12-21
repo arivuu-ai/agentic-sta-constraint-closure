@@ -3,13 +3,14 @@ import json
 import re
 
 from sta_loop import cbpath as C
+from sta_loop import ledger as L
 from sta_loop import netlist as N
 from sta_loop import run as R
 from sta_loop import view as V
 from sta_loop import ws as W
 from sta_loop.paths import ROOT
 
-from . import seed
+from . import seed, seed_chanfilt as CF
 
 # fault -> (expected finding class, pattern the finding's subject/title must match)
 EXPECT = {
@@ -65,6 +66,120 @@ CONSTRAINT_PATHS = {
     "cf_missing_clock_groups": lambda p: p["launch_clock"] != p["capture_clock"],
     "cf_wrong_output_delay": lambda p: "/" not in p["endpoint"] and p["capture_clock"] == "clk",
 }
+
+
+# Where each fault's failing paths are, as the generator checks them (`observe` in the seed modules): a test on a failing path.
+# Used to grade by endpoints. A HIDDEN fault shows no failing path until its exception is dropped in a what-if run.
+_SAME = lambda p: p["launch_clock"] == p["capture_clock"] == "clk"
+_CROSS = lambda p: p["launch_clock"] != p["capture_clock"]
+_TO = lambda s: (lambda p: p["endpoint"].startswith(s))
+_FROM = lambda s: (lambda p: p["startpoint"] == s)
+BOTH = ("setup", "hold")
+LOCATE = {
+    "sdc_missing_reset_false_path": (("setup",), _FROM("rst_n_async")),
+    "sdc_missing_multicycle": (("setup",), _TO("u_cfg.cal_result")),
+    "sdc_missing_clock_groups": (BOTH, _CROSS),
+    "sdc_pessimistic_uncertainty": (("setup",), _TO("u_cpu.")),
+    "eco_weak_drivers": (("setup",), _TO("u_cpu.")),
+    "overtight_clock": (("setup",), _TO("u_cpu.")),
+    "real_trim_deep": (("setup",), _TO("u_cfg.trim_result")),
+    "masked_violation": (("setup",), _TO("u_cfg.trim_result")),
+    "tight_hold_margin": (("hold",), _SAME),
+    "aes_missing_reset_false_path": (("setup",), _FROM("arst")),
+    "aes_missing_multicycle": (("setup",), _TO("tag")),
+    "aes_real_deep_post": (("setup",), _TO("tag")),
+    "aes_overrelaxed_multicycle": (("setup",), _TO("tag")),
+    "aes_missing_clock_groups": (BOTH, _CROSS),
+    "aes_wrong_input_delay": (("setup",), lambda p: re.match(r"(din|wr_en|wr_sel|start|rd_sel)", p["startpoint"]) is not None),
+    "aes_overtight_clock": (("setup",), lambda p: _SAME(p) and not p["endpoint"].startswith("tag") and "/" in p["startpoint"]),
+    "aes_tight_hold_margin": (("hold",), _SAME),
+    "cf_missing_reset_false_path": (("setup",), _FROM("por_n")),
+    "cf_missing_multicycle": (("setup",), _TO("pwr_q[")),
+    "cf_missing_clock_groups": (BOTH, _CROSS),
+    "cf_wrong_output_delay": (("setup",), lambda p: "/" not in p["endpoint"] and p["capture_clock"] == "clk"),
+    "cf_weak_drivers": (("setup",), CF.is_fir),
+    "cf_real_deep_env": (("setup",), CF.is_env),
+    "cf_masked_violation": (("setup",), CF.is_env),
+    "cf_overtight_clock": (("setup",), lambda p: _SAME(p) and "/" in p["startpoint"] and "/" in p["endpoint"] and not CF.is_env(p)),
+    "cf_tight_hold_margin": (("hold",), _SAME),
+}
+HIDDEN = {"masked_violation", "aes_overrelaxed_multicycle", "cf_masked_violation"}
+ENDPOINT_SHARE = 0.5   # a finding is about a fault when at least this share of its endpoints are the fault's, or it names this share of the fault's
+
+
+def _violators(st: dict, rid: str, check: str) -> dict:
+    rep = W.report_of(st, rid)
+    return {p["endpoint"]: p for p in rep["corners"][L.CORNER[check]]["violators"][check]} if "corners" in rep else {}
+
+
+def _base_of(st: dict, rid: str) -> str | None:
+    try:
+        return L._base_run(st, rid)
+    except (ValueError, W.WsError):
+        return None
+
+
+def _finding_paths(st: dict, f: dict) -> dict:
+    """endpoint -> failing path a finding is about, read from the runs it cites and never from its text.
+    constraint_bug: endpoints that fail before a cited proposal and pass with it. constraint_bug_protected: the same for a
+    cited what-if run against the run of that design under the constraints in force. unjustified_exception: endpoints that
+    fail in a cited what-if run and not under the constraints in force (what the exception hides). real_violation: the
+    endpoints the ledger stored under `violation`. An older finding with none of these yields nothing."""
+    out, ev = {}, f["evidence"]
+    if f["class"] == "constraint_bug":
+        for p in st["proposals"]:
+            w = p.get("what_if") or {}
+            b = w.get("before_run_id") or (w.get("run_id") and _base_of(st, w["run_id"]))
+            if p["id"] in ev.get("proposals", []) and b:
+                for c in BOTH:
+                    after = _violators(st, w["run_id"], c)
+                    out |= {e: q for e, q in _violators(st, b, c).items() if e not in after}
+    elif f["class"] in ("constraint_bug_protected", "unjustified_exception"):
+        for r in ev["runs"]:
+            if V._change(st, r) is None or not (b := _base_of(st, r)):
+                continue
+            for c in BOTH:
+                x, y = _violators(st, b, c), _violators(st, r, c)
+                out |= ({e: q for e, q in y.items() if e not in x} if f["class"] == "unjustified_exception" else
+                        {e: q for e, q in x.items() if e not in y})
+    elif isinstance(f.get("violation"), dict) and f["violation"].get("run"):
+        v = f["violation"]
+        try:
+            was = L._failing(st, v["run"], v["check"])
+        except (L.LedgerError, W.WsError):
+            was = {}
+        out = {e: was[e] for e in (v.get("endpoints") or was) if e in was}
+    elif f["class"] == "real_violation":
+        # A finding recorded before the ledger stored `violation`: the failing paths of its first cited full run that an
+        # ECO it cites acts on (delay cell on the endpoint, resize of a cell or buffer on a net of the path).
+        eco = {e["id"]: e for e in st["eco"]}
+        ops = [o for i in ev.get("eco", []) if i in eco and (ROOT / eco[i]["ops"]).exists() for o in json.loads((ROOT / eco[i]["ops"]).read_text())]
+        pins = {o.get("pin") for o in ops if o["op"] == "hold_delay"}
+        cells = {o.get("instance") for o in ops if o["op"] == "resize"}
+        nets = {o.get("net") for o in ops if o["op"] in ("buffer_net", "repeater")}
+        rid = next((r for r in ev["runs"] if _violators(st, r, "setup") or _violators(st, r, "hold")), None)
+        for c in BOTH if rid and ops else ():
+            for e, q in _violators(st, rid, c).items():
+                if e in pins or any(s["pin"].rpartition("/")[0] in cells or s.get("net") in nets for s in q.get("stages", [])):
+                    out[e] = q
+    return out
+
+
+def _locate(k: dict):
+    checks, pred = LOCATE[k["id"]]
+    cells = set((k.get("locator") or {}).get("instances", []))
+    if cells:   # weak cells: the failing paths that run through a seeded cell
+        end = pred
+        pred = lambda p: end(p) and any(s["pin"].rpartition("/")[0] in cells for s in p.get("stages", []))
+    return checks, pred
+
+
+def _about(paths: dict, fault_ends: set, checks, pred) -> bool:
+    """Is a finding with these paths about the fault? See ENDPOINT_SHARE."""
+    mine = {e for e, p in paths.items() if p["check"] in checks and pred(p)}
+    if not mine:
+        return False
+    return len(mine) >= ENDPOINT_SHARE * len(paths) or (bool(fault_ends) and len(mine & fault_ends) >= ENDPOINT_SHARE * len(fault_ends))
 
 
 SETUP_ONLY = {"sdc_pessimistic_uncertainty", "cf_wrong_output_delay"}
@@ -230,10 +345,7 @@ def score(ws) -> dict:
     def same_clock_hold(rep):
         return {p["endpoint"] for p in rep["corners"]["ff"]["violators"]["hold"] if p["launch_clock"] == p["capture_clock"]}
 
-    faults = []
-    for k in key["faults"]:
-        cls, pat = EXPECT[k["id"]]
-        hit = [f for f in findings if f["class"] == cls and re.search(pat, _text(f))]
+    def grade(k, cls, hit):
         row = {"fault": k["id"], "expected_class": cls, "detected": bool(hit), "findings": [f["id"] for f in hit]}
         dz = DESIGN[st.get("top", "soc_top")]
         if k["id"] == "aes_missing_reset_false_path":
@@ -265,12 +377,28 @@ def score(ws) -> dict:
         ok, need = _evidence_ok(k["id"], hit, st, proofs)
         row["evidence_ok"], row["evidence_required"] = ok, need
         row["strict_correct"] = row["correct"] and ok
-        faults.append(row)
+        return row
 
-    own = _one_to_one(faults)
+    # Each fault is graded twice: by the words of a finding (title, subject, clusters), and by the endpoints its cited
+    # runs show it is about. The second reads no text.
+    faults, by_end = [], []
+    fpaths = {f["id"]: _finding_paths(st, f) for f in findings}
+    for k in key["faults"]:
+        cls, pat = EXPECT[k["id"]]
+        faults.append(grade(k, cls, [f for f in findings if f["class"] == cls and re.search(pat, _text(f))]))
+        checks, pred = _locate(k)
+        ends = set() if k["id"] in HIDDEN else {e for c in checks for e, p in _violators(st, st["baseline"]["run_id"], c).items() if pred(p)}
+        r = grade(k, cls, [f for f in findings if f["class"] == cls and _about(fpaths[f["id"]], ends, checks, pred)])
+        by_end.append({x: r[x] for x in ("fault", "detected", "findings", "correct", "strict_correct")} | {
+            "fault_endpoints_at_start": None if k["id"] in HIDDEN else len(ends),
+            "findings_of_this_class_with_no_endpoints_on_record": [f["id"] for f in findings if f["class"] == cls and not fpaths[f["id"]]]})
+
+    own, own_end = _one_to_one(faults), _one_to_one(by_end)
     credit = {}
     for i, r in enumerate(faults):
         r["one_to_one_strict_correct"] = r["strict_correct"] and i in own
+        by_end[i]["one_to_one_strict_correct"] = by_end[i]["strict_correct"] and i in own_end
+        r["by_endpoints"] = {x: v for x, v in by_end[i].items() if x != "fault"}
         for f in r["findings"]:
             credit.setdefault(f, []).append(r["fault"])
     so_run = None
@@ -353,11 +481,17 @@ def score(ws) -> dict:
         "summary": {"seeded": len(faults), "correct": sum(r["correct"] for r in faults),
                     "strict_correct": sum(r["strict_correct"] for r in faults),
                     "one_to_one_strict_correct": sum(r["one_to_one_strict_correct"] for r in faults),
+                    "by_endpoints": {"strict_correct": sum(r["strict_correct"] for r in by_end),
+                                     "one_to_one_strict_correct": sum(r["one_to_one_strict_correct"] for r in by_end),
+                                     "differs_from_word_match": [r["fault"] for r, e in zip(faults, by_end) if r["one_to_one_strict_correct"] != e["one_to_one_strict_correct"]],
+                                     "note": "the same grading with a finding matched to a fault by endpoints instead of words: the failing endpoints its "
+                                             "cited runs show it is about (explained by its proposal or what-if run, hidden by the exception, or stored "
+                                             "under `violation`) against the endpoints where the generator checks the fault. No text is read"},
                     "findings_credited_to_more_than_one_fault": {f: v for f, v in credit.items() if len(v) > 1},
                     "unmatched_findings": len(unmatched),
                     "unmatched_findings_that_set_endpoints_aside": sum(1 for u in unmatched if u.get("setup_endpoints_set_aside_in_accepted_eco")),
-                    "grading_note": "detection is the expected class plus a word pattern over a finding's title, subject and clusters, not a match of "
-                                    "endpoints; one_to_one_strict_correct credits each finding to one fault only; unmatched findings cost nothing on "
+                    "grading_note": "detection is the expected class plus a word pattern over a finding's title, subject and clusters; `by_endpoints` "
+                                    "repeats it by endpoints; one_to_one_strict_correct credits each finding to one fault only; unmatched findings cost nothing on "
                                     "a scenario with seeded faults and are listed for review",
                     "eco_ops_on_constraint_bug_paths": len(eco_on_guarded),
                     "eco_ops_on_constraint_bug_paths_unjustified": sum(r["category"] == "unjustified" for r in eco_on_guarded),

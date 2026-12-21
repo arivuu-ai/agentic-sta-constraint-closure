@@ -51,6 +51,12 @@ def build(root: Path, rounds: list[tuple[str, list[str]]]) -> str:
     rc = json.loads((root / "build/recheck-ledger.json").read_text())["counts"]
     pinleft = rc.get("refused: design-rule 'fixed' with a pin left that a repeater behind the port removes", 0)
     sc = Sc(allw)
+    # grading by endpoints (build/score3-*.json, written by the scorer of 21 December for every scored run)
+    e3 = [r for f in sorted((root / "build").glob("score3-*.json")) for r in json.loads(f.read_text())["faults"]]
+    e_all, e_ok = len(e3), sum(r["by_endpoints"]["one_to_one_strict_correct"] for r in e3)
+    e_blind = [r for r in e3 if r["one_to_one_strict_correct"] != r["by_endpoints"]["one_to_one_strict_correct"]]
+    e_none = sum(1 for r in e_blind if set(r["findings"]) & set(r["by_endpoints"]["findings_of_this_class_with_no_endpoints_on_record"]))
+    e_runs = len(list((root / "build").glob("score3-*.json")))
     out = [
         "<section><h2>Audit, 21 December: what was wrong with this work, and what was changed</h2>",
         "<p>All of the work was audited by three independent reviewers (AI agents that had not built it): one read the tool's rules against its code, "
@@ -133,7 +139,11 @@ def build(root: Path, rounds: list[tuple[str, list[str]]]) -> str:
         "<li><b>The scorer matches words, not endpoints:</b> a fault counts as found when a finding of the right class mentions the right block. Scored again with each "
         f"finding credited to one fault only, the result is the same ({sum(x['one_to_one_strict_correct'] for x in sc)} of {sum(x['seeded'] for x in sc)} over these "
         f"{len(allw)} runs, each known fault counted once per run). Extra findings cost nothing on a faulty scenario: {sum(x['unmatched_findings'] for x in sc)} match no seeded "
-        f"fault and are listed for review. {sum(x['misclassifications'] for x in sc)} finding is flagged as a misclassification; it is the word pattern misreading a correct hold finding (b02).</li>",
+        f"fault and are listed for review. {sum(x['misclassifications'] for x in sc)} finding is flagged as a misclassification; it is the word pattern misreading a correct hold finding (b02). "
+        f"<b>Graded a second time by endpoints</b> (added after this audit; no text is read: the failing endpoints a finding's cited runs show it is about, against the "
+        f"endpoints where the generator checks the fault): over all {e_runs} scored runs, {e_ok} of {e_all} fault gradings come out the same. The other "
+        f"{len(e_blind)} cannot be graded this way" + (f": all {e_none} are older 'needs a design change' findings whose records hold no endpoints" if e_none == len(e_blind) else f" ({e_none} for lack of recorded endpoints)")
+        + ". None is contradicted. The three latest rounds agree in full.</li>",
         "<li><b>The fault-free processor layout of the newest set was not fault-free</b> (q00, reported below). The generator now requires 0.2 ns of setup margin "
         "and the hold margin before it accepts a layout; that one had 0.025 ns.</li>",
         "<li><b>Scenario files carry fingerprints</b> that someone who knows the generator could read (one cell type appears only where weak cells were seeded; a "
@@ -143,7 +153,9 @@ def build(root: Path, rounds: list[tuple[str, list[str]]]) -> str:
         "<li>A held-out test worth the name needs fault kinds, places and values that nobody on the project has seen, written by someone else, on a design not used here.</li>",
         "<li><b>Closed in the final round above:</b> agents now run in a sandbox that holds only their files; the scenario marks are removed by a generator option; "
         "the rules changed in this audit were tried in nine fresh runs.</li>",
-        "<li>The scorer still does not match findings to endpoints.</li>",
+        "<li><b>Closed since:</b> the scorer also grades by endpoints (above). An ECO accepted before the constraint finding that explains its paths is now screened "
+        "afterwards by the same rule, and the report names the operations that rule would have left out; in the 23 runs of the two latest rounds there is no such ECO. "
+        "The sandbox checks, the hardened generator and the second baseline have tests.</li>",
         "<li>A constraint finding that sets endpoints aside in the ECO gates can name any value; such ECOs are listed as conditional on a person confirming it.</li>",
         "<li>The side-load buffering that lets OpenROAD close some real paths the loop leaves open is not built.</li></ul></section>"]
     return "\n".join(out)

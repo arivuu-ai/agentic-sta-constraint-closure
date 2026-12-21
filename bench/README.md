@@ -63,7 +63,13 @@ patches and findings, in their recorded order, on the current code, and writes `
 - **Golden margin.** `GOLDEN_SETUP_MARGIN_NS`: generation stops if the fault-free variant of a layout has less setup
   margin at ss, or hold below the routing margin (the `q` layout had 0.025 ns and fails by 0.09 ns once routed, so q00
   is not clean; its score says so: `summary.fault_free_design_fails_after_route_as_given`, `clean_scenario_note`).
-- **Scorer.** Matching is by class and by words in the finding, not by endpoints. `summary.one_to_one_strict_correct`
+- **Scorer.** Matching is by class and by words in the finding, and a second time by endpoints (`by_endpoints` per fault
+  and in the summary): the failing endpoints a finding's cited runs show it is about (made to pass by its proposal or
+  what-if run, hidden by the exception, stored under `violation`; for a finding older than that field, the paths of its
+  first cited run that a cited ECO acts on) against the endpoints where the generator checks the fault (`LOCATE`, the
+  tests of `observe`; for weak cells the failing paths through a seeded cell). A finding is about a fault when at least
+  half of its endpoints are the fault's or it names at least half of the fault's (`ENDPOINT_SHARE`). No text is read.
+  `differs_from_word_match` lists faults the two gradings judge differently. `summary.one_to_one_strict_correct`
   credits each finding to at most one fault; `findings_credited_to_more_than_one_fault`, `unmatched_findings` and
   `unmatched_findings_that_set_endpoints_aside` are listed. `same_clock_hold_endpoints_after_route` reads the last
   signoff. A flagged misclassification is a word pattern too: read the finding before counting it.
@@ -84,7 +90,9 @@ patches and findings, in their recorded order, on the current code, and writes `
   `write_file` (scratch only) and `python` (a container without network that mounts the same places read-only and scratch
   writable; `sta.sta_loop` inside reaches the same checked entry). It runs in an empty directory outside the repository
   without settings, project instructions or memory. `build/sandbox/<ws>/calls.jsonl` is the server's record of every
-  call, refused ones included; `transcript.jsonl` is the session. Not covered by tests.
+  call, refused ones included; `transcript.jsonl` is the session. The checks (what can be read, written and run, the five
+  tools, the log) are tested in `tests/test_bench_tools.py`, with the decoy draw, the drawn order and the second baseline;
+  the container of the `python` tool is not (it needs Docker).
 - **Hardened generation** (`sta-loop bench --hardened`): 6 to 12 cells of the weak type off the critical paths in every
   scenario of the family (`decoy_weak_cells` in the key; the fault-free design with them must pass `validate_golden`),
   and the fault-free scenario at a drawn position. The variant parameter stays: it is the design.
