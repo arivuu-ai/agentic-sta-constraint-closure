@@ -877,6 +877,17 @@ B(["<b>The OpenROAD baseline is weak.</b> Every comparison above uses one recipe
    "One repeater there leaves 1: tested on a copy of q00, accepted through all gates, 2 pins to 1.",
    "<b>The count '136 of 136' counted repeats.</b> Rounds 4 and 5 hold 82 distinct faults: 51 classified twice and 31 on the 17 new "
    "scenarios. Round 6 adds 20 classifications of fault instances seen before."])
+H2("The final round: agents in a sandbox")
+P("After the audit, nine new scenarios were run on the changed code (three per design). Two things were different. "
+  "<b>The agents could not read anything else:</b> each had no shell and no file access, only five tools that refuse everything "
+  "outside its own scenario, the designs, the procedure and its workspace; the tool's records were read-only to it and scripts ran "
+  "in a container without network. <b>The scenario marks were removed</b> by a generator option: weak cells also sit off the "
+  "critical paths, and the fault-free scenario is at a drawn position.")
+B(["<b>14 of 14 seeded faults classified correctly, 0 false waivers, 3 of 3 fault-free scenarios kept clean.</b> 68 of 70 ECO attempts accepted.",
+   "<b>5 of 780 tool calls were refused</b>, each a file name given without its workspace path.",
+   "After full routing every run ends with 1 violating pin, 0 hold failures and 0 route violations.",
+   "The agents worked through tool calls, not a shell, and had the procedure only, so this round is not strictly comparable with the earlier ones. "
+   "The faults are still the same 26 instances."])
 
 # ================================================================= PART 7
 H1("Part 7 · What is not solved yet", "Honest limits")

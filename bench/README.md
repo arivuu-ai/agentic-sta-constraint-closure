@@ -78,3 +78,13 @@ patches and findings, in their recorded order, on the current code, and writes `
   cells allowed, then the same detailed route and extraction as the other baselines).
 - **Replay through the ledger**: `python -m bench.recheck [generations]` passes every recorded finding of finished
   workspaces through the ledger rules as they are now, changing nothing, and writes `build/recheck-ledger.json`.
+- **Sandbox** (`sandbox/server.py`, `sandbox/run.py`): `python -m bench.sandbox.run <sid> <ws>` starts a headless agent
+  with no built-in tool and five tools from the server: `sta_loop` (commands of its own workspace only; `--ops` / `--json`
+  files must be in the workspace), `read_file` / `list_dir` (scenario, `designs/`, the skill, its workspace),
+  `write_file` (scratch only) and `python` (a container without network that mounts the same places read-only and scratch
+  writable; `sta.sta_loop` inside reaches the same checked entry). It runs in an empty directory outside the repository
+  without settings, project instructions or memory. `build/sandbox/<ws>/calls.jsonl` is the server's record of every
+  call, refused ones included; `transcript.jsonl` is the session. Not covered by tests.
+- **Hardened generation** (`sta-loop bench --hardened`): 6 to 12 cells of the weak type off the critical paths in every
+  scenario of the family (`decoy_weak_cells` in the key; the fault-free design with them must pass `validate_golden`),
+  and the fault-free scenario at a drawn position. The variant parameter stays: it is the design.

@@ -1,132 +1,245 @@
 {
-  "summary": "A command-line loop around OpenSTA and OpenROAD that lets an agent triage timing violations on a placed design: each cluster of failing paths is classed as a constraint bug, fixable by ECO, or needing an RTL change. It runs on two Sky130 designs, applies ECOs only through six acceptance gates, proposes constraint changes only with a tool-made proof, and now has signoff (detailed route plus extraction) as a loop step that feeds measured per-net wire capacitance back into the design-rule gate.",
-  "components": {
-    "sta_loop": {
-      "purpose": "The loop itself: runs timing, clusters violations, proves or refutes exceptions, gates ECO patches, signs off on extracted parasitics, keeps the findings ledger and reports.",
-      "hash": "4469a2695f4d"
-    },
-    "bench": {
-      "purpose": "The benchmark side: seeds faults, grades a workspace against the answer key, audits transcripts (an agent's own saved output exempt), replays runs, analyses signoffs.",
-      "hash": "6b41263685fd"
-    },
-    "build_page": {
-      "purpose": "Builds the results page from the score, audit and signoff files of the blind runs, including the section on the six 14 December re-runs.",
-      "hash": "29df9dae2dea"
-    },
-    "show": {
-      "purpose": "Scratch script from an agent's workspace that prints a JSON result compactly, with failed ECO log lines and constraint-bug-path marks; not part of the product.",
-      "hash": "d3e6138d3383"
-    },
-    "nl": {
-      "purpose": "Scratch netlist reader an agent under test left in its workspace under work/; not part of the product.",
-      "hash": "54661f0aab59"
-    },
-    "step": {
-      "purpose": "Scratch script from an agent's workspace that calls sta-loop clusters and saves the output; not part of the product.",
-      "hash": "e0aa5946dbb0"
-    },
-    "mk": {
-      "purpose": "Scratch script from an agent's workspace that turns a design-rule listing into resize operations by fixed drive-strength steps; not part of the product.",
-      "hash": "23fbef604854"
-    },
-    "cone": {
-      "purpose": "Scratch script from an agent's workspace that walks a scenario netlist by regular expression; not part of the product.",
-      "hash": "d6eb568715d8"
-    },
-    "mk2": {
-      "purpose": "Scratch script from an agent's workspace that writes ECO operations from a design-rule listing; not part of the product.",
-      "hash": "4be9d47df34e"
-    },
-    "e1": {
-      "purpose": "Scratch script from an agent's workspace that builds one ECO patch from a saved path, using mk; not part of the product.",
-      "hash": "8848dd730087"
-    },
-    "e4": {
-      "purpose": "Scratch script from an agent's workspace that builds one ECO patch from a design-rule listing, using mk; not part of the product.",
-      "hash": "625592ee1184"
-    },
-    "e5": {
-      "purpose": "Scratch script from an agent's workspace that rebuilds a patch from dropped operations, using mk; not part of the product.",
-      "hash": "0892a57f45a4"
-    },
-    "gen7": {
-      "purpose": "Scratch script from an agent's workspace that generates resize operations from a design-rule listing; not part of the product.",
-      "hash": "cc9ae0f713f4"
-    },
-    "gendrv": {
-      "purpose": "Scratch script from an agent's workspace that generates design-rule ECO operations in several modes; not part of the product.",
-      "hash": "a5c384ec37b2"
-    },
-    "cmp": {
-      "purpose": "Scratch script from an agent's workspace that compares guard-band design-rule files of two runs; not part of the product.",
-      "hash": "4b7c80a08cf6"
-    },
-    "diff": {
-      "purpose": "Scratch script from an agent's workspace that compares a design-rule view between two runs; not part of the product.",
-      "hash": "b73ba74d9183"
-    },
-    "build6": {
-      "purpose": "Scratch script from an agent's workspace that assembles one ECO patch; not part of the product.",
-      "hash": "82889dde0efd"
-    },
-    "mk_resize": {
-      "purpose": "Scratch script from an agent's workspace that picks stronger cell variants for violating drivers; not part of the product.",
-      "hash": "27d579e12862"
-    },
-    "var": {
-      "purpose": "Scratch helper from an agent's workspace that caches the drive-strength variants of a cell; not part of the product.",
-      "hash": "ba50c16ceb2b"
-    },
-    "mk3": {
-      "purpose": "Scratch script from an agent's workspace that writes ECO operations with a strength boost and a skip list; not part of the product.",
-      "hash": "796678e31020"
-    },
-    "gather": {
-      "purpose": "Scratch script from an agent's workspace that collects one cluster's paths through sta-loop; not part of the product.",
-      "hash": "697bff0c7373"
-    },
-    "lib": {
-      "purpose": "Scratch helper from an agent's workspace that wraps sta-loop calls and a cell-variant cache; not part of the product.",
-      "hash": "b571ddacca4f"
-    },
-    "build_explainer": {
-      "purpose": "Builds the from-the-basics PDF explainer of the project (docs/explainer) with ReportLab; its numbers are typed in from the scored runs of 14 December.",
-      "hash": "b987fe70f14c"
-    }
+ "summary": "A command-line loop around OpenSTA and OpenROAD that lets an agent triage timing violations on a placed design: each cluster of failing paths is classed as a constraint bug, fixable by ECO, or needing an RTL change. It runs on three Sky130 designs, applies ECOs only through seven acceptance gates, proposes constraint changes only with a tool-made proof, checks every claim in a findings ledger, and has been audited and then run with agents confined to a sandbox.",
+ "components": {
+  "sta_loop": {
+   "purpose": "The loop itself: times the design, clusters violations, proves or refutes exceptions, gates ECO patches (also in the routed design), signs off on extracted parasitics, runs repair trials, keeps the findings ledger and reports.",
+   "hash": "3db53a94d6d2"
   },
-  "flow": [
-    "`sta-loop init` copies a scenario (netlist, constraints, intent) into a workspace and times it at the setup and hold corners with fresh OpenSTA processes.",
-    "`clusters`, `path`, `drv` and `whatif` show the agent the failing paths, the design-rule violators and what timing would be under changed constraints, each as a recorded run.",
-    "`prove-mcp`, `check-reset-sync` and `check-crossing` give a formal or structural verdict on an exception; `propose-sdc` accepts a constraint change only with such a verdict and leaves it for a person to approve.",
-    "`eco` first leaves out operations on paths the workspace's own evidence explains as constraint bugs, then places and routes the patch and keeps it only if all six gates pass in every view, retrying with linked operations left out.",
-    "`finding` records each cause in a ledger that checks the cited runs, proofs and ECOs; `report` lists what was fixed, proposed and still open.",
-    "`signoff` detail-routes and extracts the design in force, lists the nets that violate after extraction, stores each net's extracted/estimated wire-capacitance ratio (times a 1.25 route-variation margin) and re-measures, so `drv` and the design-rule gate show those nets; the agent fixes them by ordinary ECO and runs `signoff` again, and `score` grades the finished workspace against the hidden key."
-  ],
-  "works": [
-    "93 test functions are defined, 8 of them new for the signoff step (per-net factor applied to one net only and never below 1.3, factors never fall, both signoff records kept, a finding cites a signoff by id, the audit exemption). They use a stand-in for the detailed route. The suite was not run for this description; the previous stage recorded 85 passing.",
-    "Six blind re-runs on the changed loop (14 December, t01, t03, a03, a04, a06, a08): 14 of 14 seeded faults classified correctly, no false waivers, no forbidden reads in 210 audited tool calls, 49 of 49 ECO attempts accepted (4 on the automatic retry).",
-    "In those six runs, violating pins after extraction fell to 2, 2, 3, 14, 3 and 3 (from 5, 13, 14, 37, 23 and 27 in the earlier runs of the same scenarios; OpenROAD repair leaves 145 to 433), and hold failures after extraction were 0 except 1 in a04.",
-    "Per-net calibration measured on 29 extracted designs: scaling each net by max(1.3, its own ratio) flagged exactly the nets that violated after extraction, none missed and none extra; on four workspace copies, every net fixed after a signoff stayed fixed in the next route.",
-    "Still in force from earlier stages and exercised by tests: the six gates, the rejection account and retry, the 40 ps hold routing margin, the constraint-bug-path rule, `path --whatif` and `finding --amend`."
-  ],
-  "not_yet": [
-    "Design rules after routing do not converge to zero: each signoff is a new route that puts a few new nets over a limit (a04 went 45, 7, 14 over three signoffs and ended with one route violation).",
-    "ECO inside a detailed-routed design is not built; the results document names it as what closing the last nets would need.",
-    "Only six of the 29 scenarios were run on the changed loop, one run each; a run now takes one to three hours because every signoff is a detailed route (866 to 2353 s measured).",
-    "The six re-runs used the loop before the last three fixes (citing a signoff in a finding, a tighter signoff stop rule, the audit exemption).",
-    "Seed, score, replay and signoff analysis are not executed by any test; the audit is covered by one test.",
-    "The trace page shows neither constraint-bug-path marks nor signoffs (no reference to either in `trace.py`).",
-    "No scenario or design the loop was not tuned on."
-  ],
-  "risks": [
-    "Assumes the 40 ps hold margin covers what routing takes away; it equals the largest loss seen on 29 signoffs of two designs, and fixed endpoints end at 28 to 30 ps, so a larger design could exceed it.",
-    "Assumes a 1.25 route-variation margin covers how much a net's capacitance moves between two routes; it is the 99th percentile on four workspaces of these two designs, and in replay 3 of 10 nets that went over in a second route moved more (up to 2.27), so those are seen only at the next signoff.",
-    "Assumes the plain 1.3 guard factor holds for nets a signoff has not measured, including every net an ECO creates; if not, their violations appear only at the next signoff.",
-    "Assumes the guard-band file under `signoff/guard_nets.json` is present and matches state; `ws.guard_nets` reads it without a check, so a missing file stops every timing run and a hand-edited one changes the gate silently.",
-    "Assumes the global-route SPEF and the extracted SPEF name nets the same way after `*NAME_MAP` and escape removal; a net whose names differ gets no ratio and stays on the plain factor without notice.",
-    "Assumes an agent's constraint finding is right when the rule marks or leaves out ECO operations and when endpoints are set aside; if the finding is wrong, marked design-rule fixes have sped up real paths and conditional ECOs need review.",
-    "Assumes a what-if run's constraint file is still on disk and unchanged; if not, `view._change` returns nothing silently and the finding simply has no effect on the gates.",
-    "Assumes every transcript line is valid JSON in the audit; a line that does not parse is skipped silently, so a malformed transcript could hide a forbidden read.",
-    "Assumes the faults seeded are representative; they are twelve synthetic kinds written by the author of the procedure, so real constraint files may fail in ways never tested."
-  ]
+  "bench": {
+   "purpose": "The benchmark side: seeds faults (optionally without tell-tale marks), grades workspaces, audits transcripts by allow-list, runs two OpenROAD baselines, replays findings, and runs agents in a sandbox.",
+   "hash": "1f8ef13c2f51"
+  },
+  "build_page": {
+   "purpose": "Builds the results page from score, audit, signoff and baseline files of all blind rounds; prose numbers in later sections are typed in from the same files.",
+   "hash": "d506c5cb614d"
+  },
+  "nl": {
+   "purpose": "Scratch netlist reader an agent under test left in its workspace under work/; not part of the product.",
+   "hash": "54661f0aab59"
+  },
+  "step": {
+   "purpose": "Scratch script from an agent's workspace that calls sta-loop clusters and saves the output; not part of the product.",
+   "hash": "e0aa5946dbb0"
+  },
+  "mk": {
+   "purpose": "Scratch script from an agent's workspace that turns a design-rule listing into resize operations by fixed drive-strength steps; not part of the product.",
+   "hash": "2661677feaa6"
+  },
+  "cone": {
+   "purpose": "Scratch script from an agent's workspace that walks a scenario netlist by regular expression; not part of the product.",
+   "hash": "d6eb568715d8"
+  },
+  "mk2": {
+   "purpose": "Scratch script from an agent's workspace that writes ECO operations from a design-rule listing; not part of the product.",
+   "hash": "4be9d47df34e"
+  },
+  "e1": {
+   "purpose": "Scratch script from an agent's workspace that builds one ECO patch from a saved path, using mk; not part of the product.",
+   "hash": "8848dd730087"
+  },
+  "e4": {
+   "purpose": "Scratch script from an agent's workspace that builds one ECO patch from a design-rule listing, using mk; not part of the product.",
+   "hash": "625592ee1184"
+  },
+  "e5": {
+   "purpose": "Scratch script from an agent's workspace that rebuilds a patch from dropped operations, using mk; not part of the product.",
+   "hash": "0892a57f45a4"
+  },
+  "gen7": {
+   "purpose": "Scratch script from an agent's workspace that generates resize operations from a design-rule listing; not part of the product.",
+   "hash": "cc9ae0f713f4"
+  },
+  "gendrv": {
+   "purpose": "Scratch script from an agent's workspace that generates design-rule ECO operations in several modes; not part of the product.",
+   "hash": "a5c384ec37b2"
+  },
+  "cmp": {
+   "purpose": "Scratch script from an agent's workspace that compares guard-band design-rule files of two runs; not part of the product.",
+   "hash": "4b7c80a08cf6"
+  },
+  "diff": {
+   "purpose": "Scratch script from an agent's workspace that compares a design-rule view between two runs; not part of the product.",
+   "hash": "b73ba74d9183"
+  },
+  "build6": {
+   "purpose": "Scratch script from an agent's workspace that assembles one ECO patch; not part of the product.",
+   "hash": "82889dde0efd"
+  },
+  "var": {
+   "purpose": "Scratch helper from an agent's workspace that caches the drive-strength variants of a cell; not part of the product.",
+   "hash": "ba50c16ceb2b"
+  },
+  "mk3": {
+   "purpose": "Scratch script from an agent's workspace that writes ECO operations with a strength boost and a skip list; not part of the product.",
+   "hash": "e5a61448f4ca"
+  },
+  "gather": {
+   "purpose": "Scratch script from an agent's workspace that collects one cluster's paths through sta-loop; not part of the product.",
+   "hash": "697bff0c7373"
+  },
+  "lib": {
+   "purpose": "Scratch helper from an agent's workspace that wraps sta-loop calls and a cell-variant cache; not part of the product.",
+   "hash": "b571ddacca4f"
+  },
+  "build_explainer": {
+   "purpose": "Builds the from-the-basics PDF explainer with ReportLab; its numbers are typed in from the scored runs, up to the final round of 21 December.",
+   "hash": "1187a22ad31f"
+  },
+  "so": {
+   "purpose": "Scratch script a sandboxed agent under test wrote in its workspace under work/ (final round, 21 December); not part of the product.",
+   "hash": "0b1faa4bf945"
+  },
+  "0010": {
+   "purpose": "Scratch script a sandboxed agent under test wrote in its workspace under work/ (final round, 21 December); not part of the product.",
+   "hash": "a64eafdec2bc"
+  },
+  "0013": {
+   "purpose": "Scratch script a sandboxed agent under test wrote in its workspace under work/ (final round, 21 December); not part of the product.",
+   "hash": "d1dc8acf2912"
+  },
+  "0015": {
+   "purpose": "Scratch script a sandboxed agent under test wrote in its workspace under work/ (final round, 21 December); not part of the product.",
+   "hash": "337067d08d1c"
+  },
+  "0019": {
+   "purpose": "Scratch script a sandboxed agent under test wrote in its workspace under work/ (final round, 21 December); not part of the product.",
+   "hash": "5ba96270b8c2"
+  },
+  "0020": {
+   "purpose": "Scratch script a sandboxed agent under test wrote in its workspace under work/ (final round, 21 December); not part of the product.",
+   "hash": "6e298266470b"
+  },
+  "0021": {
+   "purpose": "Scratch script a sandboxed agent under test wrote in its workspace under work/ (final round, 21 December); not part of the product.",
+   "hash": "e9931ecdc984"
+  },
+  "0023": {
+   "purpose": "Scratch script a sandboxed agent under test wrote in its workspace under work/ (final round, 21 December); not part of the product.",
+   "hash": "85f08882ddc5"
+  },
+  "0025": {
+   "purpose": "Scratch script a sandboxed agent under test wrote in its workspace under work/ (final round, 21 December); not part of the product.",
+   "hash": "ffe4637954ad"
+  },
+  "0041": {
+   "purpose": "Scratch script a sandboxed agent under test wrote in its workspace under work/ (final round, 21 December); not part of the product.",
+   "hash": "23a405621507"
+  },
+  "0003": {
+   "purpose": "Scratch script a sandboxed agent under test wrote in its workspace under work/ (final round, 21 December); not part of the product.",
+   "hash": "12e07dc6bc4e"
+  },
+  "0011": {
+   "purpose": "Scratch script a sandboxed agent under test wrote in its workspace under work/ (final round, 21 December); not part of the product.",
+   "hash": "25f19b48da44"
+  },
+  "0012": {
+   "purpose": "Scratch script a sandboxed agent under test wrote in its workspace under work/ (final round, 21 December); not part of the product.",
+   "hash": "b90261ada506"
+  },
+  "0017": {
+   "purpose": "Scratch script a sandboxed agent under test wrote in its workspace under work/ (final round, 21 December); not part of the product.",
+   "hash": "6ae3031f9395"
+  },
+  "0026": {
+   "purpose": "Scratch script a sandboxed agent under test wrote in its workspace under work/ (final round, 21 December); not part of the product.",
+   "hash": "a375e3819c6b"
+  },
+  "0028": {
+   "purpose": "Scratch script a sandboxed agent under test wrote in its workspace under work/ (final round, 21 December); not part of the product.",
+   "hash": "7bfe1fbe5915"
+  },
+  "0043": {
+   "purpose": "Scratch script a sandboxed agent under test wrote in its workspace under work/ (final round, 21 December); not part of the product.",
+   "hash": "28cc4819bfb5"
+  },
+  "0045": {
+   "purpose": "Scratch script a sandboxed agent under test wrote in its workspace under work/ (final round, 21 December); not part of the product.",
+   "hash": "f4c4b6c4d996"
+  },
+  "0050": {
+   "purpose": "Scratch script a sandboxed agent under test wrote in its workspace under work/ (final round, 21 December); not part of the product.",
+   "hash": "41890971d68b"
+  },
+  "0051": {
+   "purpose": "Scratch script a sandboxed agent under test wrote in its workspace under work/ (final round, 21 December); not part of the product.",
+   "hash": "dbee72a4447c"
+  },
+  "0052": {
+   "purpose": "Scratch script a sandboxed agent under test wrote in its workspace under work/ (final round, 21 December); not part of the product.",
+   "hash": "113f46739cb0"
+  },
+  "0053": {
+   "purpose": "Scratch script a sandboxed agent under test wrote in its workspace under work/ (final round, 21 December); not part of the product.",
+   "hash": "bb2f922c260f"
+  },
+  "0054": {
+   "purpose": "Scratch script a sandboxed agent under test wrote in its workspace under work/ (final round, 21 December); not part of the product.",
+   "hash": "745e98a984d9"
+  },
+  "0055": {
+   "purpose": "Scratch script a sandboxed agent under test wrote in its workspace under work/ (final round, 21 December); not part of the product.",
+   "hash": "d92c1afbcb15"
+  },
+  "0056": {
+   "purpose": "Scratch script a sandboxed agent under test wrote in its workspace under work/ (final round, 21 December); not part of the product.",
+   "hash": "17f3e14149ed"
+  },
+  "0057": {
+   "purpose": "Scratch script a sandboxed agent under test wrote in its workspace under work/ (final round, 21 December); not part of the product.",
+   "hash": "32d9922bd674"
+  },
+  "0031": {
+   "purpose": "Scratch script a sandboxed agent under test wrote in its workspace under work/ (final round, 21 December); not part of the product.",
+   "hash": "94c85e7167ca"
+  },
+  "0008": {
+   "purpose": "Scratch script a sandboxed agent under test wrote in its workspace under work/ (final round, 21 December); not part of the product.",
+   "hash": "abc010afc3ab"
+  },
+  "audit_section": {
+   "purpose": "Builds the two newest sections of the results page: the final sandboxed round and the audit of 21 December, read from stored result files.",
+   "hash": "6001b89782d6"
+  },
+  "sta": {
+   "purpose": "Helper a sandboxed agent's script imports to run a checked sta-loop command of its own workspace through a socket.",
+   "hash": "b58960c8bd9f"
+  },
+  "demo": {
+   "purpose": "Live demo script on one scenario where a clean-looking report hides a large failure behind a wrong exception.",
+   "hash": "7c49d22e51f4"
+  }
+ },
+ "flow": [
+  "`sta-loop init` copies a scenario (netlist, constraints, intent) into a workspace and times it at the setup and hold corners with fresh OpenSTA processes.",
+  "`clusters`, `path`, `drv` and `whatif` show the failing paths, the design-rule violators and timing under changed constraints, each as a recorded run; what-if text is checked before it is run.",
+  "`prove-mcp`, `check-reset-sync` and `check-crossing` give a formal or structural verdict on an exception; `propose-sdc` accepts a constraint change only with such a verdict and leaves it for a person to approve.",
+  "`eco` leaves out operations on paths the workspace's own evidence explains as constraint bugs, places and routes the patch, and keeps it only if all gates pass in every view; after a signoff the patch is made inside the routed design.",
+  "`repair-trial` runs OpenROAD's own repair on named endpoints of a copy; a 'needs RTL change' claim is accepted only for endpoints every trial left failing.",
+  "`finding` records each cause in a ledger that checks the cited runs, proofs, ECOs and trials against the claim; `signoff` routes and extracts; `report` lists what was fixed, proposed and still open, and `score` grades the workspace against the hidden key."
+ ],
+ "works": [
+  "142 tests pass (full run on 21 December on the final code). The sandbox and the generator's hardened option are exercised by the final round, not by tests.",
+  "Final round, 21 December: 9 new scenarios on three designs with agents in the sandbox: 14 of 14 seeded faults classified correctly, 0 false waivers, 3 of 3 fault-free scenarios kept clean, 68 of 70 ECO attempts accepted, every run ending with 1 violating pin, 0 hold failures and 0 route violations after routing; 5 of 780 tool calls refused, all for a file name without its path.",
+  "Rounds 4 to 6 (95 runs whose transcripts exist) re-audited by allow-list: 0 flagged calls, 0 writes to tool state; scored again with one finding per fault, the results are unchanged.",
+  "A second, fairer OpenROAD baseline was measured on 35 runs after routing: violating pins 74 (loop), 5,497 (first baseline), 168 (second); hold failures 6, 43, 9; setup failures 433, 264, 241.",
+  "All 292 recorded findings were replayed through the tightened ledger: no timing or constraint claim refused; 36 design-rule 'fixed' claims would now be 'partly fixed'."
+ ],
+ "not_yet": [
+  "Faults written by someone outside the project, on a design not used here: all results use 26 fault instances of twelve kinds on three small open designs.",
+  "The scorer matches a finding's class and words, not its endpoints.",
+  "No operation that buffers off a net's less urgent loads; OpenROAD closes some real paths with it that the loop leaves open.",
+  "A set-aside takes the value of the cited what-if run as given, and an ECO accepted before the constraint finding that explains its paths is listed in the report, not screened.",
+  "The sandbox server, its launcher, the generator's hardened option, the baselines and the replay tool are not covered by tests.",
+  "The transcripts of 43 early runs no longer exist, so their audit cannot be repeated."
+ ],
+ "risks": [
+  "Assumes the 40 ps hold margin and the 1.25 route-variation margin, both calibrated on these three designs, carry over; if not, hold or design-rule failures appear only at the next signoff.",
+  "Assumes an agent's constraint finding is right when the tool marks or leaves out ECO operations and sets endpoints aside; if it is wrong, marked fixes have sped up real paths and conditional ECOs need review.",
+  "Assumes a repair trial that leaves an endpoint failing means no cell change closes it; it is evidence from one recipe, not a proof.",
+  "Assumes the multicycle proof's model matches the silicon: settled register values on one clock; it answers 'inconclusive' for the two cases it is known not to cover, and nothing checks others.",
+  "Assumes the sandbox server's path and argument checks are complete; a sta-loop option that reads a file and is not on its list would be a way out, and no test covers the server.",
+  "Assumes the second OpenROAD baseline is a fair recipe; it still gets no pass after routing, and a better-tuned one could change the comparison again.",
+  "Assumes the seeded faults are representative; real constraint files may fail in ways never tested."
+ ]
 }

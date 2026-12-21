@@ -434,7 +434,7 @@ sub = {
     "OLD_BETTER": sum(1 for r in allr if r["sg"]["old"] < r["sg"]["tool"]),
     "FAM_ROWS": fam_table(), "RUN_ROWS": run_table(), "SIGNOFF_ROWS": signoff_table(), "SHORTFALLS": shortfalls(), "DEEP_ROWS": deep_rows(),
     "O_RUNS": len(old), "O_CORRECT": o_correct, "O_SEEDED": o_seeded, "O_ATT": o_att, "O_ACC": o_acc,
-    "O_STALLED": sum(1 for r in old if r["pins"][2] > 3), "V7": v7_section(), "V9": audit_section.build(ROOT, ROUNDS) + v11_section() + v9_section(), "OPEN_REAL": len(open_real), "OPEN_REAL_NAMES": names(open_real) or "none",
+    "O_STALLED": sum(1 for r in old if r["pins"][2] > 3), "V7": v7_section(), "V9": audit_section.round7(ROOT) + audit_section.build(ROOT, ROUNDS) + v11_section() + v9_section(), "OPEN_REAL": len(open_real), "OPEN_REAL_NAMES": names(open_real) or "none",
 }
 page = (Path(__file__).parent / "template.html").read_text()
 for k, v in sub.items():

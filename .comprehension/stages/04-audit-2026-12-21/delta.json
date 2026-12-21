@@ -1,0 +1,2945 @@
+{
+  "first_stage": false,
+  "added": [
+    "0001",
+    "0002",
+    "0003",
+    "0004",
+    "0005",
+    "0006",
+    "0007",
+    "0008",
+    "0009",
+    "0010",
+    "0011",
+    "0012",
+    "0013",
+    "0014",
+    "0015",
+    "0016",
+    "0017",
+    "0018",
+    "0019",
+    "0020",
+    "0021",
+    "0021:target",
+    "0022",
+    "0023",
+    "0024",
+    "0025",
+    "0026",
+    "0027",
+    "0028",
+    "0029",
+    "0030",
+    "0031",
+    "0032",
+    "0033",
+    "0035",
+    "0036",
+    "0037",
+    "0038",
+    "0039",
+    "0040",
+    "0041",
+    "0042",
+    "0043",
+    "0043:show",
+    "0044",
+    "0045",
+    "0046",
+    "0048",
+    "0049",
+    "0050",
+    "0051",
+    "0052",
+    "0053",
+    "0054",
+    "0055",
+    "0056",
+    "0057",
+    "0059",
+    "0060",
+    "audit_section",
+    "audit_section:_pins",
+    "audit_section:build",
+    "audit_section:compare",
+    "audit_section:round7",
+    "bench.audit:_allowed",
+    "bench.audit:_expand",
+    "bench.audit:_inside",
+    "bench.audit:_rel",
+    "bench.audit:_segments",
+    "bench.audit:command_flags",
+    "bench.audit:path_flags",
+    "bench.audit:shell_effects",
+    "bench.recheck",
+    "bench.recheck:main",
+    "bench.sandbox",
+    "bench.sandbox.run",
+    "bench.sandbox.run:main",
+    "bench.sandbox.server",
+    "bench.sandbox.server:capped",
+    "bench.sandbox.server:check_sta",
+    "bench.sandbox.server:inside",
+    "bench.sandbox.server:log",
+    "bench.sandbox.server:main",
+    "bench.sandbox.server:readable",
+    "bench.sandbox.server:run_sta",
+    "bench.sandbox.server:scratch_file",
+    "bench.sandbox.server:serve_socket",
+    "bench.sandbox.server:t_list_dir",
+    "bench.sandbox.server:t_python",
+    "bench.sandbox.server:t_read_file",
+    "bench.sandbox.server:t_sta_loop",
+    "bench.sandbox.server:t_write_file",
+    "bench.score:_one_to_one",
+    "bench.seed:copies",
+    "bench.seed:decoys",
+    "bench.seed:order",
+    "bench.seed:thin",
+    "bench.seed:used_sets",
+    "bench.seed:with_decoys",
+    "bench.seed_chanfilt",
+    "bench.seed_chanfilt:build_scenario",
+    "bench.seed_chanfilt:golden_netlist",
+    "bench.seed_chanfilt:golden_sdc",
+    "bench.seed_chanfilt:intent_md",
+    "bench.seed_chanfilt:is_env",
+    "bench.seed_chanfilt:is_fir",
+    "bench.seed_chanfilt:main_generate",
+    "bench.seed_chanfilt:observe",
+    "bench.seed_chanfilt:pick_faults",
+    "bench.seed_chanfilt:place",
+    "bench.seed_chanfilt:render_sdc",
+    "bench.seed_chanfilt:synth",
+    "bench.seed_chanfilt:timed",
+    "bench.seed_chanfilt:validate_golden",
+    "bench.seed_chanfilt:weak_driver_targets",
+    "bench.strong_baseline",
+    "bench.strong_baseline:main",
+    "build_explainer",
+    "build_explainer:B",
+    "build_explainer:H1",
+    "build_explainer:H2",
+    "build_explainer:H3",
+    "build_explainer:P",
+    "build_explainer:arrow",
+    "build_explainer:box",
+    "build_explainer:callout",
+    "build_explainer:elbow",
+    "build_explainer:fig_bench",
+    "build_explainer:fig_bins",
+    "build_explainer:fig_flow",
+    "build_explainer:fig_gates",
+    "build_explainer:fig_lanes",
+    "build_explainer:fig_timing",
+    "build_explainer:figure",
+    "build_explainer:label",
+    "build_explainer:on_page",
+    "build_explainer:table",
+    "build_page:_rnd",
+    "build_page:v11_section",
+    "build_page:v9_section",
+    "cl",
+    "demo",
+    "demo:gates",
+    "demo:run",
+    "demo:say",
+    "demo:step",
+    "demo:timing",
+    "demo:took",
+    "dl",
+    "drvls",
+    "esum",
+    "gen4",
+    "gen6",
+    "ls",
+    "mk1",
+    "mk3:size",
+    "mk3:var",
+    "mk3b",
+    "mkf",
+    "mkfind",
+    "plan",
+    "rep",
+    "sh",
+    "so",
+    "so:short",
+    "sta",
+    "sta:sta_json",
+    "sta:sta_loop",
+    "sta_loop.blame:route_why",
+    "sta_loop.cli:cmd_repair_trial",
+    "sta_loop.eco:_apply",
+    "sta_loop.ledger:_base_run",
+    "sta_loop.ledger:_constraint_evidence",
+    "sta_loop.ledger:_design_rule_fixed",
+    "sta_loop.ledger:_eco_before_explanation",
+    "sta_loop.ledger:_explained",
+    "sta_loop.ledger:_failing_in",
+    "sta_loop.ledger:_fixed_violation",
+    "sta_loop.ledger:_needs_rtl_change",
+    "sta_loop.ledger:_netlist_sha",
+    "sta_loop.ledger:_now",
+    "sta_loop.ledger:_signoff_failing",
+    "sta_loop.ledger:_signoff_record",
+    "sta_loop.ledger:_signoff_view",
+    "sta_loop.ledger:_stale_fixed",
+    "sta_loop.ledger:_still",
+    "sta_loop.ledger:_still_rtl",
+    "sta_loop.ledger:_unnamed",
+    "sta_loop.ledger:_view_sdc",
+    "sta_loop.ledger:drc_remainder",
+    "sta_loop.ledger:exception_only",
+    "sta_loop.ledger:last_signoff",
+    "sta_loop.ledger:route_open",
+    "sta_loop.ledger:was_in_force",
+    "sta_loop.opensta:container_name",
+    "sta_loop.opensta:kill",
+    "sta_loop.opensta:launch",
+    "sta_loop.phys:_num",
+    "sta_loop.phys:eco_routed",
+    "sta_loop.phys:reextract",
+    "sta_loop.phys:repair_strong",
+    "sta_loop.phys:route_violation_nets",
+    "sta_loop.routability",
+    "sta_loop.routability:_key",
+    "sta_loop.routability:gate",
+    "sta_loop.routability:limit",
+    "sta_loop.routability:measure",
+    "sta_loop.routability:of",
+    "sta_loop.routability:parse",
+    "sta_loop.routability:routed_note",
+    "sta_loop.routability:start",
+    "sta_loop.routed",
+    "sta_loop.routed:describe",
+    "sta_loop.routed:in_force",
+    "sta_loop.routed:record",
+    "sta_loop.routed:source",
+    "sta_loop.run:is_extracted",
+    "sta_loop.run:plain_view",
+    "sta_loop.sdc:_safe_text",
+    "sta_loop.signoff:_by_driver",
+    "sta_loop.signoff:_routed",
+    "sta_loop.signoff:_time",
+    "sta_loop.trial",
+    "sta_loop.trial:_constraints",
+    "sta_loop.trial:_setup",
+    "sta_loop.trial:changed_cells",
+    "sta_loop.trial:closable_open",
+    "sta_loop.trial:failing_under",
+    "sta_loop.trial:pick",
+    "sta_loop.trial:run",
+    "sta_loop.trial:same_view",
+    "sta_loop.view:_diff",
+    "sta_loop.ws:lock",
+    "sta_loop.ws:routed"
+  ],
+  "removed": [
+    "mk3:drv",
+    "mk3:variants",
+    "mk_resize:strength",
+    "show:show"
+  ],
+  "changed": [
+    "bench.audit",
+    "bench.audit:audit",
+    "bench.score",
+    "bench.score:_evidence_ok",
+    "bench.score:score",
+    "bench.seed",
+    "bench.seed:build_scenario",
+    "bench.seed:golden_netlist",
+    "bench.seed:main_generate",
+    "bench.seed:pick_faults",
+    "bench.seed:validate_golden",
+    "bench.seed_aes",
+    "bench.seed_aes:main_generate",
+    "bench.seed_aes:pick_faults",
+    "bench.seed_aes:validate_golden",
+    "build_page",
+    "build_page:v7_section",
+    "drv",
+    "drvsum",
+    "ecosum",
+    "mk",
+    "mk3",
+    "mk_resize",
+    "show",
+    "sta_loop.blame",
+    "sta_loop.blame:_hold_rows",
+    "sta_loop.blame:budget",
+    "sta_loop.blame:desc",
+    "sta_loop.blame:offenders",
+    "sta_loop.blame:plan",
+    "sta_loop.cli",
+    "sta_loop.cli:cmd_bench",
+    "sta_loop.cli:cmd_eco",
+    "sta_loop.cli:cmd_finding",
+    "sta_loop.cli:cmd_status",
+    "sta_loop.cli:main",
+    "sta_loop.cluster:drv_clusters",
+    "sta_loop.eco",
+    "sta_loop.eco:_attempt",
+    "sta_loop.eco:_hold_margin",
+    "sta_loop.eco:apply",
+    "sta_loop.eco:gate",
+    "sta_loop.eco:validate",
+    "sta_loop.formal:prove_multicycle",
+    "sta_loop.ledger",
+    "sta_loop.ledger:_check",
+    "sta_loop.ledger:_failing",
+    "sta_loop.ledger:_open_violation",
+    "sta_loop.ledger:add",
+    "sta_loop.ledger:amend",
+    "sta_loop.ledger:report",
+    "sta_loop.opensta",
+    "sta_loop.opensta:docker_cmd",
+    "sta_loop.opensta:run_openroad",
+    "sta_loop.opensta:run_tcl",
+    "sta_loop.phys",
+    "sta_loop.phys:signoff",
+    "sta_loop.run",
+    "sta_loop.run:run",
+    "sta_loop.run:run_corner",
+    "sta_loop.run:tool_version",
+    "sta_loop.sdc",
+    "sta_loop.sdc:whatif",
+    "sta_loop.signoff",
+    "sta_loop.signoff:public",
+    "sta_loop.signoff:run",
+    "sta_loop.trace:_finding",
+    "sta_loop.view",
+    "sta_loop.view:_change",
+    "sta_loop.ws",
+    "sta_loop.ws:sta",
+    "sum",
+    "summ"
+  ],
+  "edges_added": [
+    [
+      "0003",
+      "sta:sta_json"
+    ],
+    [
+      "0008",
+      "sta:sta_json"
+    ],
+    [
+      "0010",
+      "sta:sta_json"
+    ],
+    [
+      "0011",
+      "sta:sta_json"
+    ],
+    [
+      "0011",
+      "sta:sta_loop"
+    ],
+    [
+      "0012",
+      "sta:sta_json"
+    ],
+    [
+      "0013",
+      "sta:sta_json"
+    ],
+    [
+      "0015",
+      "sta:sta_json"
+    ],
+    [
+      "0017",
+      "sta:sta_json"
+    ],
+    [
+      "0019",
+      "sta:sta_json"
+    ],
+    [
+      "0020",
+      "sta:sta_json"
+    ],
+    [
+      "0021",
+      "0021:target"
+    ],
+    [
+      "0023",
+      "sta:sta_json"
+    ],
+    [
+      "0025",
+      "sta:sta_json"
+    ],
+    [
+      "0026",
+      "sta:sta_json"
+    ],
+    [
+      "0028",
+      "sta:sta_json"
+    ],
+    [
+      "0031",
+      "sta:sta_json"
+    ],
+    [
+      "0041",
+      "sta:sta_loop"
+    ],
+    [
+      "0043",
+      "0043:show"
+    ],
+    [
+      "0045",
+      "sta:sta_json"
+    ],
+    [
+      "0050",
+      "sta:sta_json"
+    ],
+    [
+      "0051",
+      "sta:sta_json"
+    ],
+    [
+      "0052",
+      "sta:sta_loop"
+    ],
+    [
+      "0053",
+      "sta:sta_loop"
+    ],
+    [
+      "0054",
+      "sta:sta_loop"
+    ],
+    [
+      "0055",
+      "sta:sta_loop"
+    ],
+    [
+      "0056",
+      "sta:sta_loop"
+    ],
+    [
+      "0057",
+      "sta:sta_loop"
+    ],
+    [
+      "audit_section:build",
+      "audit_section:compare"
+    ],
+    [
+      "audit_section:compare",
+      "audit_section:_pins"
+    ],
+    [
+      "bench.audit:audit",
+      "bench.audit:_allowed"
+    ],
+    [
+      "bench.audit:audit",
+      "bench.audit:_rel"
+    ],
+    [
+      "bench.audit:audit",
+      "bench.audit:command_flags"
+    ],
+    [
+      "bench.audit:audit",
+      "bench.audit:path_flags"
+    ],
+    [
+      "bench.audit:audit",
+      "bench.audit:shell_effects"
+    ],
+    [
+      "bench.audit:command_flags",
+      "bench.audit:_allowed"
+    ],
+    [
+      "bench.audit:command_flags",
+      "bench.audit:_expand"
+    ],
+    [
+      "bench.audit:command_flags",
+      "bench.audit:_rel"
+    ],
+    [
+      "bench.audit:command_flags",
+      "bench.audit:_segments"
+    ],
+    [
+      "bench.audit:path_flags",
+      "bench.audit:_allowed"
+    ],
+    [
+      "bench.audit:shell_effects",
+      "bench.audit:_expand"
+    ],
+    [
+      "bench.audit:shell_effects",
+      "bench.audit:_inside"
+    ],
+    [
+      "bench.audit:shell_effects",
+      "bench.audit:_segments"
+    ],
+    [
+      "bench.recheck",
+      "bench.recheck:main"
+    ],
+    [
+      "bench.recheck:main",
+      "sta_loop.ledger:_as_written"
+    ],
+    [
+      "bench.recheck:main",
+      "sta_loop.ledger:_check"
+    ],
+    [
+      "bench.sandbox.run",
+      "bench.sandbox.run:main"
+    ],
+    [
+      "bench.sandbox.server",
+      "bench.sandbox.server:main"
+    ],
+    [
+      "bench.sandbox.server:capped",
+      "bench.sandbox.server:scratch_file"
+    ],
+    [
+      "bench.sandbox.server:check_sta",
+      "bench.sandbox.server:inside"
+    ],
+    [
+      "bench.sandbox.server:main",
+      "bench.sandbox.server:log"
+    ],
+    [
+      "bench.sandbox.server:readable",
+      "bench.sandbox.server:inside"
+    ],
+    [
+      "bench.sandbox.server:run_sta",
+      "bench.sandbox.server:check_sta"
+    ],
+    [
+      "bench.sandbox.server:run_sta",
+      "bench.sandbox.server:log"
+    ],
+    [
+      "bench.sandbox.server:scratch_file",
+      "bench.sandbox.server:inside"
+    ],
+    [
+      "bench.sandbox.server:serve_socket",
+      "bench.sandbox.server:run_sta"
+    ],
+    [
+      "bench.sandbox.server:t_list_dir",
+      "bench.sandbox.server:readable"
+    ],
+    [
+      "bench.sandbox.server:t_python",
+      "bench.sandbox.server:capped"
+    ],
+    [
+      "bench.sandbox.server:t_python",
+      "bench.sandbox.server:log"
+    ],
+    [
+      "bench.sandbox.server:t_read_file",
+      "bench.sandbox.server:readable"
+    ],
+    [
+      "bench.sandbox.server:t_sta_loop",
+      "bench.sandbox.server:capped"
+    ],
+    [
+      "bench.sandbox.server:t_sta_loop",
+      "bench.sandbox.server:run_sta"
+    ],
+    [
+      "bench.sandbox.server:t_write_file",
+      "bench.sandbox.server:scratch_file"
+    ],
+    [
+      "bench.score:score",
+      "bench.score:_one_to_one"
+    ],
+    [
+      "bench.seed:build_scenario",
+      "bench.seed:decoys"
+    ],
+    [
+      "bench.seed:copies",
+      "sta_loop.run:sha256"
+    ],
+    [
+      "bench.seed:golden_netlist",
+      "bench.seed:golden_sdc"
+    ],
+    [
+      "bench.seed:golden_netlist",
+      "bench.seed:place"
+    ],
+    [
+      "bench.seed:golden_netlist",
+      "bench.seed:timed"
+    ],
+    [
+      "bench.seed:golden_netlist",
+      "bench.seed:with_decoys"
+    ],
+    [
+      "bench.seed:main_generate",
+      "bench.seed:order"
+    ],
+    [
+      "bench.seed:main_generate",
+      "bench.seed:used_sets"
+    ],
+    [
+      "bench.seed:validate_golden",
+      "bench.seed:thin"
+    ],
+    [
+      "bench.seed_aes:main_generate",
+      "bench.seed:order"
+    ],
+    [
+      "bench.seed_aes:main_generate",
+      "bench.seed:used_sets"
+    ],
+    [
+      "bench.seed_aes:validate_golden",
+      "bench.seed:thin"
+    ],
+    [
+      "bench.seed_chanfilt:build_scenario",
+      "bench.seed:decoys"
+    ],
+    [
+      "bench.seed_chanfilt:build_scenario",
+      "bench.seed_chanfilt:golden_netlist"
+    ],
+    [
+      "bench.seed_chanfilt:build_scenario",
+      "bench.seed_chanfilt:intent_md"
+    ],
+    [
+      "bench.seed_chanfilt:build_scenario",
+      "bench.seed_chanfilt:place"
+    ],
+    [
+      "bench.seed_chanfilt:build_scenario",
+      "bench.seed_chanfilt:render_sdc"
+    ],
+    [
+      "bench.seed_chanfilt:build_scenario",
+      "bench.seed_chanfilt:weak_driver_targets"
+    ],
+    [
+      "bench.seed_chanfilt:golden_netlist",
+      "bench.seed:with_decoys"
+    ],
+    [
+      "bench.seed_chanfilt:golden_netlist",
+      "bench.seed_chanfilt:golden_sdc"
+    ],
+    [
+      "bench.seed_chanfilt:golden_netlist",
+      "bench.seed_chanfilt:place"
+    ],
+    [
+      "bench.seed_chanfilt:golden_netlist",
+      "bench.seed_chanfilt:synth"
+    ],
+    [
+      "bench.seed_chanfilt:golden_netlist",
+      "bench.seed_chanfilt:timed"
+    ],
+    [
+      "bench.seed_chanfilt:golden_sdc",
+      "bench.seed_chanfilt:render_sdc"
+    ],
+    [
+      "bench.seed_chanfilt:main_generate",
+      "bench.seed:clear"
+    ],
+    [
+      "bench.seed_chanfilt:main_generate",
+      "bench.seed:order"
+    ],
+    [
+      "bench.seed_chanfilt:main_generate",
+      "bench.seed:used_sets"
+    ],
+    [
+      "bench.seed_chanfilt:main_generate",
+      "bench.seed_chanfilt:build_scenario"
+    ],
+    [
+      "bench.seed_chanfilt:main_generate",
+      "bench.seed_chanfilt:observe"
+    ],
+    [
+      "bench.seed_chanfilt:main_generate",
+      "bench.seed_chanfilt:pick_faults"
+    ],
+    [
+      "bench.seed_chanfilt:main_generate",
+      "bench.seed_chanfilt:timed"
+    ],
+    [
+      "bench.seed_chanfilt:main_generate",
+      "bench.seed_chanfilt:validate_golden"
+    ],
+    [
+      "bench.seed_chanfilt:main_generate",
+      "sta_loop.phys:repair"
+    ],
+    [
+      "bench.seed_chanfilt:main_generate",
+      "sta_loop.run:headline"
+    ],
+    [
+      "bench.seed_chanfilt:observe",
+      "bench.seed_chanfilt:is_env"
+    ],
+    [
+      "bench.seed_chanfilt:observe",
+      "bench.seed_chanfilt:is_fir"
+    ],
+    [
+      "bench.seed_chanfilt:place",
+      "bench.seed_chanfilt:golden_sdc"
+    ],
+    [
+      "bench.seed_chanfilt:place",
+      "sta_loop.phys:build"
+    ],
+    [
+      "bench.seed_chanfilt:synth",
+      "sta_loop.paths:rel"
+    ],
+    [
+      "bench.seed_chanfilt:timed",
+      "sta_loop.run:run"
+    ],
+    [
+      "bench.seed_chanfilt:validate_golden",
+      "bench.seed:thin"
+    ],
+    [
+      "bench.seed_chanfilt:validate_golden",
+      "bench.seed_chanfilt:golden_netlist"
+    ],
+    [
+      "bench.seed_chanfilt:validate_golden",
+      "bench.seed_chanfilt:golden_sdc"
+    ],
+    [
+      "bench.seed_chanfilt:validate_golden",
+      "bench.seed_chanfilt:is_env"
+    ],
+    [
+      "bench.seed_chanfilt:validate_golden",
+      "bench.seed_chanfilt:place"
+    ],
+    [
+      "bench.seed_chanfilt:validate_golden",
+      "bench.seed_chanfilt:timed"
+    ],
+    [
+      "bench.seed_chanfilt:validate_golden",
+      "sta_loop.run:headline"
+    ],
+    [
+      "bench.seed_chanfilt:weak_driver_targets",
+      "bench.seed_chanfilt:golden_netlist"
+    ],
+    [
+      "bench.seed_chanfilt:weak_driver_targets",
+      "bench.seed_chanfilt:golden_sdc"
+    ],
+    [
+      "bench.seed_chanfilt:weak_driver_targets",
+      "bench.seed_chanfilt:is_fir"
+    ],
+    [
+      "bench.seed_chanfilt:weak_driver_targets",
+      "bench.seed_chanfilt:place"
+    ],
+    [
+      "bench.seed_chanfilt:weak_driver_targets",
+      "bench.seed_chanfilt:timed"
+    ],
+    [
+      "bench.strong_baseline",
+      "bench.strong_baseline:main"
+    ],
+    [
+      "bench.strong_baseline:main",
+      "sta_loop.phys:repair_strong"
+    ],
+    [
+      "bench.strong_baseline:main",
+      "sta_loop.phys:signoff"
+    ],
+    [
+      "bench.strong_baseline:main",
+      "sta_loop.run:headline"
+    ],
+    [
+      "bench.strong_baseline:main",
+      "sta_loop.run:run"
+    ],
+    [
+      "build_explainer",
+      "build_explainer:B"
+    ],
+    [
+      "build_explainer",
+      "build_explainer:H1"
+    ],
+    [
+      "build_explainer",
+      "build_explainer:H2"
+    ],
+    [
+      "build_explainer",
+      "build_explainer:H3"
+    ],
+    [
+      "build_explainer",
+      "build_explainer:P"
+    ],
+    [
+      "build_explainer",
+      "build_explainer:callout"
+    ],
+    [
+      "build_explainer",
+      "build_explainer:fig_bench"
+    ],
+    [
+      "build_explainer",
+      "build_explainer:fig_bins"
+    ],
+    [
+      "build_explainer",
+      "build_explainer:fig_flow"
+    ],
+    [
+      "build_explainer",
+      "build_explainer:fig_gates"
+    ],
+    [
+      "build_explainer",
+      "build_explainer:fig_lanes"
+    ],
+    [
+      "build_explainer",
+      "build_explainer:fig_timing"
+    ],
+    [
+      "build_explainer",
+      "build_explainer:figure"
+    ],
+    [
+      "build_explainer",
+      "build_explainer:table"
+    ],
+    [
+      "build_explainer:elbow",
+      "build_explainer:arrow"
+    ],
+    [
+      "build_explainer:fig_bench",
+      "build_explainer:arrow"
+    ],
+    [
+      "build_explainer:fig_bench",
+      "build_explainer:box"
+    ],
+    [
+      "build_explainer:fig_bins",
+      "build_explainer:arrow"
+    ],
+    [
+      "build_explainer:fig_bins",
+      "build_explainer:box"
+    ],
+    [
+      "build_explainer:fig_bins",
+      "build_explainer:label"
+    ],
+    [
+      "build_explainer:fig_flow",
+      "build_explainer:arrow"
+    ],
+    [
+      "build_explainer:fig_flow",
+      "build_explainer:box"
+    ],
+    [
+      "build_explainer:fig_flow",
+      "build_explainer:label"
+    ],
+    [
+      "build_explainer:fig_gates",
+      "build_explainer:arrow"
+    ],
+    [
+      "build_explainer:fig_gates",
+      "build_explainer:box"
+    ],
+    [
+      "build_explainer:fig_gates",
+      "build_explainer:label"
+    ],
+    [
+      "build_explainer:fig_lanes",
+      "build_explainer:arrow"
+    ],
+    [
+      "build_explainer:fig_lanes",
+      "build_explainer:box"
+    ],
+    [
+      "build_explainer:fig_lanes",
+      "build_explainer:elbow"
+    ],
+    [
+      "build_explainer:fig_lanes",
+      "build_explainer:label"
+    ],
+    [
+      "build_explainer:fig_timing",
+      "build_explainer:arrow"
+    ],
+    [
+      "build_explainer:fig_timing",
+      "build_explainer:box"
+    ],
+    [
+      "build_explainer:fig_timing",
+      "build_explainer:label"
+    ],
+    [
+      "build_page",
+      "audit_section:build"
+    ],
+    [
+      "build_page",
+      "audit_section:round7"
+    ],
+    [
+      "build_page",
+      "build_page:v11_section"
+    ],
+    [
+      "build_page",
+      "build_page:v9_section"
+    ],
+    [
+      "build_page:v11_section",
+      "build_page:_rnd"
+    ],
+    [
+      "build_page:v9_section",
+      "build_page:_rnd"
+    ],
+    [
+      "demo",
+      "demo:gates"
+    ],
+    [
+      "demo",
+      "demo:run"
+    ],
+    [
+      "demo",
+      "demo:say"
+    ],
+    [
+      "demo",
+      "demo:step"
+    ],
+    [
+      "demo",
+      "demo:timing"
+    ],
+    [
+      "demo",
+      "demo:took"
+    ],
+    [
+      "demo:gates",
+      "demo:say"
+    ],
+    [
+      "demo:timing",
+      "demo:say"
+    ],
+    [
+      "mk3",
+      "mk3:size"
+    ],
+    [
+      "mk3",
+      "mk3:var"
+    ],
+    [
+      "so",
+      "so:short"
+    ],
+    [
+      "sta:sta_json",
+      "sta:sta_loop"
+    ],
+    [
+      "sta_loop.blame:_drv_rows",
+      "sta_loop.netlist:Netlist.cell"
+    ],
+    [
+      "sta_loop.blame:_drv_rows",
+      "sta_loop.netlist:Netlist.fanout"
+    ],
+    [
+      "sta_loop.blame:_orig",
+      "sta_loop.netlist:Netlist.cell"
+    ],
+    [
+      "sta_loop.blame:_pin_net",
+      "sta_loop.netlist:Netlist.net_of"
+    ],
+    [
+      "sta_loop.blame:offenders",
+      "sta_loop.run:plain_view"
+    ],
+    [
+      "sta_loop.blame:touch",
+      "sta_loop.netlist:Netlist.net_of"
+    ],
+    [
+      "sta_loop.cbpath:op_target",
+      "sta_loop.netlist:Netlist.cell"
+    ],
+    [
+      "sta_loop.cli:cmd_bench",
+      "bench.seed:copies"
+    ],
+    [
+      "sta_loop.cli:cmd_bench",
+      "bench.seed_chanfilt:main_generate"
+    ],
+    [
+      "sta_loop.cli:cmd_net",
+      "sta_loop.netlist:Netlist.cell"
+    ],
+    [
+      "sta_loop.cli:cmd_net",
+      "sta_loop.netlist:Netlist.fanout"
+    ],
+    [
+      "sta_loop.cli:cmd_net",
+      "sta_loop.netlist:Netlist.out_ports"
+    ],
+    [
+      "sta_loop.cli:cmd_path",
+      "sta_loop.netlist:Netlist.fanout"
+    ],
+    [
+      "sta_loop.cli:cmd_repair_trial",
+      "sta_loop.cli:out"
+    ],
+    [
+      "sta_loop.cli:cmd_repair_trial",
+      "sta_loop.trial:run"
+    ],
+    [
+      "sta_loop.cli:cmd_repair_trial",
+      "sta_loop.ws:load"
+    ],
+    [
+      "sta_loop.cli:cmd_status",
+      "sta_loop.routed:describe"
+    ],
+    [
+      "sta_loop.cli:main",
+      "sta_loop.cli:cmd_bench"
+    ],
+    [
+      "sta_loop.cli:main",
+      "sta_loop.cli:cmd_check_crossing"
+    ],
+    [
+      "sta_loop.cli:main",
+      "sta_loop.cli:cmd_check_reset_sync"
+    ],
+    [
+      "sta_loop.cli:main",
+      "sta_loop.cli:cmd_drv"
+    ],
+    [
+      "sta_loop.cli:main",
+      "sta_loop.cli:cmd_eco"
+    ],
+    [
+      "sta_loop.cli:main",
+      "sta_loop.cli:cmd_finding"
+    ],
+    [
+      "sta_loop.cli:main",
+      "sta_loop.cli:cmd_net"
+    ],
+    [
+      "sta_loop.cli:main",
+      "sta_loop.cli:cmd_path"
+    ],
+    [
+      "sta_loop.cli:main",
+      "sta_loop.cli:cmd_report"
+    ],
+    [
+      "sta_loop.cli:main",
+      "sta_loop.cli:cmd_sdc"
+    ],
+    [
+      "sta_loop.cli:main",
+      "sta_loop.cli:cmd_status"
+    ],
+    [
+      "sta_loop.cli:main",
+      "sta_loop.cli:cmd_whatif"
+    ],
+    [
+      "sta_loop.cli:main",
+      "sta_loop.ws:lock"
+    ],
+    [
+      "sta_loop.cluster:drv_clusters",
+      "sta_loop.netlist:Netlist.cell"
+    ],
+    [
+      "sta_loop.cluster:drv_clusters",
+      "sta_loop.netlist:Netlist.fanout"
+    ],
+    [
+      "sta_loop.cluster:drv_clusters",
+      "sta_loop.netlist:Netlist.net_of"
+    ],
+    [
+      "sta_loop.cluster:drv_clusters",
+      "sta_loop.netlist:Netlist.out_ports"
+    ],
+    [
+      "sta_loop.cluster:drv_clusters",
+      "sta_loop.run:plain_view"
+    ],
+    [
+      "sta_loop.cluster:timing_clusters",
+      "sta_loop.netlist:Netlist.fanout"
+    ],
+    [
+      "sta_loop.eco:_apply",
+      "sta_loop.blame:budget"
+    ],
+    [
+      "sta_loop.eco:_apply",
+      "sta_loop.blame:explain"
+    ],
+    [
+      "sta_loop.eco:_apply",
+      "sta_loop.blame:offenders"
+    ],
+    [
+      "sta_loop.eco:_apply",
+      "sta_loop.blame:plan"
+    ],
+    [
+      "sta_loop.eco:_apply",
+      "sta_loop.blame:route_why"
+    ],
+    [
+      "sta_loop.eco:_apply",
+      "sta_loop.blame:unexplained"
+    ],
+    [
+      "sta_loop.eco:_apply",
+      "sta_loop.cbpath:prepare"
+    ],
+    [
+      "sta_loop.eco:_apply",
+      "sta_loop.cbpath:record"
+    ],
+    [
+      "sta_loop.eco:_apply",
+      "sta_loop.cbpath:screen"
+    ],
+    [
+      "sta_loop.eco:_apply",
+      "sta_loop.eco:_attempt"
+    ],
+    [
+      "sta_loop.eco:_apply",
+      "sta_loop.eco:_gate_view"
+    ],
+    [
+      "sta_loop.eco:_apply",
+      "sta_loop.eco:_left_out"
+    ],
+    [
+      "sta_loop.eco:_apply",
+      "sta_loop.eco:validate"
+    ],
+    [
+      "sta_loop.eco:_apply",
+      "sta_loop.netlist:Netlist.cell"
+    ],
+    [
+      "sta_loop.eco:_apply",
+      "sta_loop.netlist:read"
+    ],
+    [
+      "sta_loop.eco:_apply",
+      "sta_loop.paths:rel"
+    ],
+    [
+      "sta_loop.eco:_apply",
+      "sta_loop.routability:limit"
+    ],
+    [
+      "sta_loop.eco:_apply",
+      "sta_loop.routability:of"
+    ],
+    [
+      "sta_loop.eco:_apply",
+      "sta_loop.routability:start"
+    ],
+    [
+      "sta_loop.eco:_apply",
+      "sta_loop.routed:in_force"
+    ],
+    [
+      "sta_loop.eco:_apply",
+      "sta_loop.routed:record"
+    ],
+    [
+      "sta_loop.eco:_apply",
+      "sta_loop.routed:source"
+    ],
+    [
+      "sta_loop.eco:_apply",
+      "sta_loop.run:below_hold_margin"
+    ],
+    [
+      "sta_loop.eco:_apply",
+      "sta_loop.run:headline"
+    ],
+    [
+      "sta_loop.eco:_apply",
+      "sta_loop.view:_pre"
+    ],
+    [
+      "sta_loop.eco:_apply",
+      "sta_loop.view:accepted"
+    ],
+    [
+      "sta_loop.eco:_apply",
+      "sta_loop.view:prepare"
+    ],
+    [
+      "sta_loop.eco:_apply",
+      "sta_loop.view:record"
+    ],
+    [
+      "sta_loop.eco:_apply",
+      "sta_loop.ws:path"
+    ],
+    [
+      "sta_loop.eco:_apply",
+      "sta_loop.ws:report_of"
+    ],
+    [
+      "sta_loop.eco:_apply",
+      "sta_loop.ws:routed"
+    ],
+    [
+      "sta_loop.eco:_apply",
+      "sta_loop.ws:save"
+    ],
+    [
+      "sta_loop.eco:_apply",
+      "sta_loop.ws:sta"
+    ],
+    [
+      "sta_loop.eco:_attempt",
+      "sta_loop.netlist:Netlist.canonical"
+    ],
+    [
+      "sta_loop.eco:_attempt",
+      "sta_loop.phys:eco_routed"
+    ],
+    [
+      "sta_loop.eco:_attempt",
+      "sta_loop.phys:route_violation_nets"
+    ],
+    [
+      "sta_loop.eco:_attempt",
+      "sta_loop.routability:gate"
+    ],
+    [
+      "sta_loop.eco:_attempt",
+      "sta_loop.routability:of"
+    ],
+    [
+      "sta_loop.eco:_attempt",
+      "sta_loop.ws:path"
+    ],
+    [
+      "sta_loop.eco:_attempt",
+      "sta_loop.ws:routed"
+    ],
+    [
+      "sta_loop.eco:apply",
+      "sta_loop.eco:_apply"
+    ],
+    [
+      "sta_loop.eco:apply",
+      "sta_loop.ws:load"
+    ],
+    [
+      "sta_loop.eco:gate",
+      "sta_loop.routability:routed_note"
+    ],
+    [
+      "sta_loop.eco:gate",
+      "sta_loop.run:plain_view"
+    ],
+    [
+      "sta_loop.eco:validate",
+      "sta_loop.netlist:Netlist.cell"
+    ],
+    [
+      "sta_loop.eco:validate",
+      "sta_loop.netlist:Netlist.fanout"
+    ],
+    [
+      "sta_loop.eco:validate",
+      "sta_loop.netlist:Netlist.out_ports"
+    ],
+    [
+      "sta_loop.eco:validate",
+      "sta_loop.netlist:Netlist.root_driver"
+    ],
+    [
+      "sta_loop.evidence:_between",
+      "sta_loop.netlist:Netlist.cell"
+    ],
+    [
+      "sta_loop.evidence:clock_root",
+      "sta_loop.netlist:Netlist.cell"
+    ],
+    [
+      "sta_loop.evidence:clock_root",
+      "sta_loop.netlist:Netlist.net_of"
+    ],
+    [
+      "sta_loop.evidence:clock_root",
+      "sta_loop.netlist:Netlist.root_driver"
+    ],
+    [
+      "sta_loop.evidence:crossing_synchronizers",
+      "sta_loop.netlist:Netlist.cell"
+    ],
+    [
+      "sta_loop.evidence:crossing_synchronizers",
+      "sta_loop.netlist:Netlist.net_of"
+    ],
+    [
+      "sta_loop.evidence:crossing_synchronizers",
+      "sta_loop.netlist:Netlist.root_driver"
+    ],
+    [
+      "sta_loop.evidence:crossing_synchronizers",
+      "sta_loop.netlist:Netlist.sinks"
+    ],
+    [
+      "sta_loop.evidence:reset_synchronizer",
+      "sta_loop.netlist:Netlist.cell"
+    ],
+    [
+      "sta_loop.evidence:reset_synchronizer",
+      "sta_loop.netlist:Netlist.net_of"
+    ],
+    [
+      "sta_loop.evidence:reset_synchronizer",
+      "sta_loop.netlist:Netlist.root_driver"
+    ],
+    [
+      "sta_loop.evidence:reset_synchronizer",
+      "sta_loop.netlist:Netlist.sinks"
+    ],
+    [
+      "sta_loop.ledger:_base_run",
+      "sta_loop.run:sha256"
+    ],
+    [
+      "sta_loop.ledger:_base_run",
+      "sta_loop.ws:report_of"
+    ],
+    [
+      "sta_loop.ledger:_check",
+      "sta_loop.ledger:_constraint_evidence"
+    ],
+    [
+      "sta_loop.ledger:_check",
+      "sta_loop.ledger:_design_rule_fixed"
+    ],
+    [
+      "sta_loop.ledger:_check",
+      "sta_loop.ledger:_fixed_violation"
+    ],
+    [
+      "sta_loop.ledger:_check",
+      "sta_loop.ledger:_needs_rtl_change"
+    ],
+    [
+      "sta_loop.ledger:_constraint_evidence",
+      "sta_loop.ledger:_base_run"
+    ],
+    [
+      "sta_loop.ledger:_constraint_evidence",
+      "sta_loop.ledger:_explained"
+    ],
+    [
+      "sta_loop.ledger:_constraint_evidence",
+      "sta_loop.view:_change"
+    ],
+    [
+      "sta_loop.ledger:_design_rule_fixed",
+      "sta_loop.ledger:_signoff_record"
+    ],
+    [
+      "sta_loop.ledger:_design_rule_fixed",
+      "sta_loop.ledger:drc_remainder"
+    ],
+    [
+      "sta_loop.ledger:_design_rule_fixed",
+      "sta_loop.ledger:last_signoff"
+    ],
+    [
+      "sta_loop.ledger:_eco_before_explanation",
+      "sta_loop.ledger:_touches"
+    ],
+    [
+      "sta_loop.ledger:_eco_before_explanation",
+      "sta_loop.ws:report_of"
+    ],
+    [
+      "sta_loop.ledger:_explained",
+      "sta_loop.ledger:_failing"
+    ],
+    [
+      "sta_loop.ledger:_failing",
+      "sta_loop.ledger:_failing_in"
+    ],
+    [
+      "sta_loop.ledger:_failing_in",
+      "sta_loop.run:below_hold_margin"
+    ],
+    [
+      "sta_loop.ledger:_fixed_violation",
+      "sta_loop.ledger:_failing"
+    ],
+    [
+      "sta_loop.ledger:_fixed_violation",
+      "sta_loop.ledger:_now"
+    ],
+    [
+      "sta_loop.ledger:_fixed_violation",
+      "sta_loop.ledger:_signoff_failing"
+    ],
+    [
+      "sta_loop.ledger:_fixed_violation",
+      "sta_loop.ledger:_signoff_view"
+    ],
+    [
+      "sta_loop.ledger:_fixed_violation",
+      "sta_loop.ledger:_touches"
+    ],
+    [
+      "sta_loop.ledger:_fixed_violation",
+      "sta_loop.ledger:last_signoff"
+    ],
+    [
+      "sta_loop.ledger:_fixed_violation",
+      "sta_loop.ledger:was_in_force"
+    ],
+    [
+      "sta_loop.ledger:_needs_rtl_change",
+      "sta_loop.ledger:exception_only"
+    ],
+    [
+      "sta_loop.ledger:_needs_rtl_change",
+      "sta_loop.trial:same_view"
+    ],
+    [
+      "sta_loop.ledger:_netlist_sha",
+      "sta_loop.ws:report_of"
+    ],
+    [
+      "sta_loop.ledger:_now",
+      "sta_loop.ledger:_failing"
+    ],
+    [
+      "sta_loop.ledger:_now",
+      "sta_loop.ledger:_failing_in"
+    ],
+    [
+      "sta_loop.ledger:_now",
+      "sta_loop.ledger:_view_sdc"
+    ],
+    [
+      "sta_loop.ledger:_now",
+      "sta_loop.view:_pre"
+    ],
+    [
+      "sta_loop.ledger:_now",
+      "sta_loop.ws:report_of"
+    ],
+    [
+      "sta_loop.ledger:_open_violation",
+      "sta_loop.ledger:_now"
+    ],
+    [
+      "sta_loop.ledger:_signoff_failing",
+      "sta_loop.ledger:_signoff_record"
+    ],
+    [
+      "sta_loop.ledger:_signoff_view",
+      "sta_loop.run:run"
+    ],
+    [
+      "sta_loop.ledger:_still",
+      "sta_loop.ledger:_failing"
+    ],
+    [
+      "sta_loop.ledger:_still",
+      "sta_loop.ledger:_now"
+    ],
+    [
+      "sta_loop.ledger:_still_rtl",
+      "sta_loop.ledger:_failing"
+    ],
+    [
+      "sta_loop.ledger:_still_rtl",
+      "sta_loop.trial:failing_under"
+    ],
+    [
+      "sta_loop.ledger:_unnamed",
+      "sta_loop.ledger:_failing"
+    ],
+    [
+      "sta_loop.ledger:_view_sdc",
+      "sta_loop.ledger:exception_only"
+    ],
+    [
+      "sta_loop.ledger:_view_sdc",
+      "sta_loop.run:sha256"
+    ],
+    [
+      "sta_loop.ledger:_view_sdc",
+      "sta_loop.ws:report_of"
+    ],
+    [
+      "sta_loop.ledger:exception_only",
+      "sta_loop.view:_change"
+    ],
+    [
+      "sta_loop.ledger:report",
+      "sta_loop.ledger:_eco_before_explanation"
+    ],
+    [
+      "sta_loop.ledger:report",
+      "sta_loop.ledger:_stale_fixed"
+    ],
+    [
+      "sta_loop.ledger:report",
+      "sta_loop.ledger:_still"
+    ],
+    [
+      "sta_loop.ledger:report",
+      "sta_loop.ledger:_still_rtl"
+    ],
+    [
+      "sta_loop.ledger:report",
+      "sta_loop.ledger:_unnamed"
+    ],
+    [
+      "sta_loop.ledger:report",
+      "sta_loop.ledger:route_open"
+    ],
+    [
+      "sta_loop.ledger:report",
+      "sta_loop.routed:describe"
+    ],
+    [
+      "sta_loop.ledger:report",
+      "sta_loop.run:plain_view"
+    ],
+    [
+      "sta_loop.ledger:report",
+      "sta_loop.trial:closable_open"
+    ],
+    [
+      "sta_loop.ledger:report",
+      "sta_loop.ws:report_of"
+    ],
+    [
+      "sta_loop.ledger:report",
+      "sta_loop.ws:save"
+    ],
+    [
+      "sta_loop.ledger:route_open",
+      "sta_loop.ledger:last_signoff"
+    ],
+    [
+      "sta_loop.ledger:route_open",
+      "sta_loop.ws:routed"
+    ],
+    [
+      "sta_loop.ledger:was_in_force",
+      "sta_loop.ledger:_netlist_sha"
+    ],
+    [
+      "sta_loop.opensta:launch",
+      "sta_loop.opensta:kill"
+    ],
+    [
+      "sta_loop.opensta:run_openroad",
+      "sta_loop.opensta:container_name"
+    ],
+    [
+      "sta_loop.opensta:run_openroad",
+      "sta_loop.opensta:launch"
+    ],
+    [
+      "sta_loop.opensta:run_tcl",
+      "sta_loop.opensta:container_name"
+    ],
+    [
+      "sta_loop.opensta:run_tcl",
+      "sta_loop.opensta:launch"
+    ],
+    [
+      "sta_loop.phys:eco_routed",
+      "sta_loop.opensta:run_openroad"
+    ],
+    [
+      "sta_loop.phys:eco_routed",
+      "sta_loop.paths:rel"
+    ],
+    [
+      "sta_loop.phys:eco_routed",
+      "sta_loop.phys:_areas"
+    ],
+    [
+      "sta_loop.phys:eco_routed",
+      "sta_loop.phys:_finish"
+    ],
+    [
+      "sta_loop.phys:eco_routed",
+      "sta_loop.phys:_num"
+    ],
+    [
+      "sta_loop.phys:eco_routed",
+      "sta_loop.phys:reextract"
+    ],
+    [
+      "sta_loop.phys:reextract",
+      "sta_loop.opensta:run_openroad"
+    ],
+    [
+      "sta_loop.phys:reextract",
+      "sta_loop.paths:rel"
+    ],
+    [
+      "sta_loop.phys:repair_strong",
+      "sta_loop.opensta:run_openroad"
+    ],
+    [
+      "sta_loop.phys:repair_strong",
+      "sta_loop.paths:rel"
+    ],
+    [
+      "sta_loop.phys:repair_strong",
+      "sta_loop.phys:_areas"
+    ],
+    [
+      "sta_loop.phys:repair_strong",
+      "sta_loop.phys:_finish"
+    ],
+    [
+      "sta_loop.phys:signoff",
+      "sta_loop.phys:reextract"
+    ],
+    [
+      "sta_loop.routability:gate",
+      "sta_loop.routability:limit"
+    ],
+    [
+      "sta_loop.routability:measure",
+      "sta_loop.opensta:run_openroad"
+    ],
+    [
+      "sta_loop.routability:measure",
+      "sta_loop.paths:rel"
+    ],
+    [
+      "sta_loop.routability:measure",
+      "sta_loop.routability:parse"
+    ],
+    [
+      "sta_loop.routability:of",
+      "sta_loop.routability:_key"
+    ],
+    [
+      "sta_loop.routability:of",
+      "sta_loop.routability:measure"
+    ],
+    [
+      "sta_loop.routability:start",
+      "sta_loop.routability:of"
+    ],
+    [
+      "sta_loop.routed:describe",
+      "sta_loop.ws:routed"
+    ],
+    [
+      "sta_loop.routed:source",
+      "sta_loop.paths:rel"
+    ],
+    [
+      "sta_loop.routed:source",
+      "sta_loop.phys:reextract"
+    ],
+    [
+      "sta_loop.routed:source",
+      "sta_loop.ws:routed"
+    ],
+    [
+      "sta_loop.run:plain_view",
+      "sta_loop.run:is_extracted"
+    ],
+    [
+      "sta_loop.run:side_by_side",
+      "sta_loop.run:tool_version"
+    ],
+    [
+      "sta_loop.run:tool_version",
+      "sta_loop.opensta:container_name"
+    ],
+    [
+      "sta_loop.run:tool_version",
+      "sta_loop.opensta:launch"
+    ],
+    [
+      "sta_loop.sdc:propose",
+      "sta_loop.netlist:Netlist.cell"
+    ],
+    [
+      "sta_loop.sdc:whatif",
+      "sta_loop.sdc:_safe_text"
+    ],
+    [
+      "sta_loop.signoff:_routed",
+      "sta_loop.netlist:Netlist.canonical"
+    ],
+    [
+      "sta_loop.signoff:_routed",
+      "sta_loop.netlist:read"
+    ],
+    [
+      "sta_loop.signoff:_routed",
+      "sta_loop.paths:rel"
+    ],
+    [
+      "sta_loop.signoff:_routed",
+      "sta_loop.phys:reextract"
+    ],
+    [
+      "sta_loop.signoff:_routed",
+      "sta_loop.run:headline"
+    ],
+    [
+      "sta_loop.signoff:_routed",
+      "sta_loop.signoff:_brief"
+    ],
+    [
+      "sta_loop.signoff:_routed",
+      "sta_loop.signoff:_by_driver"
+    ],
+    [
+      "sta_loop.signoff:_routed",
+      "sta_loop.signoff:_time"
+    ],
+    [
+      "sta_loop.signoff:_routed",
+      "sta_loop.signoff:_violators"
+    ],
+    [
+      "sta_loop.signoff:_routed",
+      "sta_loop.signoff:net_caps"
+    ],
+    [
+      "sta_loop.signoff:_routed",
+      "sta_loop.ws:path"
+    ],
+    [
+      "sta_loop.signoff:_routed",
+      "sta_loop.ws:report_of"
+    ],
+    [
+      "sta_loop.signoff:_routed",
+      "sta_loop.ws:save"
+    ],
+    [
+      "sta_loop.signoff:_time",
+      "sta_loop.run:run"
+    ],
+    [
+      "sta_loop.signoff:run",
+      "sta_loop.netlist:Netlist.canonical"
+    ],
+    [
+      "sta_loop.signoff:run",
+      "sta_loop.signoff:_by_driver"
+    ],
+    [
+      "sta_loop.signoff:run",
+      "sta_loop.signoff:_routed"
+    ],
+    [
+      "sta_loop.signoff:run",
+      "sta_loop.signoff:_time"
+    ],
+    [
+      "sta_loop.signoff:run",
+      "sta_loop.ws:routed"
+    ],
+    [
+      "sta_loop.trial:_constraints",
+      "sta_loop.eco:_gate_view"
+    ],
+    [
+      "sta_loop.trial:_constraints",
+      "sta_loop.pathview:_inputs"
+    ],
+    [
+      "sta_loop.trial:_constraints",
+      "sta_loop.pathview:design_of"
+    ],
+    [
+      "sta_loop.trial:_constraints",
+      "sta_loop.pathview:full_report"
+    ],
+    [
+      "sta_loop.trial:_constraints",
+      "sta_loop.view:_pre"
+    ],
+    [
+      "sta_loop.trial:_constraints",
+      "sta_loop.ws:report_of"
+    ],
+    [
+      "sta_loop.trial:changed_cells",
+      "sta_loop.netlist:Netlist.cell"
+    ],
+    [
+      "sta_loop.trial:changed_cells",
+      "sta_loop.netlist:function_signature"
+    ],
+    [
+      "sta_loop.trial:closable_open",
+      "sta_loop.trial:_setup"
+    ],
+    [
+      "sta_loop.trial:closable_open",
+      "sta_loop.trial:failing_under"
+    ],
+    [
+      "sta_loop.trial:closable_open",
+      "sta_loop.ws:report_of"
+    ],
+    [
+      "sta_loop.trial:failing_under",
+      "sta_loop.run:sha256"
+    ],
+    [
+      "sta_loop.trial:failing_under",
+      "sta_loop.trial:_setup"
+    ],
+    [
+      "sta_loop.trial:failing_under",
+      "sta_loop.view:_pre"
+    ],
+    [
+      "sta_loop.trial:pick",
+      "sta_loop.cluster:timing_clusters"
+    ],
+    [
+      "sta_loop.trial:pick",
+      "sta_loop.trial:_setup"
+    ],
+    [
+      "sta_loop.trial:run",
+      "sta_loop.netlist:read"
+    ],
+    [
+      "sta_loop.trial:run",
+      "sta_loop.opensta:run_openroad"
+    ],
+    [
+      "sta_loop.trial:run",
+      "sta_loop.paths:rel"
+    ],
+    [
+      "sta_loop.trial:run",
+      "sta_loop.phys:_finish"
+    ],
+    [
+      "sta_loop.trial:run",
+      "sta_loop.run:headline"
+    ],
+    [
+      "sta_loop.trial:run",
+      "sta_loop.run:sha256"
+    ],
+    [
+      "sta_loop.trial:run",
+      "sta_loop.trial:_constraints"
+    ],
+    [
+      "sta_loop.trial:run",
+      "sta_loop.trial:_setup"
+    ],
+    [
+      "sta_loop.trial:run",
+      "sta_loop.trial:changed_cells"
+    ],
+    [
+      "sta_loop.trial:run",
+      "sta_loop.trial:pick"
+    ],
+    [
+      "sta_loop.trial:run",
+      "sta_loop.ws:path"
+    ],
+    [
+      "sta_loop.trial:run",
+      "sta_loop.ws:routed"
+    ],
+    [
+      "sta_loop.trial:run",
+      "sta_loop.ws:save"
+    ],
+    [
+      "sta_loop.trial:run",
+      "sta_loop.ws:sta"
+    ],
+    [
+      "sta_loop.view:_change",
+      "sta_loop.view:_diff"
+    ],
+    [
+      "sta_loop.ws:lock",
+      "sta_loop.paths:rel"
+    ],
+    [
+      "sta_loop.ws:lock",
+      "sta_loop.ws:path"
+    ],
+    [
+      "sta_loop.ws:sta",
+      "sta_loop.ws:routed"
+    ]
+  ],
+  "edges_removed": [
+    [
+      "mk3",
+      "mk3:drv"
+    ],
+    [
+      "mk3",
+      "mk3:variants"
+    ],
+    [
+      "mk_resize",
+      "mk_resize:strength"
+    ],
+    [
+      "show",
+      "show:show"
+    ],
+    [
+      "sta_loop.eco:apply",
+      "sta_loop.blame:budget"
+    ],
+    [
+      "sta_loop.eco:apply",
+      "sta_loop.blame:explain"
+    ],
+    [
+      "sta_loop.eco:apply",
+      "sta_loop.blame:offenders"
+    ],
+    [
+      "sta_loop.eco:apply",
+      "sta_loop.blame:plan"
+    ],
+    [
+      "sta_loop.eco:apply",
+      "sta_loop.blame:unexplained"
+    ],
+    [
+      "sta_loop.eco:apply",
+      "sta_loop.cbpath:prepare"
+    ],
+    [
+      "sta_loop.eco:apply",
+      "sta_loop.cbpath:record"
+    ],
+    [
+      "sta_loop.eco:apply",
+      "sta_loop.cbpath:screen"
+    ],
+    [
+      "sta_loop.eco:apply",
+      "sta_loop.eco:_attempt"
+    ],
+    [
+      "sta_loop.eco:apply",
+      "sta_loop.eco:_gate_view"
+    ],
+    [
+      "sta_loop.eco:apply",
+      "sta_loop.eco:_left_out"
+    ],
+    [
+      "sta_loop.eco:apply",
+      "sta_loop.eco:validate"
+    ],
+    [
+      "sta_loop.eco:apply",
+      "sta_loop.netlist:read"
+    ],
+    [
+      "sta_loop.eco:apply",
+      "sta_loop.paths:rel"
+    ],
+    [
+      "sta_loop.eco:apply",
+      "sta_loop.run:below_hold_margin"
+    ],
+    [
+      "sta_loop.eco:apply",
+      "sta_loop.run:headline"
+    ],
+    [
+      "sta_loop.eco:apply",
+      "sta_loop.view:accepted"
+    ],
+    [
+      "sta_loop.eco:apply",
+      "sta_loop.view:prepare"
+    ],
+    [
+      "sta_loop.eco:apply",
+      "sta_loop.view:record"
+    ],
+    [
+      "sta_loop.eco:apply",
+      "sta_loop.ws:path"
+    ],
+    [
+      "sta_loop.eco:apply",
+      "sta_loop.ws:report_of"
+    ],
+    [
+      "sta_loop.eco:apply",
+      "sta_loop.ws:sta"
+    ],
+    [
+      "sta_loop.ledger:_failing",
+      "sta_loop.run:below_hold_margin"
+    ],
+    [
+      "sta_loop.ledger:report",
+      "sta_loop.ledger:_failing"
+    ],
+    [
+      "sta_loop.signoff:run",
+      "sta_loop.run:run"
+    ]
+  ],
+  "deps_added": [
+    "reportlab"
+  ],
+  "deps_removed": [],
+  "complexity_jumps": [
+    {
+      "node": "bench.audit:audit",
+      "from": 14,
+      "to": 61
+    },
+    {
+      "node": "bench.score:_evidence_ok",
+      "from": 38,
+      "to": 42
+    },
+    {
+      "node": "bench.score:score",
+      "from": 96,
+      "to": 120
+    },
+    {
+      "node": "bench.seed:golden_netlist",
+      "from": 2,
+      "to": 5
+    },
+    {
+      "node": "build_page",
+      "from": 58,
+      "to": 71
+    },
+    {
+      "node": "mk_resize",
+      "from": 13,
+      "to": 16
+    },
+    {
+      "node": "show",
+      "from": 4,
+      "to": 7
+    },
+    {
+      "node": "sta_loop.cli:cmd_bench",
+      "from": 4,
+      "to": 10
+    },
+    {
+      "node": "sta_loop.eco:_attempt",
+      "from": 16,
+      "to": 21
+    },
+    {
+      "node": "sta_loop.eco:_hold_margin",
+      "from": 11,
+      "to": 16
+    },
+    {
+      "node": "sta_loop.eco:gate",
+      "from": 30,
+      "to": 40
+    },
+    {
+      "node": "sta_loop.eco:validate",
+      "from": 47,
+      "to": 69
+    },
+    {
+      "node": "sta_loop.formal:prove_multicycle",
+      "from": 71,
+      "to": 104
+    },
+    {
+      "node": "sta_loop.ledger:_check",
+      "from": 39,
+      "to": 47
+    },
+    {
+      "node": "sta_loop.ledger:report",
+      "from": 24,
+      "to": 30
+    },
+    {
+      "node": "summ",
+      "from": 17,
+      "to": 20
+    }
+  ],
+  "signals_added": [
+    {
+      "node": "bench.audit:audit",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "bench.recheck:main",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "sta:sta_loop",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "bench.sandbox.run:main",
+      "signals": [
+        "io",
+        "swallows_errors"
+      ]
+    },
+    {
+      "node": "bench.sandbox.server:log",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "bench.sandbox.server:run_sta",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "bench.sandbox.server:capped",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "bench.sandbox.server:t_read_file",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "bench.sandbox.server:t_list_dir",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "bench.sandbox.server:t_write_file",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "bench.sandbox.server:t_python",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "bench.sandbox.server:serve_socket",
+      "signals": [
+        "io",
+        "swallows_errors"
+      ]
+    },
+    {
+      "node": "bench.sandbox.server:main",
+      "signals": [
+        "swallows_errors"
+      ]
+    },
+    {
+      "node": "bench.seed:with_decoys",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "bench.seed:decoys",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "bench.seed:used_sets",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "bench.seed:copies",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "bench.seed:main_generate",
+      "signals": [
+        "mutates_state"
+      ]
+    },
+    {
+      "node": "bench.seed_chanfilt",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "bench.seed_chanfilt:synth",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "bench.seed_chanfilt:golden_netlist",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "bench.seed_chanfilt:render_sdc",
+      "signals": [
+        "io",
+        "mutates_state"
+      ]
+    },
+    {
+      "node": "bench.seed_chanfilt:golden_sdc",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "bench.seed_chanfilt:build_scenario",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "bench.seed_chanfilt:main_generate",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "bench.strong_baseline:main",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "demo",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "demo:step",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "demo:run",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "audit_section:compare",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "audit_section:build",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "audit_section:round7",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "build_page:_rnd",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "build_page:v9_section",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "sta_loop.eco:_apply",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "sta_loop.ledger:_signoff_record",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "sta_loop.ledger:_base_run",
+      "signals": [
+        "swallows_errors"
+      ]
+    },
+    {
+      "node": "sta_loop.ledger:_signoff_failing",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "sta_loop.ledger:_signoff_view",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "sta_loop.ledger:_eco_before_explanation",
+      "signals": [
+        "swallows_errors"
+      ]
+    },
+    {
+      "node": "sta_loop.opensta:kill",
+      "signals": [
+        "io",
+        "swallows_errors"
+      ]
+    },
+    {
+      "node": "sta_loop.opensta:launch",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "sta_loop.phys:repair_strong",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "sta_loop.phys:route_violation_nets",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "sta_loop.phys:eco_routed",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "sta_loop.phys:reextract",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "sta_loop.routability:_key",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "sta_loop.routability:parse",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "sta_loop.routability:measure",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "sta_loop.routability:of",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "sta_loop.routed:source",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "sta_loop.signoff:_time",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "sta_loop.signoff:_routed",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "sta_loop.trial:run",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "sta_loop.ws:lock",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "cl",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "drvls",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "mk1",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "mk3:var",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "mk3b",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "gen4",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "gen6",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "so",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "rep",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "dl",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "esum",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "ls",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "mkf",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "sh",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "mkfind",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "plan",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "0002",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "0004",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "0005",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "0006",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "0009",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "0013",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "0015",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "0016",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "0019",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "0020",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "0021",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "0023",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "0025",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "0027",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "0029",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "0030",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "0036",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "0041",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "0042",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "0046",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "0001",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "0003",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "0011",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "0012",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "0014",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "0017",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "0018",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "0022",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "0026",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "0028",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "0033",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "0037",
+      "signals": [
+        "io",
+        "swallows_errors"
+      ]
+    },
+    {
+      "node": "0039",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "0043",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "0045",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "0049",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "0050",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "0052",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "0053",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "0054",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "0055",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "0056",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "0057",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "0059",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "0060",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "0007",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "0024",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "0031",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "0008",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "0032",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "0040",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "0044",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "0035",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "0038",
+      "signals": [
+        "io"
+      ]
+    },
+    {
+      "node": "0048",
+      "signals": [
+        "io"
+      ]
+    }
+  ]
+}

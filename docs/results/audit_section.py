@@ -138,11 +138,71 @@ def build(root: Path, rounds: list[tuple[str, list[str]]]) -> str:
         "and the hold margin before it accepts a layout; that one had 0.025 ns.</li>",
         "<li><b>Scenario files carry fingerprints</b> that someone who knows the generator could read (one cell type appears only where weak cells were seeded; a "
         "parameter is 1 only when a deep-path fault is present; scenario 00 is always the clean one). The agents are not told these and the audit shows no search "
-        "outside their files, but a harder benchmark should remove them.</li></ul>",
+        "outside their files. The first and the third are removed in the final round above; the parameter stays, because it is the design itself.</li></ul>",
         "<h3>Still open after this audit</h3><ul>",
         "<li>A held-out test worth the name needs fault kinds, places and values that nobody on the project has seen, written by someone else, on a design not used here.</li>",
-        "<li>The agents can still read anything on the machine; the audit reports it afterwards. Running them in a sandbox that holds only their files would prevent it.</li>",
-        "<li>The scorer still does not match findings to endpoints, and the tool's state file is protected against edits only by the audit.</li>",
+        "<li><b>Closed in the final round above:</b> agents now run in a sandbox that holds only their files; the scenario marks are removed by a generator option; "
+        "the rules changed in this audit were tried in nine fresh runs.</li>",
+        "<li>The scorer still does not match findings to endpoints.</li>",
         "<li>A constraint finding that sets endpoints aside in the ECO gates can name any value; such ECOs are listed as conditional on a person confirming it.</li>",
-        "<li>No rule changed in this audit has been tried in a fresh blind run yet.</li></ul></section>"]
+        "<li>The side-load buffering that lets OpenROAD close some real paths the loop leaves open is not built.</li></ul></section>"]
     return "\n".join(out)
+
+
+R7 = [f"{f}{i:02d}" for f in "reg" for i in range(3)]
+
+
+def round7(root: Path) -> str:
+    """The round of 21 December: 9 scenarios generated with --hardened, agents in the sandbox, on the audited code.
+    Reads build/score2-v12-*.json, build/sandbox/v12-*/calls.jsonl and result.json, work/v12-*/signoff/signoff.json
+    and the baselines of those scenarios when they exist."""
+    if not all((root / f"build/score2-v12-{s}.json").exists() for s in R7):
+        return ""
+    cell = lambda x: f"<td class='n'>{x}</td>"
+    rows, tot = [], dict(c=0, s=0, fw=0, clean=0, cleanok=0, acc=0, att=0, calls=0, refused=0, cost=0.0, base=0)
+    name = {"r": "processor", "e": "AES core", "g": "filter channel"}
+    for s in R7:
+        w = f"v12-{s}"
+        d = json.loads((root / f"build/score2-{w}.json").read_text())
+        sm = d["summary"]
+        g = json.loads((root / f"work/{w}/signoff/signoff.json").read_text())
+        c = g["constraints_in_force"]
+        calls = [json.loads(x) for x in (root / f"build/sandbox/{w}/calls.jsonl").read_text().splitlines()]
+        res = json.loads((root / f"build/sandbox/{w}/result.json").read_text())
+        tot["c"] += sm["one_to_one_strict_correct"]; tot["s"] += sm["seeded"]; tot["fw"] += sm["false_waivers"]
+        tot["clean"] += sm["seeded"] == 0; tot["cleanok"] += sm.get("clean_scenario") == "no_timing_findings"
+        tot["acc"] += d["eco"]["accepted"]; tot["att"] += d["eco"]["attempted"]; tot["calls"] += len(calls)
+        tot["refused"] += sum(1 for x in calls if x["refused"]); tot["cost"] += res.get("total_cost_usd") or 0
+        b1, b2 = root / f"bench/baseline/{s}.signoff.json", root / f"bench/baseline/{s}.strong.json"
+        if b1.exists() and b2.exists():
+            tot["base"] += 1
+            o, n = json.loads(b1.read_text())["tool_repair"], json.loads(b2.read_text())["after_route"]
+            tri = lambda f: f"{f(c)} / {f(o)} / <b>{f(n)}</b>"
+        else:
+            tri = lambda f: f"{f(c)} / &ndash; / &ndash;"
+        rows.append(f"<tr><td>{s} ({name[s[0]]})</td>{cell(str(sm['one_to_one_strict_correct']) + ' of ' + str(sm['seeded']) if sm['seeded'] else 'fault-free: ' + ('kept clean' if sm.get('clean_scenario') == 'no_timing_findings' else 'flagged'))}"
+                    f"{cell(str(d['eco']['accepted']) + ' of ' + str(d['eco']['attempted']))}{cell(tri(_pins))}{cell(tri(lambda v: v['hold']['failing_endpoints']))}"
+                    f"{cell(tri(lambda v: v['setup']['failing_endpoints']))}{cell(g['route_drc_violations'])}{cell(str(len(calls)) + ' / ' + str(sum(1 for x in calls if x['refused'])))}</tr>")
+    return "\n".join([
+        "<section><h2>Final round, 21 December: 9 new scenarios, agents in a sandbox, on the audited code</h2>",
+        "<p>This round answers three points of the audit below at once. <b>The agents could not read anything else:</b> each ran as a separate session with no shell "
+        "and no file tools, only five tools from a server that refuses everything outside the run's scenario, the designs, the procedure and its own workspace. "
+        "The tool's own records were read-only to the agent, scripts ran in a container without network, and every call was logged by the server. "
+        "<b>The scenario marks are gone:</b> weak cells of the seeded type also sit off the critical paths in every scenario, and the fault-free scenario is at a drawn "
+        "position. <b>The rules changed in the audit were in force.</b></p>",
+        "<div class='scroll'><table><thead><tr><th>Scenario</th><th class='n'>Faults correct<br>(one finding per fault)</th><th class='n'>ECOs accepted</th>"
+        "<th class='n'>Violating pins<br>loop / first baseline / <b>second</b></th><th class='n'>Hold endpoints failing<br>loop / first / <b>second</b></th>"
+        "<th class='n'>Setup endpoints failing<br>loop / first / <b>second</b></th><th class='n'>Route violations (loop)</th><th class='n'>Tool calls / refused</th></tr></thead><tbody>",
+        "\n".join(rows), "</tbody></table></div>",
+        f"<p class='note'>After detailed routing and extraction, constraints as seeded. Baselines are OpenROAD's repair in the weak and the fair recipe of the audit section"
+        + ("" if tot["base"] == len(R7) else f" ({tot['base']} of {len(R7)} measured so far)") + ". "
+        "Setup failures left by the loop are on paths its constraint findings explain or that it recorded as needing a design change after a repair trial.</p><ul>",
+        f"<li><b>{tot['c']} of {tot['s']} seeded faults classified correctly, {tot['fw']} false waivers, {tot['cleanok']} of {tot['clean']} fault-free scenarios kept clean.</b> "
+        f"{tot['acc']} of {tot['att']} ECO attempts were accepted.</li>",
+        f"<li><b>{tot['refused']} of {tot['calls']} tool calls were refused</b>, all of them a file name given without its workspace path; none was an attempt to read "
+        "outside the allowed places.</li>",
+        "<li><b>Every run ends with one violating pin</b>, the one a constrained input port has to drive: under the rule changed in the audit the agents put a buffer behind the port, "
+        "where earlier runs stopped at two.</li>",
+        "<li><b>What differs from earlier rounds:</b> the agents worked through tool calls, not a shell, and were given the procedure only, not the project's rule file. "
+        "A first start of this round was thrown away after about 15 minutes: the sandbox server wrongly refused one look-up command. The nine runs here started from scratch after that.</li>",
+        "<li><b>What it still does not show:</b> the faults are the same 26 instances; 9 scenarios, one run each.</li></ul></section>"])

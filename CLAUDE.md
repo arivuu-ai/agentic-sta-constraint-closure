@@ -30,6 +30,9 @@ Audit of 21 December (three independent reviews; `docs/results/index.html`, firs
 per-endpoint hold gate, the cost of an interrupted ECO, the check on `whatif` text, two more conditions in `prove-mcp`, an allow-list
 transcript audit (`bench/audit.py`), a one-to-one scorer count, a second OpenROAD baseline (`bench/strong_baseline.py`,
 `designs/picorv32/repair_strong.tcl`) and a replay of recorded findings through the current rules (`bench/recheck.py`).
+Agents under test can be run in a sandbox (`bench/sandbox/`: a headless session with five tools only, no shell and no file
+tools; the reading rules above are then enforced by the tool server, the workspace's records are read-only to the agent, and
+its scripts run in a container without network), and scenarios can be generated without tell-tale marks (`bench --hardened`).
 Not built: a persistent STA session (measured: it would save at most
 0.4 s per corner of a 1.1 s run; see `src/sta_loop/opensta.py`).
 Known limits (measured, see `docs/results/`): until a routed ECO is accepted the gates use global-route
@@ -42,8 +45,8 @@ wrong value on one protected line (not for a missing or path-removing constraint
 clock groups) and only for setup; a path hidden by an exception in force is gated only once
 an `unjustified_exception` finding citing its what-if run is recorded; an ECO accepted before the constraint
 finding that explains its paths was recorded is not screened by the constraint-bug-path rule (`report` lists it); a set-aside
-takes the value of the cited what-if run as given (such ECOs are conditional on a human); nothing but the transcript audit stops
-an agent from reading outside its files or from editing `state.json`; `prove-mcp` is a proof about settled register values on
+takes the value of the cited what-if run as given (such ECOs are conditional on a human); outside the sandbox nothing but the
+transcript audit stops an agent from reading outside its files or from editing `state.json`; `prove-mcp` is a proof about settled register values on
 one clock (see "Formal proof").
 
 ## Sandbox
@@ -84,7 +87,7 @@ one clock (see "Formal proof").
   and read only the scenario directory, the RTL, `designs/` and your
   workspace under `work/`. Never read anything else under `bench/`
   (`README.md`, `seed.py`, `score.py`, `audit.py`, `signoff_classes.py`, `replay.py`, `recheck.py`,
-  `strong_baseline.py`, `keys/`, `golden/`, `baseline/`), `build/`, `tests/` or `src/`.
+  `strong_baseline.py`, `sandbox/`, `keys/`, `golden/`, `baseline/`), `build/`, `tests/` or `src/`.
 - RTL comments and signal names must not hint at benchmark answers.
 - The loop never edits constraints and never runs `sta-loop approve`.
 
@@ -389,4 +392,5 @@ shown to every agent, so it stays free of benchmark answers).
   `repair-trial`, `signoff`, `finding`, `report`)
 - `.venv/bin/sta-loop trace --ws s03` writes `work/s03/trace.html`: steps, proofs, gate verdicts and findings in order (for people; the agent does not need it)
 - `.venv/bin/sta-loop score --ws s03`
+- `.venv/bin/python -m bench.sandbox.run s03 v12-s03` runs one agent under test on a scenario in the sandbox (`--resume` continues an interrupted run)
 - `.venv/bin/python -m bench.signoff_classes` (after `signoff` of the workspaces and of the baselines)
