@@ -29,7 +29,7 @@ def cmd_bench(a):
     sys.path.insert(0, str(ROOT))
     from bench import seed
     from . import phys
-    seed.NEW_ONLY, phys.UTIL = a.new_only, a.util or phys.UTIL
+    seed.NEW_ONLY, seed.HARDENED, phys.UTIL = a.new_only, a.hardened, a.util or phys.UTIL
     if a.design == "aes":
         from bench import seed_aes
         seed_aes.main_generate(a.scenarios, a.seed, a.prefix or "a")
@@ -319,6 +319,8 @@ def main(argv=None):
     b.add_argument("--prefix", help="scenario name prefix (default s for picorv32, a for aes, c for chanfilt); one family per prefix")
     b.add_argument("--new-only", action="store_true", help="held-out set: skip fault sets other families of the design use, and fail if a "
                    "scenario is an exact copy of another family's")
+    b.add_argument("--hardened", action="store_true", help="weak cells of the seeded type also off the critical paths in every scenario, and "
+                   "the fault-free scenario at a drawn position")
     b.add_argument("--util", type=int, help="core utilization of the placement in percent (default 40): another value gives a new layout")
     add("score", cmd_score, "grade a finished workspace against the answer key (not for the agent under test)")
 

@@ -86,11 +86,44 @@ HOLD_MARGIN = 0.30
 EXCLUSIVE = [{"sdc_pessimistic_uncertainty", "eco_weak_drivers", "overtight_clock"}, {"real_trim_deep", "masked_violation"}]
 
 
+# Set by `sta-loop bench --hardened` (with the family tag): removes two marks a scenario used to carry.
+# 1. The weak cell type appeared only where weak cells were seeded. Now every scenario of the family has some weak cells
+#    of that type off the critical paths (decoys, the same in the whole family, part of its fault-free design, which must
+#    still pass `validate_golden` with margin).
+# 2. Scenario 00 was always the fault-free one. Now the order is drawn.
+HARDENED, TAG = False, ""
+DECOY_MIN, DECOY_MAX = 6, 12
+
+
+def with_decoys(pure: Path, out: Path, critical: set, seed_text: str) -> Path:
+    """Copy of a golden netlist with a drawn set of STRONG cells off the critical paths made WEAK. The draw is kept beside it."""
+    if not out.exists():
+        text = pure.read_text()
+        rng = random.Random(seed_text)
+        cands = sorted(set(re.findall(rf"^\s*{re.escape(STRONG)} (\S+) \(", text, re.M)) - critical)
+        picked = sorted(rng.sample(cands, min(len(cands), rng.randint(DECOY_MIN, DECOY_MAX))))
+        for inst in picked:
+            text, n = re.subn(rf"^(\s*){re.escape(STRONG)} {re.escape(inst)} \(", rf"\1{WEAK} {inst} (", text, flags=re.M)
+            assert n == 1, inst
+        out.write_text(text)
+        out.with_suffix(".decoys.json").write_text(json.dumps(picked))
+    return out
+
+
+def decoys(netlist: Path) -> list[str]:
+    f = netlist.with_suffix(".decoys.json")
+    return json.loads(f.read_text()) if f.exists() else []
+
+
 def golden_netlist(trim: int) -> Path:
     out = BUILD / "golden" / f"soc_top.trim{trim}.v"
     if not out.exists():
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(synth(trim).read_text().replace(WEAK + " ", STRONG + " "))
+    if HARDENED:
+        rep = timed(place(out), golden_sdc(), f"golden-trim{trim}", 80)
+        crit = {s["pin"].split("/")[0] for p in rep["corners"]["ss"]["top_paths"]["setup"] for s in p["stages"]}
+        return with_decoys(out, BUILD / "golden" / f"soc_top.trim{trim}.{TAG}.v", crit, f"{TAG}-trim{trim}")
     return out
 
 
@@ -227,7 +260,8 @@ def build_scenario(idx: int, faults: list[str], rng: random.Random, prefix: str 
     (d / "scenario.json").write_text(json.dumps({"scenario": sid, "top": "soc_top", "netlist": "netlist.v", "sdc": "constraints.sdc",
                                                  "spef": "parasitics.spef", "db": "design.odb", "parameters": {"TRIM_MODE": trim}, "stage": "placed, clock tree built, global-routed; no timing or design-rule repair has been run",
                                                  "intent": "timing_intent.md", "rtl": ["designs/picorv32/rtl/soc_top.v", "designs/picorv32/rtl/picorv32.v"]}, indent=1))
-    return {"scenario": sid, "netlist_variant": f"trim{trim}", "expected_clean": not faults, "faults": key_faults}
+    return {"scenario": sid, "netlist_variant": f"trim{trim}", "expected_clean": not faults, "faults": key_faults,
+            "decoy_weak_cells": decoys(golden_netlist(trim))}
 
 
 def observe(fault: str, rep: dict) -> dict:
@@ -321,12 +355,21 @@ def clear(prefix: str):
         (d / f"summary-{prefix}.json").unlink(missing_ok=True)
 
 
+def order(plans: list, rng: random.Random) -> list:
+    """Hardened: the fault-free scenario is not always number 00."""
+    if HARDENED:
+        rng.shuffle(plans)
+    return plans
+
+
 def main_generate(n: int, seed: int, prefix: str = "s"):
+    global TAG
     rng = random.Random(seed)
+    TAG = f"{prefix}{seed}u{phys.UTIL}"
     clear(prefix)
     golden = validate_golden()
     print(json.dumps({"golden": golden}))
-    plans = [[]] + pick_faults(n - 1, rng, used_sets(prefix, FAULTS))
+    plans = order([[]] + pick_faults(n - 1, rng, used_sets(prefix, FAULTS)), rng)
     summary = []
     for i, faults in enumerate(plans):
         key = build_scenario(i, faults, rng, prefix)

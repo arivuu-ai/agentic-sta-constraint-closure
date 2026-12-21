@@ -1,6 +1,7 @@
 """Build docs/results/index.html from the scored blind runs. Every number on the page is read
 from build/score-*.json, build/audit-*.json, bench/baseline/*.signoff.json and
-work/<ws>/signoff/signoff.json; nothing is typed in by hand except prose.
+work/<ws>/signoff/signoff.json. The tables are computed here; numbers inside the prose of the sections added after
+10 December are typed in from the same files and were re-checked in the audit of 21 December.
 Run: .venv/bin/python docs/results/build_page.py"""
 import html
 import json
@@ -253,7 +254,7 @@ def v7_section():
         "\n".join(rows), "</tbody></table></div>",
         "<p class='note'>All columns after detailed routing and extraction, constraints as seeded. \"Before\" is the run of the same scenario in the tables below.</p>",
         "<h3>What changed in the loop</h3><ul>",
-        "<li><b>Hold must keep a margin for routing.</b> Measured on the 29 extracted designs, hold slack drops by up to 39.9 ps on endpoints near zero, and every endpoint that failed after routing "
+        "<li><b>Hold must keep a margin for routing.</b> Measured on the 29 extracted designs, hold slack drops by up to 39.9 ps on endpoints within 250 ps of zero (57.4 ps on any endpoint), and every endpoint that failed after routing "
         "had been left untouched at under 17 ps. Hold is now also required to be 40 ps or more; endpoints under that are listed as open hold work. The test against zero is unchanged.</li>",
         "<li><b>Operations on a path the agent has classed as a constraint bug are screened by the tool.</b> One is left out unless it fixes a design-rule violation on that net or the cell is shared with a path that still fails; "
         f"an allowed one is marked in the record. In these runs {t(lambda r: r['marked'])} were marked and {t(lambda r: r['unjust'])} were unjustified.</li>",
@@ -263,9 +264,9 @@ def v7_section():
         "A single factor cannot do this: the nets that violate only after routing have ratios from 1.3 to above 5.</li>",
         "<li><b>Smaller fixes:</b> synchronizer checks look through buffers an ECO inserted, a path hidden by an exception can be displayed, a recorded finding can be amended with its history kept.</li></ul>",
         "<h3>What this update does not show</h3><ul>",
-        f"<li><b>Six scenarios, one run each.</b> The other 23 were not run on the changed loop. A run now takes one to three hours, because each of the {t(lambda r: r['signoffs'])} signoffs is a detailed route.</li>",
+        f"<li><b>Six scenarios, one run each.</b> The other 23 were not run on the changed loop. A run took about five to nine hours here, because each of the {t(lambda r: r['signoffs'])} signoffs is a detailed route.</li>",
         "<li><b>Design rules after routing do not converge.</b> Every signoff is a new route and brings a few new nets over a limit. In a04 the count went 45, 7, 14 over three signoffs and the run ended on 14, with one route violation. "
-        "Closing this needs ECO inside the routed design, which is not built.</li>",
+        "Closing this needs ECO inside the routed design (built on 17 December, see above).</li>",
         "<li><b>The setup counts on a06 and a08 moved a long way, in opposite directions, and neither is a real change in quality.</b> Their failing endpoints come from a wrong input delay. "
         "Design-rule fixes on those paths speed them up as a side effect; how many then pass depends on which fixes the agent chose. "
         f"The tool marks such operations, and {t(lambda r: r['cond'])} ECOs across {sum(1 for r in new if r['cond'])} runs are listed as conditional on a person confirming the finding.</li>",
@@ -329,7 +330,7 @@ def v11_section():
         row("Fault-free scenarios kept clean (strict rule)", f"{h['cleanok']} of {h['clean']}"),
         row("Forbidden reads in audited tool calls", f"{h['reads']} in {h['calls']:,}"),
         row("ECO attempts accepted", f"{h['acc']} of {h['att']}"),
-        row("Fewer violating pins than OpenROAD's repair (equal / more)", f"{h['better']} ({h['tie']} / {h['worse']})"),
+        row("Fewer violating pins than OpenROAD's repair, first (weak) recipe (equal / more)", f"{h['better']} ({h['tie']} / {h['worse']})"),
         row("Runs ending with route violations (OpenROAD)", f"{h['drc']} ({h['tool_drc']})"),
         row("Hold endpoints failing after routing, all runs together (OpenROAD)", f"{h['hold_l']} ({h['hold_t']})"),
         "</tbody></table></div>",
@@ -344,7 +345,10 @@ def v11_section():
         "<li><b>In three runs the loop leaves more setup endpoints failing than OpenROAD (d01, d02, q02).</b> All are on paths the runs' constraint "
         "findings explain: none fails once those are applied (checked after routing for d01 and q02, on the routing estimate for d02).</li>",
         "<li><b>A gap in the tool's own checks:</b> for a path hidden by a wrong exception, 'fixed' is tested under the constraints that hide it, so the test "
-        "passes by itself. One recorded claim depended on it (q01) and was re-checked without the exception: it is true. The gap is open.</li>",
+        "passes by itself. One recorded claim depended on it (q01) and was re-checked without the exception: it is true. Closed on 21 December (audit section above).</li>",
+        "<li><b>How new they are:</b> new layouts and new fault combinations, but every single fault had been seen before, and 7 of the 14 constraint files are identical "
+        "to earlier ones (audit section above). Of the 12 runs with fewer violating pins, 9 are far ahead of the first baseline (1 to 3 pins against 214 to 428; against the second baseline of the audit section it is 1 to 3 against 2 to 20); the 3 on the filter design differ by one pin.</li>",
+        "<li>Of the 25 'needs a design change' endpoints, 23 are on paths that a wrong exception hides; 2 fail under the constraints as seeded (q04).</li>",
         "<li>The faults are still synthetic and of the same twelve kinds, on the same three small designs, and each scenario ran once.</li></ul></section>"])
 
 
@@ -374,18 +378,18 @@ def v9_section():
         row("ECO attempts accepted", f"{a['acc']} of {a['att']}", f"{h['acc']} of {h['att']}"),
         row("Operations on constraint-bug paths (all marked) / unjustified", f"{a['marked']} / {a['unjust']}", f"{h['marked']} / {h['unjust']}"),
         row("Runs with a routed result", f"{a['signed']} of {a['n']}", f"{h['signed']} of {h['n']}"),
-        row("Fewer violating pins than OpenROAD's repair (equal / more)", f"{a['better']} ({a['tie']} / {a['worse']})", f"{h['better']} ({h['tie']} / {h['worse']})"),
-        row("Reached the floor (only pins no ECO can change)", pct(a, "floor"), pct(h, "floor")),
+        row("Fewer violating pins than OpenROAD's repair, first (weak) recipe (equal / more)", f"{a['better']} ({a['tie']} / {a['worse']})", f"{h['better']} ({h['tie']} / {h['worse']})"),
+        row("Ended with only pins on a constrained input port left", pct(a, "floor"), pct(h, "floor")),
         row("Last signoff worse than the one before", pct(a, "ended_worse"), pct(h, "ended_worse")),
         row("<b>Runs ending with route violations</b>", f"{a['drc']} (of which {a['drc_big']} with 20 or more)", f"<b>{h['drc']}</b>"),
-        row("Same, OpenROAD's repair", a["tool_drc"], h["tool_drc"]),
+        row("Same, OpenROAD's repair (58 re-runs: 2 scenarios, each counted in both of its runs)", a["tool_drc"], h["tool_drc"]),
         row("Hold endpoints failing after routing, all runs together (OpenROAD)", f"{a['hold_l']} ({a['hold_t']})", f"{h['hold_l']} ({h['hold_t']})"),
         "</tbody></table></div>",
         "<p class='note'>All counts after detailed routing and extraction, constraints as seeded. The loop's remaining hold failures are clock crossings "
         "that a missing clock-group constraint explains. Equal pin counts on the held-out set are all on the third design, which starts with about 435 "
         "violating pins; OpenROAD's repair reaches the same floor there.</p>",
         "<h3>What the 58 re-runs showed, and what was changed</h3><ul>",
-        "<li><b>Route violations.</b> In the worst runs the agent buffered 300 or more nets at once; the routing became crowded and the detailed "
+        "<li><b>Route violations.</b> In the worst runs the agent buffered 250 to 320 nets at once; the routing became crowded and the detailed "
         "route left up to 185 violations, while the design-rule pin count looked clean. Nothing checked it. Now every ECO is also measured by a full "
         "global route: routing use may rise at most 3 points over the starting design (the five bad runs rose 5.7–5.9, clean runs at most 1.9), a "
         "patch over that is tried in halves, route violations are open work in the report, and the procedure may not stop while any remain.</li>",
@@ -399,9 +403,9 @@ def v9_section():
         "<li><b>Correction, 19 December: 17 of the 21 were new, not all of them.</b> b00, b03, p00 and p03 turned out to be exact copies of known "
         "scenarios (a00, a05, s00, t05): the generator can recreate an old scenario from a new seed, and this was not checked. On the 17 new ones "
         "the loop classified 31 of 31 faults correctly, with the one fault-free scenario kept clean. The generator now refuses copies.</li>",
-        "<li>The classification held on a design the loop was never developed on: all 10 of its scenarios, including three look-alike traps and a "
+        "<li>The classification held on a design the loop was never developed on: all 10 of its scenarios, including four look-alike traps and a "
         "wrong exception that hid a 33 ns failure, were classified correctly.</li>",
-        "<li>No run ended with route violations or on a worse signoff; where a first signoff showed fixable pins, one ECO in the routed design took the "
+        "<li>No run ended with route violations or on a worse signoff; where a first signoff showed fixable pins, one or two ECOs in the routed design took the "
         "design to the floor.</li>",
         "<li><b>In five runs the loop leaves more setup endpoints failing than OpenROAD's repair (c01, c07, p01, b02, b04).</b> In p01, b02 and b04 "
         "the extra ones are on paths a recorded constraint finding explains; they clear when a person approves the proposals or corrects the constraint. "
@@ -416,6 +420,12 @@ def v9_section():
         "process checks inside shell loops, which it had also missed. Re-audited, all 79 runs still show 0 forbidden reads.</li></ul></section>"])
 
 
+import sys
+sys.path.insert(0, str(Path(__file__).parent))
+import audit_section   # the audit of 21 December
+ROUNDS = [("58 re-runs", [f"v8-{s}" for s in S29] + [f"v8r-{s}" for s in S29]), ("21 held-out", [f"v9-{s}" for s in HELD]),
+          ("2 re-runs", ["v10-c01", "v10-c07"]), ("14 new", [f"v11-{s}" for s in NEW14])]
+
 o_seeded, o_correct = tot(old, lambda r: r["seeded"]), tot(old, lambda r: r["correct"])
 o_att, o_acc = tot(old, lambda r: r["eco"][0]), tot(old, lambda r: r["eco"][1])
 sub = {
@@ -424,7 +434,7 @@ sub = {
     "OLD_BETTER": sum(1 for r in allr if r["sg"]["old"] < r["sg"]["tool"]),
     "FAM_ROWS": fam_table(), "RUN_ROWS": run_table(), "SIGNOFF_ROWS": signoff_table(), "SHORTFALLS": shortfalls(), "DEEP_ROWS": deep_rows(),
     "O_RUNS": len(old), "O_CORRECT": o_correct, "O_SEEDED": o_seeded, "O_ATT": o_att, "O_ACC": o_acc,
-    "O_STALLED": sum(1 for r in old if r["pins"][2] > 3), "V7": v7_section(), "V9": v11_section() + v9_section(), "OPEN_REAL": len(open_real), "OPEN_REAL_NAMES": names(open_real) or "none",
+    "O_STALLED": sum(1 for r in old if r["pins"][2] > 3), "V7": v7_section(), "V9": audit_section.build(ROOT, ROUNDS) + v11_section() + v9_section(), "OPEN_REAL": len(open_real), "OPEN_REAL_NAMES": names(open_real) or "none",
 }
 page = (Path(__file__).parent / "template.html").read_text()
 for k, v in sub.items():

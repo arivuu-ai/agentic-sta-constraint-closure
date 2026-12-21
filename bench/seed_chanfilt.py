@@ -93,6 +93,11 @@ def golden_netlist(mode: int) -> Path:
     out = BUILD / "golden" / f"{TOP}.mode{mode}.v"
     if not out.exists():
         out.write_text(synth(mode).read_text().replace(WEAK + " ", STRONG + " "))
+    if S.HARDENED:
+        ph = place(out)
+        rep = timed(ROOT / ph["netlist"], golden_sdc(), ROOT / ph["spef"], f"{NAME}-golden-mode{mode}", 80)
+        crit = {s["pin"].split("/")[0] for p in rep["corners"]["ss"]["top_paths"]["setup"] for s in p["stages"]}
+        return S.with_decoys(out, BUILD / "golden" / f"{TOP}.mode{mode}.{S.TAG}.v", crit, f"{S.TAG}-mode{mode}")
     return out
 
 
@@ -275,16 +280,18 @@ def build_scenario(sid: str, faults: list[str], rng: random.Random) -> dict:
         "spef": "parasitics.spef", "db": "design.odb", "parameters": {PARAM: mode},
         "stage": "placed, clock tree built, global-routed; no timing or design-rule repair has been run",
         "intent": "timing_intent.md", "rtl": RTL}, indent=1))
-    return {"scenario": sid, "design": TOP, "netlist_variant": f"mode{mode}", "expected_clean": not faults, "faults": key_faults}
+    return {"scenario": sid, "design": TOP, "netlist_variant": f"mode{mode}", "expected_clean": not faults, "faults": key_faults,
+            "decoy_weak_cells": S.decoys(golden_netlist(mode))}
 
 
 def main_generate(n: int, seed: int, prefix: str = PREFIX):
     rng = random.Random(seed)
+    S.TAG = f"{prefix}{seed}u{phys.UTIL}"
     S.clear(prefix)
     golden = validate_golden()
     print(json.dumps({"golden": golden}))
     summary = []
-    for i, faults in enumerate([[]] + pick_faults(n - 1, rng, S.used_sets(prefix, FAULTS))):
+    for i, faults in enumerate(S.order([[]] + pick_faults(n - 1, rng, S.used_sets(prefix, FAULTS)), rng)):
         sid = f"{prefix}{i:02d}"
         key = build_scenario(sid, faults, rng)
         d = S.SCEN / sid

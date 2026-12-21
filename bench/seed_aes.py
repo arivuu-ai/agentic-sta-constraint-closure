@@ -188,7 +188,7 @@ def main_generate(n: int, seed: int, prefix: str = "a"):
     golden = validate_golden()
     print(json.dumps({"golden": golden}))
     summary = []
-    for i, faults in enumerate([[]] + pick_faults(n - 1, rng, S.used_sets(prefix, FAULTS))):
+    for i, faults in enumerate(S.order([[]] + pick_faults(n - 1, rng, S.used_sets(prefix, FAULTS)), rng)):
         sid = f"{prefix}{i:02d}"
         d = S.SCEN / sid
         d.mkdir(parents=True)

@@ -78,10 +78,21 @@ Switch to the trace page and scroll once, top to bottom: every step, proof and g
 | Designs left with wiring violations | 0 (OpenROAD's repair: 1) |
 | Hold failures after routing, all cases | 4, all from a missing clock constraint (OpenROAD's repair: 21) |
 
-> Because of those four copies we made 14 more cases and checked that none repeats an old one: 20 of 20 faults, nothing waved
-> through, 2 hold failures after routing against 22 for OpenROAD's repair.
+> Because of those four copies we made 14 more cases with new layouts: 20 of 20 faults, nothing waved through, 2 hold
+> failures after routing against 22 for OpenROAD's repair. One of the 3 clean cases was flagged, and the agent was right:
+> that design misses setup by 0.09 ns once routed, which our generator had not checked.
 
-> On the 29 cases we developed on, we ran everything twice: 102 of 102, and both runs agreed every time.
+> On the 29 cases we developed on, we ran everything twice: all 51 faults right both times, and both runs agreed every time.
+
+Then say the three caveats on those numbers:
+
+> First, the 14 are less new than they sound. Half of them have a constraints file identical to an earlier case, and every
+> fault in them is one of 26 we had used before. The agent's procedure was written around those 26.
+>
+> Second, the OpenROAD we compare against is a weak recipe: one pass, on estimated wires, no margins, no delay cells.
+> 20 of its 22 hold failures miss by under 10 ps. A second baseline was then run: the same repair on routing estimates, with margins (0.3 ns setup, 40 ps hold, 20% slew and capacitance) and delay cells allowed. Over the 35 runs of the 21 held-back and the 14 newer cases, after routing, violating pins are 74 for the loop, 5,497 for the first baseline and 168 for the second; hold endpoints failing 6, 43 and 9; setup endpoints failing 433, 264 and 241. Against the second baseline the loop has fewer violating pins in 14 runs and the same in 21, fewer hold failures in 2 runs, and never fewer setup failures (more in 10, mostly on paths that fail because of a seeded constraint fault, which the loop reports and does not repair). So most of the repair gap came from the weak recipe. What the loop adds is the classification, not a better repair.
+>
+> Third, the count is by fault, graded on the finding's class and its wording, not endpoint by endpoint.
 
 Then say the limits yourself, before anyone asks:
 
@@ -101,20 +112,31 @@ If that is hard to share, ask for a smaller thing: the constraints file and a li
 as still open; that was a gap in the tool, since fixed. It has never called a real failure a constraint problem.
 
 **Is it better than OpenROAD's repair?** They do different jobs. Repair trusts the constraints and fixes what it is shown.
-On the larger designs the loop ends with far fewer electrical violations (2 or 3 pins against 128 to 378). On this small
-block the two are equal. On raw speed-up OpenROAD can be stronger: in two of the 21 cases it repaired a real adder path almost
+On the larger designs the loop ends with fewer electrical violations: 1 to 3 pins against 128 to 428 for the weak recipe, and
+against 2 to 20 for the fair one. On this small block the two are equal or one pin apart. On raw speed-up OpenROAD can be stronger: in two of the 21 cases it repaired a real adder path almost
 completely (0.13 ns short) where our agent stopped at 1.0 and 1.8 ns. We fixed that: before the agent may say "needs a design change", the tool now runs
 OpenROAD's repair on just those paths and refuses the claim for any it can close. Re-run, both adders close completely. We knew
-those two cases by then, so it shows the fix works, not that it generalises. In three more cases OpenROAD leaves fewer setup
-failures, on paths whose constraints are wrong.
+those two cases by then, so it shows the fix works, not that it generalises. In three more of the 21 cases OpenROAD leaves
+fewer setup failures, on paths whose constraints are wrong; the 14 newer cases add three more (d01, d02, q02).
 
 **What went wrong along the way?** In the 58 repeat runs, 12 ended with wiring violations, 185 in the worst case, because the
-agent added too many buffers at once and nothing checked for it. That is why there is now a seventh check. None since, in 35 held-back runs.
+agent added too many buffers at once and nothing checked for it. That is why there is now a seventh check. None since, in the 35 runs after it.
 
 **What if the agent makes something up?** It cannot enter a number. Findings must cite a recorded run or proof, and the tool
 checks them. It cannot edit constraints or approve its own proposals.
 
-**How long does a full run take?** 12 to 87 minutes on the held-back cases. Almost all of it is detailed routing.
+**Did the agent peek at the answers?** We read every tool call of the 95 runs whose transcripts we still have, 3,530 calls,
+against an allowed list: none flagged, none wrote to the tool's own state, and every recorded fix and finding appears in a
+transcript. Two limits. The transcripts of two early rounds, 43 runs, are gone. And a file opened from inside a script the
+agent wrote would not be seen. Of the 3,530 calls, 2,144 run an inline script.
+
+**Did your own review find anything wrong?** Yes. Some "fixed" claims were not tight enough: 36 runs called the electrical
+violations fixed with 2 pins left on the reset input, where one more buffer leaves 1. Those now read "partly fixed". A
+"fixed" claim on a path that a wrong exception hides was tested with the exception still in place; it is now tested without
+it. No timing or constraint finding changed class.
+
+**How long does a full run take?** 12 to 87 minutes on the 21 held-back cases, 5 to 33 on the 14 newer ones. Almost all of
+it is detailed routing.
 
 **Will it scale to a real block?** Not shown. Our largest design is about 17,000 cells.
 
