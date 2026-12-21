@@ -69,6 +69,24 @@ def repair(db: Path, sdc: Path, out: Path) -> dict:
                          "source_db": rel(db), "area_before": _areas(log1)[0], "area_after": _areas(log2)[-1], "resizer_log": notes})
 
 
+REPAIR_STRONG_TCL = DESIGN / "repair_strong.tcl"
+STRONG = {"REPAIR_SETUP_MARGIN": "0.3", "REPAIR_HOLD_MARGIN": "0.04", "REPAIR_DRV_MARGIN": "20"}   # ns, ns (= run.HOLD_ROUTE_MARGIN_NS), percent
+
+
+def repair_strong(db: Path, sdc: Path, out: Path) -> dict:
+    """The second tool baseline (repair_strong.tcl): the same repair on global-route parasitics, with margins and delay cells."""
+    p1 = out / "setup_pass"
+    p1.mkdir(parents=True, exist_ok=True)
+    log1 = opensta.run_openroad(REPAIR_STRONG_TCL, p1 / "pnr.log", STRONG | {"PNR_REPAIR": "setup",
+        "PNR_DB": rel(db), "PNR_SDC": rel(sdc), "PNR_LIB": rel(CORNERS[SETUP_CORNER]), "PNR_OUT": rel(p1)})
+    log2 = opensta.run_openroad(REPAIR_STRONG_TCL, out / "pnr.log", STRONG | {"PNR_REPAIR": "hold",
+        "PNR_DB": rel(p1 / "design.odb"), "PNR_SDC": rel(sdc), "PNR_LIB": rel(CORNERS[HOLD_CORNER]), "PNR_OUT": rel(out)})
+    notes = [ln for ln in (log1 + log2).splitlines() if ln.startswith(("[INFO RSZ", "[WARNING RSZ"))]
+    return _finish(out, {"kind": "repair_design with margins + two rounds of repair_timing -setup with margin (setup corner), then repair_timing "
+                                 "-hold with margin, delay cells allowed (hold corner); all on global-route parasitics",
+                         "margins": STRONG, "source_db": rel(db), "area_before": _areas(log1)[0], "area_after": _areas(log2)[-1], "resizer_log": notes})
+
+
 ECO_TCL = DESIGN / "eco.tcl"
 
 

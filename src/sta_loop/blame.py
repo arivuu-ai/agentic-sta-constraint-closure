@@ -95,8 +95,8 @@ def _hold_rows(pre: dict, post: dict, nl0, nl1, view: str) -> list:
     h0 = {p["endpoint"]: p["slack_ns"] for p in pre["corners"][HOLD_CORNER]["violators"]["hold"]}
     v1, w0 = post["corners"][HOLD_CORNER]["violators"]["hold"], pre["corners"][HOLD_CORNER]["hold"]["wns_ns"]
     rows = [_endpoint("started_failing", p, None, nl0, nl1) for p in v1 if p["endpoint"] not in h0]
-    rows += [_endpoint("worse_than_worst_before", p, h0[p["endpoint"]], nl0, nl1) for p in v1
-             if p["endpoint"] in h0 and p["slack_ns"] < w0 - EPS]
+    rows += [_endpoint("worse_than_worst_before" if p["slack_ns"] < w0 - EPS else "failing_and_got_worse", p, h0[p["endpoint"]], nl0, nl1) for p in v1
+             if p["endpoint"] in h0 and p["slack_ns"] < h0[p["endpoint"]] - EPS]
     rows = [r | {"view": view} for r in rows]
     # The same two tests with the routing margin as the required slack (endpoints already named above are not repeated).
     m0, m1 = R.below_hold_margin(pre), R.below_hold_margin(post)
@@ -104,9 +104,10 @@ def _hold_rows(pre: dict, post: dict, nl0, nl1, view: str) -> list:
         named, b0 = {r["endpoint"] for r in rows}, {p["endpoint"]: p["slack_ns"] for p in m0}
         need = post["corners"][HOLD_CORNER]["hold_margin"]["required_slack_ns"]
         wm = min(list(b0.values()) + [need])
-        rows += [_endpoint("lost_the_routing_margin" if p["endpoint"] not in b0 else "worse_than_worst_before", p, b0.get(p["endpoint"]), nl0, nl1)
+        rows += [_endpoint("lost_the_routing_margin" if p["endpoint"] not in b0 else "worse_than_worst_before" if p["slack_ns"] < wm - EPS
+                           else "below_the_margin_and_got_worse", p, b0.get(p["endpoint"]), nl0, nl1)
                  | {"view": f"{view}, hold routing margin", "required_slack_ns": need}
-                 for p in m1 if p["endpoint"] not in named and (p["endpoint"] not in b0 or p["slack_ns"] < wm - EPS)]
+                 for p in m1 if p["endpoint"] not in named and (p["endpoint"] not in b0 or p["slack_ns"] < b0[p["endpoint"]] - EPS)]
     return rows
 
 
@@ -267,9 +268,11 @@ def route_why(gates: dict, ops: list[dict]) -> list[dict]:
                      "(`variants`) to buffer_net where it fixes the net, and keep buffer_net for nets with a high fanout"}]
 
 
-def budget(eco: list[dict]) -> dict:
-    """Attempt budget from the workspace's ECO history. Refused patches (never run) are not in the history."""
-    used = sum(COST[bool(e["accepted"])] for e in eco)
+def budget(eco: list[dict], interrupted: list | tuple = ()) -> dict:
+    """Attempt budget from the workspace's ECO history. Refused patches (never run) are not in the history.
+    interrupted: attempts that were started and never finished (the process was stopped while the patch ran); each
+    costs what a rejected patch costs, so that stopping a run after seeing its timing saves nothing."""
+    used = sum(COST[bool(e["accepted"])] for e in eco) + COST[False] * len(interrupted)
     streak = 0
     for e in reversed(eco):
         if e["accepted"]:
@@ -278,6 +281,7 @@ def budget(eco: list[dict]) -> dict:
     why = (f"{streak} patches in a row were rejected" if streak >= MAX_REJECTED_IN_A_ROW
            else f"all {BUDGET_POINTS} budget points are spent" if used >= BUDGET_POINTS else None)
     return {"points_used": used, "points_total": BUDGET_POINTS, "points_left": max(BUDGET_POINTS - used, 0),
-            "cost": "accepted patch 1 point, rejected patch 2 points; a patch refused before it runs costs nothing",
+            "cost": "accepted patch 1 point, rejected patch 2 points, an attempt stopped while it ran 2 points; a patch refused before it runs costs nothing",
+            "interrupted_attempts": len(interrupted),
             "rejected_in_a_row": streak, "stops_at_rejected_in_a_row": MAX_REJECTED_IN_A_ROW,
             "exhausted": why is not None, "exhausted_because": why}

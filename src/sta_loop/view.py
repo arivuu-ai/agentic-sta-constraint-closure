@@ -59,7 +59,14 @@ def _change(st: dict, run_id: str) -> dict | None:
     f = ROOT / used["path"]
     if f.parent != ROOT / st["workspace"] / "whatif" or not f.exists() or R.sha256(f) != used["sha256"]:
         return None
-    a, b = S.entries((ROOT / st["sdc_original"]).read_text()), S.entries(f.read_text())
+    b = S.entries(f.read_text())
+    # A what-if run is made from the constraints in force at that time: the scenario's, or after an approval the
+    # effective ones. The run does not record which, so the base that explains the file with fewer changes is used.
+    cands = [_diff(S.entries((ROOT / p).read_text()), b) for p in dict.fromkeys((st["sdc_original"], st["sdc"]))]
+    return min(cands, key=lambda c: sum(len(v) for v in c.values()))
+
+
+def _diff(a: list, b: list) -> dict:
     ch = {"replaced": [], "dropped": [], "added": []}
     for op, i1, i2, j1, j2 in difflib.SequenceMatcher(None, [e["text"] for e in a], [e["text"] for e in b], autojunk=False).get_opcodes():
         if op == "equal":

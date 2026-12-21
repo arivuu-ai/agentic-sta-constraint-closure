@@ -53,6 +53,21 @@ def _one_command(t: str) -> bool:
     return bool(t.split()) and "\n" not in t and ";" not in t
 
 
+# Constraint text given to `whatif` is read by OpenSTA as Tcl. A bracket runs a command, so only object queries and
+# arithmetic may stand in one; anything else (exec, open, source, rename ..) could read or change files, or forge
+# the report of the run.
+QUERIES = {"get_ports", "get_pins", "get_cells", "get_clocks", "get_nets", "all_inputs", "all_outputs", "all_registers", "all_clocks", "expr"}
+
+
+def _safe_text(t: str, what: str):
+    bad = sorted({m for m in re.findall(r"\[\s*([^\s\[\]{}\"$]*)", t) if m not in QUERIES and not re.fullmatch(r"[\d*?:]+", m)})   # a bus index in a name ([3], [*]) is not a command
+    if ";" in t or "\n" in t:
+        raise SdcError(f"{what}: one constraint command per value; ';' and line breaks are not allowed (a second command would be run as Tcl)")
+    if bad or "\\" in t or "`" in t:
+        raise SdcError(f"{what}: a bracket may only hold an object query or arithmetic ({', '.join(sorted(QUERIES))}); "
+                       f"not allowed here: {bad or 'backslash / backquote'}")
+
+
 def whatif(ws, st: dict, drop: list[int] = (), replace: tuple | list | None = None, add: list[str] = ()) -> dict:
     """Timing with the constraints changed for analysis only: exceptions removed, lines replaced
     (protected lines included), and/or lines added. Nothing is applied or proposed.
@@ -69,6 +84,7 @@ def whatif(ws, st: dict, drop: list[int] = (), replace: tuple | list | None = No
     for t in add:
         if not _one_command(t) or t.split()[0] not in PROTECTED | EXCEPTIONS:
             raise SdcError(f"--add-line takes one constraint command per value (quote it; repeat the value or the option for more), got: {t!r}")
+        _safe_text(t, "--add-line")
     lines = text.splitlines()
     gone = {i for n in drop for i in range(ents[n]["line"], ents[n]["last_line"] + 1)}
     change = {"removed": [ents[n]["text"] for n in drop], "added": add}
@@ -83,6 +99,7 @@ def whatif(ws, st: dict, drop: list[int] = (), replace: tuple | list | None = No
         e = ents[line]
         if not _one_command(new_text) or new_text.split()[0] != e["command"]:
             raise SdcError(f"the replacement must be the same command ({e['command']}) with different arguments")
+        _safe_text(new_text, "--with-text")
         lines[e["line"] - 1] = new_text
         gone |= set(range(e["line"] + 1, e["last_line"] + 1))
         done.append({"line": line, "was": e["text"], "now": new_text})

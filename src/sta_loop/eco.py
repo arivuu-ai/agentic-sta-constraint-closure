@@ -55,8 +55,16 @@ def _clock_ports(st: dict) -> set:
 
 def validate(st: dict, nl: N.Netlist, ops: list[dict], routed: bool = False) -> list[str]:
     """Static checks before anything is run. Returns Tcl lines. `reroute` is for a routed ECO only."""
-    if not ops or len(ops) > MAX_OPS:
-        raise EcoError(f"a patch needs 1..{MAX_OPS} operations")
+    if not isinstance(ops, list) or not ops or len(ops) > MAX_OPS:
+        raise EcoError(f"a patch is a JSON list of 1..{MAX_OPS} operations")
+    need = {"resize": ("instance", "cell"), "buffer_net": ("net",), "repeater": ("net",), "hold_delay": ("pin",), "reroute": ("net",)}
+    for i, op in enumerate(ops):   # the shape of every operation, before any field is read
+        if not isinstance(op, dict) or op.get("op") not in need:
+            raise EcoError(f"operation {i}: an operation is an object with \"op\": one of {sorted(need)}")
+        miss = [k for k in need[op["op"]] if not isinstance(op.get(k), str) or not op[k]]
+        num = [k for k in ("max_fanout", "count", "position") if k in op and (isinstance(op[k], bool) or not isinstance(op[k], (int, float)))]
+        if miss or num:
+            raise EcoError(f"operation {i} ({op['op']}): " + "; ".join(([f"missing or not a string: {miss}"] if miss else []) + ([f"not a number: {num}"] if num else [])))
     clocks, lib, tcl, noop = _clock_ports(st), N.libinfo(), [], []
     for op in ops:
         kind = op.get("op")
@@ -165,7 +173,9 @@ def _hold_margin(pre: dict, post: dict) -> dict | None:
     new = sorted(set(s1) - set(s0), key=lambda e: s1[e])
     worst = [min(list(s.values()) + [m]) for s in (s0, s1)]
     short = [round(sum(m - v for v in s.values()), 6) for s in (s0, s1)]
-    return {"view": hm["view"], "required_slack_ns": m, "pass": not new and worst[1] >= worst[0] - EPS,
+    worse = sorted((e for e in s1 if e in s0 and s1[e] < s0[e] - EPS), key=lambda e: s1[e] - s0[e])
+    return {"view": hm["view"], "required_slack_ns": m, "pass": not new and not worse and worst[1] >= worst[0] - EPS,
+            "endpoints_below_margin_that_got_worse": [{"endpoint": e, "slack_ns": [s0[e], s1[e]]} for e in worse[:20]], "got_worse_count": len(worse),
             "endpoints_below_margin": [len(s0), len(s1)], "worst_slack_ns": worst, "total_shortfall_ns": short,
             "newly_below_margin": new[:20], "newly_below_margin_count": len(new),
             "_better": worst[1] > worst[0] + EPS or short[1] < short[0] - EPS}
@@ -181,8 +191,10 @@ def gate(pre: dict, post: dict, equivalent: bool, ops_log: list[str], nl0: N.Net
     a, b = pre["corners"], post["corners"]
     s0, s1 = a[SETUP_CORNER]["setup"], b[SETUP_CORNER]["setup"]
     h0, h1 = a[HOLD_CORNER]["hold"], b[HOLD_CORNER]["hold"]
-    hold0 = {p["endpoint"] for p in a[HOLD_CORNER]["violators"]["hold"]}
-    hold1 = {p["endpoint"] for p in b[HOLD_CORNER]["violators"]["hold"]}
+    hs0 = {p["endpoint"]: p["slack_ns"] for p in a[HOLD_CORNER]["violators"]["hold"]}
+    hs1 = {p["endpoint"]: p["slack_ns"] for p in b[HOLD_CORNER]["violators"]["hold"]}
+    hold0, hold1 = set(hs0), set(hs1)
+    hold_worse = sorted((e for e in hs1 if e in hs0 and hs1[e] < hs0[e] - EPS), key=lambda e: hs1[e] - hs0[e])
     e0 = {p["endpoint"]: p["slack_ns"] for p in a[SETUP_CORNER]["violators"]["setup"]}
     e1 = {p["endpoint"]: p["slack_ns"] for p in b[SETUP_CORNER]["violators"]["setup"]}
     new_setup = sorted(set(e1) - set(e0))
@@ -216,11 +228,13 @@ def gate(pre: dict, post: dict, equivalent: bool, ops_log: list[str], nl0: N.Net
                                "note": "setup WNS, setup TNS, hold WNS, hold TNS, hold below the routing margin (worst slack or total "
                                        "shortfall), the number of design-rule pins, or (routed ECO) the number of route violations must improve",
                                "design_rule_pins_counted_in": gb["view"] if gb else R.plain_view(post)},
-        "hold_not_worse": {"pass": not (hold1 - hold0) and h1["wns_ns"] >= h0["wns_ns"] - EPS and (hm is None or hm["pass"]),
+        "hold_not_worse": {"pass": not (hold1 - hold0) and not hold_worse and h1["wns_ns"] >= h0["wns_ns"] - EPS and (hm is None or hm["pass"]),
+                           "failing_endpoints_that_got_worse": [{"endpoint": e, "slack_ns": [hs0[e], hs1[e]]} for e in hold_worse[:20]],
+                           "got_worse_count": len(hold_worse),
                            "wns_ns": [h0["wns_ns"], h1["wns_ns"]], "tns_ns": [h0["tns_ns"], h1["tns_ns"]],
                            "failing_endpoints": [h0["failing_endpoints"], h1["failing_endpoints"]], "new_violating_endpoints": sorted(hold1 - hold0)[:20], "corner": HOLD_CORNER,
                            "routing_margin": hm,
-                           "note": "no new failing endpoint and the worst slack not worse, tested twice: with zero as the required hold slack "
+                           "note": "no new failing endpoint, no failing endpoint with less slack than before, and the worst slack not worse, tested twice: with zero as the required hold slack "
                                    "(wns_ns, tns_ns, failing_endpoints) and with the routing margin as the required slack (routing_margin: "
                                    "margin for detailed route); both must pass. No tolerance in either"},
         "no_new_design_rule_violations": {
@@ -325,9 +339,28 @@ def _left_out(op: dict, why: list[dict]) -> dict:
 
 
 def apply(ws, st: dict, ops: list[dict], reason: str, auto_trim: bool = True, routed: bool = False) -> dict:
+    """One ECO patch through every gate (see _apply). An attempt is marked in state.json before anything runs and the
+    mark is removed when it ends, accepted, rejected, refused or with a tool error. A mark that is still there at the
+    next `eco` is an attempt whose process was stopped while it ran (its timing is on disk before the verdict is
+    recorded): it is booked as an interrupted attempt and costs what a rejected patch costs."""
+    if st.get("eco_in_progress"):
+        st.setdefault("eco_interrupted", []).append(st.pop("eco_in_progress"))
+    st["eco_in_progress"] = {"would_be": f"E{len(st['eco']) + 1:02d}", "operations": len(ops) if isinstance(ops, list) else None,
+                             "reason": str(reason)[:200], "started": time.strftime("%Y-%m-%dT%H:%M:%S")}
+    W.save(ws, st)
+    try:
+        return _apply(ws, st, ops, reason, auto_trim, routed)
+    except Exception:
+        st = W.load(ws)   # what the attempt itself saved (runs it made) stays; only the mark goes
+        st.pop("eco_in_progress", None)
+        W.save(ws, st)
+        raise
+
+
+def _apply(ws, st: dict, ops: list[dict], reason: str, auto_trim: bool = True, routed: bool = False) -> dict:
     """routed: a routed ECO (routed.py): the patch is made in the detailed route of the latest signoff (or of the routed
     design in force) and keeps that route. Once a routed ECO is accepted, every later ECO of the workspace is routed."""
-    bud = B.budget(st["eco"])
+    bud = B.budget(st["eco"], st.get("eco_interrupted", ()))
     if bud["exhausted"]:
         raise EcoError(f"ECO budget exhausted: {bud['exhausted_because']} ({bud['points_used']} of {bud['points_total']} points used). "
                        "No further patch is run in this workspace. Record what remains as findings and run `report`.")
@@ -470,7 +503,8 @@ def apply(ws, st: dict, ops: list[dict], reason: str, auto_trim: bool = True, ro
             "note": "endpoints with less hold slack than the routing margin in the gate view after this patch; they are expected to "
                     "fail hold after detailed route. `clusters` lists them"}
     st["eco"].append(rec)
-    rec["budget"] = B.budget(st["eco"])
+    st.pop("eco_in_progress", None)
+    rec["budget"] = B.budget(st["eco"], st.get("eco_interrupted", ()))
     # Layout databases and parasitics are large; keep them only for the design the workspace now points at.
     keep = out if g["accepted"] else None
     stale = [base] + sorted(base.glob("trim*")) + ([(ROOT / cur["db"]).parent] if g["accepted"] and (W.path(ws) / "eco") in (ROOT / cur["db"]).parents else [])

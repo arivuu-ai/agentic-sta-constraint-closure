@@ -62,7 +62,7 @@ def cmd_status(a):
          "current_netlist_note": "the design in force; an ECO directory's own netlist.v can be a rejected attempt (the kept retry is under trimN/)",
          "design_in_force": routed.describe(st),
          "sdc": st["sdc"], "timing": W.headline(st),
-         "eco": [{"id": e["id"], "accepted": e["accepted"]} for e in st["eco"]], "eco_budget": blame.budget(st["eco"]),
+         "eco": [{"id": e["id"], "accepted": e["accepted"]} for e in st["eco"]], "eco_budget": blame.budget(st["eco"], st.get("eco_interrupted", ())),
          "proofs": [{"id": p["id"], "kind": p["kind"], "verdict": p["verdict"]} for p in st["proofs"]],
          "repair_trials": [{k: t[k] for k in ("id", "design_revision", "closed", "still_failing", "worst_slack_ns", "post_run_id")} for t in st.get("trials", [])],
          "proposals": [{"id": p["id"], "status": p["status"]} for p in st["proposals"]],
@@ -272,6 +272,8 @@ def cmd_repair_trial(a):
 
 def cmd_finding(a):
     f = json.loads(Path(a.json).read_text())
+    if not isinstance(f, dict):
+        raise ledger.LedgerError("the finding file is one JSON object (see the skill for its fields)")
     if a.amend:
         out(ledger.amend(a.ws, W.load(a.ws), a.amend, f, a.reason))
     else:

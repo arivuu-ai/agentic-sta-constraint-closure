@@ -27,8 +27,72 @@ def _failing(st: dict, run_id: str, check: str) -> dict:
     rep = W.report_of(st, run_id)
     if "corners" not in rep:
         raise LedgerError(f"run {run_id} is a path query (one endpoint), not a timing run of the whole design: cite a full run here")
+    return _failing_in(rep, check)
+
+
+def _failing_in(rep: dict, check: str) -> dict:
     low = R.below_hold_margin(rep) if check == "hold" else None
     return {p["endpoint"]: p for p in (rep["corners"][CORNER[check]]["violators"][check] if low is None else low)}
+
+
+# A violation cited from a run under other constraints than those in force (a `whatif` run, e.g. one that drops an
+# exception): the path may not be timed at all under the constraints in force (the exception hides it), so "does it
+# still fail" and "is it fixed" would always read "no" there. Such a violation is therefore also checked on the design
+# in force under the constraints of the cited run (one OpenSTA run, reused while design and constraints are unchanged),
+# and for eco_fixed on the extracted design of the last signoff under them as well.
+def _view_sdc(st: dict, run_id: str):
+    """The constraints file of a cited run if it differs from the constraints in force, else None."""
+    sdc = W.report_of(st, run_id).get("sdc") or {}
+    if not sdc.get("sha256") or not st.get("sdc") or sdc["sha256"] in {R.sha256(ROOT / st["sdc"]), R.sha256(ROOT / st.get("sdc_original", st["sdc"]))}:
+        return None
+    f = ROOT / sdc["path"]
+    if not f.exists() or R.sha256(f) != sdc["sha256"]:
+        raise LedgerError(f"{sdc['path']}, the constraints of run {run_id}, is missing or has changed; make that `whatif` run again and cite the new one")
+    if exception_only(st, run_id) is False:
+        raise LedgerError(f"run {run_id} is a `whatif` run that changes more than timing exceptions in force (it replaces a non-exception line or adds "
+                          "a line): a path that fails only there is not a violation of this design. A violation is cited from a run under the "
+                          "constraints in force, or from a `whatif` run that only drops or replaces exception lines (a path an exception hides)")
+    return f
+
+
+def exception_only(st: dict, run_id: str) -> bool | None:
+    """True if `run_id` is a `whatif` run that only drops or replaces timing exceptions in force; False if it changes
+    anything else; None if it is not a `whatif --drop-line/--replace-line/--add-line` run of this workspace."""
+    ch = view._change(st, run_id)
+    if ch is None:
+        return None
+    return not ch["added"] and all(e["kind"] == "exception" for e in ch["dropped"] + [e for e, _ in ch["replaced"]])
+
+
+def _netlist_sha(st: dict, run_id: str) -> str | None:
+    return (W.report_of(st, run_id).get("netlist") or {}).get("sha256")
+
+
+def was_in_force(st: dict, run_id: str) -> bool | None:
+    """Whether the design a run measured was the design in force at some time: the design the workspace started from or
+    the result of an accepted ECO (not a rejected patch, not a repair trial). None: the run records no netlist."""
+    sha = _netlist_sha(st, run_id)
+    if sha is None:
+        return None
+    ok = {_netlist_sha(st, st["baseline"]["run_id"])} if st.get("baseline") else set()
+    ok |= {_netlist_sha(st, e["post_run_id"]) for e in st["eco"] if e["accepted"] and e.get("post_run_id")}
+    return sha in ok
+
+
+def _now(ws, st: dict, run_id: str, check: str) -> tuple[dict, dict | None]:
+    """(endpoint -> failing path now, the extra view used or None). Now = the current run under the constraints in force,
+    and, for a violation cited from a run under other constraints, also the design in force under those."""
+    now = dict(_failing(st, st["current"]["run_id"], check))
+    f = _view_sdc(st, run_id)
+    if f is None:
+        return now, None
+    rep = view._pre(ws, st, st["current"], f, "ledger-view")
+    for e, p in _failing_in(rep, check).items():
+        if e not in now or p["slack_ns"] < now[e]["slack_ns"]:
+            now[e] = p
+    return now, {"constraints_of_run": run_id, "sdc": W.report_of(st, run_id)["sdc"]["path"], "design_in_force_run": rep["run_id"],
+                 "note": "this violation was cited from a run under other constraints than those in force (a path an exception in force hides is "
+                         "not timed under them); it is checked on the design in force under the constraints of that run as well"}
 
 
 def _touches(e: dict, paths: list[dict]) -> int:
@@ -41,13 +105,14 @@ def _touches(e: dict, paths: list[dict]) -> int:
                or (o["op"] in ("buffer_net", "repeater") and o.get("net") in nets) for o in json.loads((ROOT / e["ops"]).read_text()))
 
 
-def _open_violation(st: dict, f: dict, ev: dict, disp: str) -> dict:
+def _open_violation(st: dict, f: dict, ev: dict, disp: str, ws=None) -> dict:
     """Check a real violation recorded as not fixed. Every number stored here is read from a run report."""
     v = f.get("violation") or {}
     if v.get("run") not in ev["runs"] or v.get("check") not in CORNER:
         raise LedgerError(f'{disp} needs "violation": {{"run": <a run id cited in evidence.runs>, "check": "setup" | "hold", '
                           '"endpoints": [..]}} (leave endpoints out for every failing endpoint of that check in that run)')
-    was, now = _failing(st, v["run"], v["check"]), _failing(st, st["current"]["run_id"], v["check"])
+    was = _failing(st, v["run"], v["check"])
+    now, extra = _now(ws, st, v["run"], v["check"])
     names = list(v.get("endpoints") or was)
     bad = [n for n in names if n not in was]
     if bad or not names:
@@ -55,13 +120,15 @@ def _open_violation(st: dict, f: dict, ev: dict, disp: str) -> dict:
                           + (" (these do not fail there)" if bad else ""))
     still = [n for n in names if n in now]
     if not still:
-        raise LedgerError(f"none of these endpoints fails {v['check']} in the current run {st['current']['run_id']}: "
-                          "the violation is not open; use eco_fixed and cite the accepted ECO")
+        raise LedgerError(f"none of these endpoints fails {v['check']} in the current run {st['current']['run_id']}"
+                          + (f" nor on the design in force under the constraints of {v['run']} (run {extra['design_in_force_run']})" if extra else "")
+                          + ": the violation is not open; use eco_fixed and cite the accepted ECO")
     paths = [was[n] for n in names]
     touched = {e["id"]: n for e in st["eco"] if (n := _touches(e, paths))}
     out = {"violation": {"run": v["run"], "check": v["check"], "corner": CORNER[v["check"]], "endpoints": names,
                          "worst_slack_ns": min(p["slack_ns"] for p in paths), "current_run": st["current"]["run_id"],
-                         "still_failing": len(still), "worst_slack_now_ns": min(now[n]["slack_ns"] for n in still)}}
+                         "still_failing": len(still), "worst_slack_now_ns": min(now[n]["slack_ns"] for n in still)}
+                         | ({"view": extra} if extra else {})}
     if disp == "eco_rejected":
         eco = {e["id"]: e for e in st["eco"]}
         acc = [i for i in ev["eco"] if eco[i]["accepted"]]
@@ -109,11 +176,17 @@ def drc_remainder(rec: dict) -> dict:
     fix, floor, nets = 0, 0, []
     for n in rec["extracted_violators"]["nets"]:
         pins = n["max_slew_pins"] + n["max_capacitance_pins"]
-        f = 0 if n["driver_kind"] == "input_port" and n.get("port_edge_set_by_constraint") else pins if n["driver_kind"] in ("cell", "input_port") else 0
+        if n["driver_kind"] == "input_port" and n.get("port_edge_set_by_constraint"):
+            # The edge at the port is protected, but only the pins directly on the port's net see it: one buffer behind the
+            # port (`repeater`) leaves a single pin there. With more than one load, all but one pin are fixable.
+            f = pins - 1 if (n.get("fanout") or 1) > 1 and pins > 1 else 0
+        else:
+            f = pins if n["driver_kind"] == "cell" or n["driver_kind"] == "input_port" else 0
         fix, floor = fix + f, floor + pins - f
         if pins - f:
             nets.append({"net": n["net"], "pins": pins, "floor_pins": pins - f, "driver": n.get("driver"),
-                         "why": "input port whose edge is set by a constraint (protected): no ECO changes that edge at these pins"
+                         "why": "input port whose edge is set by a constraint (protected): no ECO changes that edge at the pin directly behind the port"
+                                + (f"; {f} more pin(s) on this net can be moved behind a repeater" if f else "")
                                 if n["driver_kind"] == "input_port" else f"driver: {n['driver_kind']}"})
     return {"signoff": rec["id"], "run_id": rec["constraints_in_force"]["run_id"], "design_revision": rec["design_revision"],
             "fixable_pins": fix, "floor_pins": floor, "floor_nets": nets, "route_drc_violations": rec.get("route_drc_violations")}
@@ -131,7 +204,9 @@ def _design_rule_fixed(st: dict, disp: str) -> dict:
                               f"{st['current']['seq']}); run `signoff`, or record eco_partial. " + FIXED_RULE)
         return {"after_extraction": None}
     r = drc_remainder(_signoff_record(st, s))
-    drc = r["route_drc_violations"] or 0
+    if r["route_drc_violations"] is None:
+        raise LedgerError(f"signoff {s['id']} records no route-violation count (the router's log line is missing); run `signoff` again")
+    drc = r["route_drc_violations"]
     if disp == "eco_fixed" and (r["fixable_pins"] or drc):
         raise LedgerError(f"design_rule eco_fixed: signoff {s['id']} of the design in force leaves {r['fixable_pins']} design-rule pin(s) an ECO "
                           f"can fix and {drc} route violation(s); record eco_partial (or fix them). " + FIXED_RULE)
@@ -141,6 +216,52 @@ def _design_rule_fixed(st: dict, disp: str) -> dict:
     return {"after_extraction": r}
 
 
+def _explained(st: dict, before: str, after: str) -> dict:
+    """Endpoints that fail in run `before` and not in run `after` (same design, other constraints), per check."""
+    out = {}
+    for c in CORNER:
+        a, b = _failing(st, before, c), _failing(st, after, c)
+        out[c] = sorted(e for e in a if e not in b)
+    return out
+
+
+def _base_run(st: dict, run_id: str) -> str | None:
+    """The latest earlier run of the same design under the constraints in force (run ids end in netlist and constraints hashes)."""
+    ids = [r["run_id"] for r in st["runs"]]
+    try:
+        tail = run_id.rsplit("-", 1)[-1][:6] + R.sha256(ROOT / st["sdc"])[:6]
+    except OSError:
+        return None
+    return next((i for i in reversed(ids[:ids.index(run_id)]) if i.rsplit("-", 1)[-1][:12] == tail and "corners" in W.report_of(st, i)), None)
+
+
+def _constraint_evidence(st: dict, cls: str, ev: dict) -> dict:
+    """What the cited evidence of a constraint finding actually shows, read from the cited runs (never from the text)."""
+    if cls == "constraint_bug":
+        props = [p for p in st["proposals"] if p["id"] in ev["proposals"]]
+        ex = {p["id"]: _explained(st, p["what_if"]["before_run_id"], p["what_if"]["run_id"]) for p in props if p.get("what_if", {}).get("before_run_id")}
+        if ex and not any(v for x in ex.values() for v in x.values()):
+            raise LedgerError(f"the cited proposal(s) {sorted(ex)} remove no failing endpoint (in their what-if run every endpoint that failed before still "
+                              "fails): they explain no violation. Cite the proposal that covers the failing paths this finding is about")
+        return {"explained_by_proposals": {i: {c: {"endpoints": len(v), "names": v} for c, v in x.items()} for i, x in ex.items()}}
+    if cls == "unjustified_exception":
+        proofs = {p["id"]: p for p in st["proofs"]}
+        if all(proofs[i]["verdict"] in ("PROVEN", "CONFIRMED") for i in ev["proofs"]):
+            raise LedgerError(f"an unjustified_exception finding must cite the proof or structural check that FAILED for the exception; {ev['proofs']} "
+                              "all succeeded (PROVEN / CONFIRMED)")
+        hit = [r for r in ev["runs"] if (ch := view._change(st, r)) and any(e["kind"] == "exception" for e in ch["dropped"] + [e for e, _ in ch["replaced"]])]
+        if not hit:
+            raise LedgerError("an unjustified_exception finding must cite a `whatif` run that drops or replaces the exception (`whatif --drop-line` / "
+                              "`--replace-line`): it measures what the exception hides")
+        return {}
+    wi = [r for r in ev["runs"] if (ch := view._change(st, r)) and (ch["replaced"] or ch["added"])]
+    if not wi:
+        raise LedgerError("a constraint_bug_protected finding must cite a `whatif` run that replaces the suspected line or adds the missing one "
+                          "(`whatif --replace-line` / `--add-line`): it measures what the suspected error costs")
+    ex = {r: _explained(st, b, r) for r in wi if (b := _base_run(st, r))}
+    return {"explained_by_what_if": {r: {c: {"endpoints": len(v), "names": v} for c, v in x.items()} for r, x in ex.items()}}
+
+
 def _signoff_failing(st: dict, s: dict, check: str) -> dict:
     rec = _signoff_record(st, s)
     rid = rec["constraints_in_force"]["run_id"]
@@ -148,7 +269,18 @@ def _signoff_failing(st: dict, s: dict, check: str) -> dict:
     return rid, {p["endpoint"]: p for p in rep["corners"][CORNER[check]]["violators"][check]}
 
 
-def _fixed_violation(st: dict, f: dict, ev: dict) -> dict:
+def _signoff_view(st: dict, s: dict, sdc, check: str) -> tuple[str, dict]:
+    """The extracted design of signoff `s` timed under another constraints file (one OpenSTA run, kept with the signoff)."""
+    d = ROOT / s["files"]
+    ph = json.loads((d / "phys.json").read_text()) if (d / "phys.json").exists() else {}
+    if not ph or not all((ROOT / ph[k]).exists() for k in ("netlist", "spef")):
+        raise LedgerError(f"the extracted design of signoff {s['id']} is no longer on disk; run `signoff` again, or record eco_partial")
+    rep = R.run(ROOT / ph["netlist"], sdc, spef=ROOT / ph["spef"], out_root=d / "runs", label="signoff-cited-view", top_paths=3,
+                top=st.get("top", "soc_top"), extracted=True)
+    return rep["run_id"], {p["endpoint"]: p for p in rep["corners"][CORNER[check]]["violators"][check]}
+
+
+def _fixed_violation(st: dict, f: dict, ev: dict, ws=None) -> dict:
     v = f.get("violation") or {}
     if v.get("run") not in ev["runs"] or v.get("check") not in CORNER:
         raise LedgerError('real_violation eco_fixed needs "violation": {"run": <a run id in evidence.runs where they failed>, "check": "setup" | "hold", '
@@ -160,11 +292,20 @@ def _fixed_violation(st: dict, f: dict, ev: dict) -> dict:
     if bad or not names:
         raise LedgerError(f"violation.endpoints: {bad[:5] or 'no endpoint'} failing {v['check']} at {CORNER[v['check']]} in run {v['run']}"
                           + (" (these do not fail there)" if bad else ""))
-    now = _failing(st, st["current"]["run_id"], v["check"])
+    if was_in_force(st, v["run"]) is False:
+        raise LedgerError(f"real_violation eco_fixed: run {v['run']} did not measure a design that was in force (it is the run of a rejected patch or "
+                          "of a repair trial): what failed only there was never a violation of this design. Cite a run of the design in force")
+    paths = [was[n] for n in names]
+    acting = {e["id"]: k for e in st["eco"] if e["accepted"] and e["id"] in ev["eco"] and (k := _touches(e, paths))}
+    if not acting:
+        raise LedgerError("real_violation eco_fixed must cite an accepted ECO with an operation on these failing paths (a resize of a cell, a buffer or "
+                          "repeater on a net, or a delay cell on an endpoint pin of a listed path); the cited accepted ECO(s) have none")
+    now, extra = _now(ws, st, v["run"], v["check"])
     still = [n for n in names if n in now]
     if still:
         raise LedgerError(f"real_violation eco_fixed: {len(still)} of these endpoints still fail {v['check']} in the current run "
-                          f"{st['current']['run_id']} (e.g. {still[0]}{', hold counts the routing margin' if v['check'] == 'hold' else ''}); "
+                          f"{st['current']['run_id']}" + (f" or on the design in force under the constraints of {v['run']} (run {extra['design_in_force_run']})" if extra else "")
+                          + f" (e.g. {still[0]}, slack {now[still[0]]['slack_ns']} ns{', hold counts the routing margin' if v['check'] == 'hold' else ''}); "
                           "record eco_partial. " + FIXED_RULE)
     s = last_signoff(st)
     if s is None:
@@ -174,9 +315,17 @@ def _fixed_violation(st: dict, f: dict, ev: dict) -> dict:
     if late:
         raise LedgerError(f"real_violation eco_fixed: {len(late)} of these endpoints fail {v['check']} after extraction in signoff {s['id']} "
                           f"(run {rid}; e.g. {late[0]}, slack {ext[late[0]]['slack_ns']} ns); record eco_partial. " + FIXED_RULE)
+    after = {"signoff": s["id"], "run_id": rid, "failing": 0}
+    if extra:
+        vrid, vext = _signoff_view(st, s, ROOT / extra["sdc"], v["check"])
+        late = [n for n in names if n in vext]
+        if late:
+            raise LedgerError(f"real_violation eco_fixed: {len(late)} of these endpoints fail {v['check']} after extraction in signoff {s['id']} under the "
+                              f"constraints of {v['run']} (run {vrid}; e.g. {late[0]}, slack {vext[late[0]]['slack_ns']} ns); record eco_partial. " + FIXED_RULE)
+        after |= {"under_the_constraints_of_the_cited_run": {"run_id": vrid, "failing": 0}}
     return {"violation": {"run": v["run"], "check": v["check"], "corner": CORNER[v["check"]], "endpoints": names,
                           "worst_slack_ns": min(was[n]["slack_ns"] for n in names), "current_run": st["current"]["run_id"], "still_failing": 0,
-                          "after_extraction": {"signoff": s["id"], "run_id": rid, "failing": 0}}}
+                          "accepted_eco_ops_on_these_paths": acting, "after_extraction": after} | ({"view": extra} if extra else {})}
 
 
 def _needs_rtl_change(st: dict, f: dict, ev: dict) -> dict:
@@ -190,6 +339,11 @@ def _needs_rtl_change(st: dict, f: dict, ev: dict) -> dict:
     old = [t["id"] for t in cited if t["design_revision"] != st["current"]["seq"]]
     if old:
         raise LedgerError(f"trial(s) {old} are of an earlier design revision than the design in force ({st['current']['seq']}); run `repair-trial` again")
+    odd = [t["id"] for t in cited if t["constraints"].get("whatif_run") and exception_only(st, t["constraints"]["whatif_run"]) is False]
+    if odd:
+        raise LedgerError(f"trial(s) {odd} were made under a `whatif` run that changes more than timing exceptions in force: what fails only under "
+                          "tightened constraints is not a violation of this design. Use a trial under the constraints in force, or under a `whatif` "
+                          "run that only drops or replaces exception lines")
     left, closed = {}, {}
     for t in cited:
         for e in t["endpoints"]:
@@ -223,7 +377,7 @@ FIELDS = ("class", "disposition", "title", "subject", "clusters", "explanation",
 EVIDENCE = ("runs", "proofs", "eco", "proposals", "signoffs", "trials")
 
 
-def _check(st: dict, f: dict) -> dict:
+def _check(st: dict, f: dict, ws=None) -> dict:
     """Every ledger check on a finding as written by the agent; returns the entry to store (no id, no time).
     Used for a new finding and, unchanged, for an amended one."""
     cls, disp = f.get("class"), f.get("disposition")
@@ -264,20 +418,23 @@ def _check(st: dict, f: dict) -> dict:
         if not set(ev["eco"]) & acc:
             raise LedgerError("eco_fixed / eco_partial must cite at least one accepted ECO id (rejected attempts may be cited too)")
     rec = {"class": cls, "disposition": disp, "title": f["title"], "subject": f["subject"],
-           "clusters": list(clusters), "explanation": f["explanation"], "evidence": ev}
+           "clusters": list(clusters), "explanation": f["explanation"], "evidence": ev,
+           "checked_at_design_revision": (st.get("current") or {}).get("seq")}
+    if cls in ("constraint_bug", "constraint_bug_protected", "unjustified_exception"):
+        rec |= _constraint_evidence(st, cls, ev)
     if disp in OPEN:
-        rec |= _open_violation(st, f, ev, disp)
+        rec |= _open_violation(st, f, ev, disp, ws)
     if cls == "design_rule" and disp in ("eco_fixed", "eco_partial"):
         rec |= _design_rule_fixed(st, disp)
     if cls == "real_violation" and disp == "eco_fixed":
-        rec |= _fixed_violation(st, f, ev)
+        rec |= _fixed_violation(st, f, ev, ws)
     if disp == "needs_rtl_change":
         rec |= _needs_rtl_change(st, f, ev)
     return rec
 
 
 def add(ws, st: dict, f: dict) -> dict:
-    rec = {"id": f"F{len(st['findings']) + 1:02d}"} | _check(st, f) | {"time": time.strftime("%Y-%m-%dT%H:%M:%S"), "revision": 1}
+    rec = {"id": f"F{len(st['findings']) + 1:02d}"} | _check(st, f, ws) | {"time": time.strftime("%Y-%m-%dT%H:%M:%S"), "revision": 1}
     st["findings"].append(rec)
     W.save(ws, st)
     return rec
@@ -316,7 +473,7 @@ def amend(ws, st: dict, fid: str, changes: dict, reason: str) -> dict:
             f["evidence"] = f["evidence"] | v
         else:
             f[k] = v
-    new = _check(st, f)
+    new = _check(st, f, ws)
     prev = {k: v for k, v in old.items() if k not in ("id", "history")}
     prev.setdefault("revision", 1)
     was, will = _as_written(prev), _as_written(new)
@@ -347,6 +504,72 @@ def route_open(st: dict) -> dict:
     return {"count": n, "from": src, "open": bool(n),
             "note": "violations the detailed router left (shorts, spacing); a design with any is not clean. Inserted cells crowd the routing: "
                     "see gate routability_not_worse of the ECO records. 0 is the target"}
+
+
+def _still(ws, st: dict, v: dict) -> int:
+    """How many endpoints of a recorded violation fail now (in the view the entry was checked in, see _now)."""
+    try:
+        now = _now(ws, st, v["run"], v["check"])[0] if v.get("view") else _failing(st, st["current"]["run_id"], v["check"])
+    except LedgerError:
+        now = _failing(st, st["current"]["run_id"], v["check"])
+    return len(set(v["endpoints"]) & set(now))
+
+
+def _still_rtl(ws, st: dict, v: dict) -> int:
+    """The same for a needs_rtl_change entry: under the constraints of its repair trials (those of a `whatif` run for a hidden path)."""
+    now = dict(_failing(st, st["current"]["run_id"], "setup"))
+    for t in st.get("trials", []):
+        if t["id"] in v.get("repair_trials", {}).get("ids", []):
+            now |= trial.failing_under(ws, st, t)
+    return len(set(v["endpoints"]) & set(now))
+
+
+def _stale_fixed(st: dict) -> list[dict]:
+    """eco_fixed findings whose checks were made on an earlier design than the one in force."""
+    seq = st["current"].get("seq")
+    return [{"finding": f["id"], "class": f["class"], "checked_at_design_revision": f["checked_at_design_revision"], "design_in_force": seq}
+            for f in st["findings"] if f["disposition"] == "eco_fixed" and f.get("checked_at_design_revision") not in (None, seq)]
+
+
+def _eco_before_explanation(st: dict) -> list[dict]:
+    """Accepted ECOs with operations on paths that a constraint finding recorded LATER explains (the endpoints its cited
+    proposal or what-if run makes pass). The constraint-bug-path rule is applied when a patch is submitted, with the
+    evidence the workspace has then; a patch submitted before the proof or the finding is not screened by it."""
+    out = []
+    for f in st["findings"]:
+        ex = {e for x in list(f.get("explained_by_proposals", {}).values()) + list(f.get("explained_by_what_if", {}).values())
+              for c in ("setup", "hold") for e in x[c]["names"]}
+        if not ex:
+            continue
+        for e in st["eco"]:
+            if not e["accepted"] or e.get("time", "") >= f.get("time", ""):
+                continue
+            try:
+                pre = W.report_of(st, e["pre_run_id"])
+            except W.WsError:
+                continue
+            paths = [p for c, k in (("ss", "setup"), ("ff", "hold")) for p in pre["corners"][c]["violators"][k] if p["endpoint"] in ex]
+            n = _touches(e, paths) if paths else 0
+            if n:
+                out.append({"eco": e["id"], "operations_on_these_paths": n, "explained_later_by_finding": f["id"], "class": f["class"]})
+    return out
+
+
+def _unnamed(st: dict) -> dict:
+    """Endpoints failing now (current run, constraints in force) that no finding accounts for by name: not in a
+    `violation` list, and not among the endpoints a cited proposal or what-if run of a constraint finding explains."""
+    named = set()
+    for f in st["findings"]:
+        named |= set((f.get("violation") or {}).get("endpoints", []))
+        for x in list(f.get("explained_by_proposals", {}).values()) + list(f.get("explained_by_what_if", {}).values()):
+            named |= {e for c in x.values() for e in c["names"]}
+    out = {}
+    for c in CORNER:
+        left = sorted(e for e in _failing(st, st["current"]["run_id"], c) if e not in named)
+        out[c] = {"endpoints": len(left), "names": left[:40]}
+    return out | {"note": "endpoints that fail now and that no finding names (violation.endpoints) or explains (the endpoints a cited proposal or what-if "
+                          "run of a constraint finding makes pass; the tool reads them from those runs). Every failing endpoint should be covered by a "
+                          "finding. Hold counts endpoints below the routing margin. A finding recorded by an earlier version of the tool carries no such list"}
 
 
 def report(ws, st: dict) -> dict:
@@ -393,23 +616,34 @@ def report(ws, st: dict) -> dict:
                              "kept route (its view says so), guard_band is null, and the gates measure that view."},
                  "real_violations_not_fixed": [
                      {"finding": f["id"], "disposition": f["disposition"], "check": (v := f["violation"])["check"], "endpoints": len(v["endpoints"]),
-                      "still_failing": len(set(v["endpoints"]) & set(_failing(st, st["current"]["run_id"], v["check"]))),
+                      "still_failing": _still(ws, st, v),
                       "rejected_eco": {r["id"]: r["failed_gates"] for r in f.get("rejected_eco", [])}}
                      for f in st["findings"] if f["disposition"] in OPEN] + [
                      # Open until the RTL changes. A finding recorded before repair trials existed has no endpoint list.
                      {"finding": f["id"], "disposition": f["disposition"], "check": (v := f.get("violation") or {}).get("check"),
                       "endpoints": len(v["endpoints"]) if v else None,
-                      "still_failing": len(set(v["endpoints"]) & set(_failing(st, st["current"]["run_id"], "setup"))) if v else None, "rejected_eco": {},
+                      "still_failing": _still_rtl(ws, st, v) if v else None, "rejected_eco": {},
                       "subject": f["subject"], "clusters": f["clusters"], "cited_runs": f["evidence"]["runs"]}
                      | ({"repair_trials": v["repair_trials"] | {"of_the_design_in_force": v["repair_trials"]["design_revision"] == st["current"]["seq"]}} if v else {})
                      for f in st["findings"] if f["class"] == "real_violation" and f["disposition"] == "needs_rtl_change"],
                  "closed_by_a_repair_trial_but_still_failing": {
-                     "endpoints": trial.closable_open(st),
+                     "endpoints": trial.closable_open(st, ws),
                      "note": "setup endpoints that fail now although a repair trial closed them by cell changes alone (that repair passed no gate): "
                              "open ECO work, not a need for an RTL change"},
+                 "failing_endpoints_no_finding_accounts_for": _unnamed(st),
+                 "fixed_claims_checked_on_an_earlier_design": {
+                     "findings": _stale_fixed(st),
+                     "note": "eco_fixed findings recorded before the design in force changed again: the claim was checked on an earlier design "
+                             "revision (and its signoff). Run `signoff` and amend the finding, which re-checks it on the design in force"},
+                 "interrupted_eco_attempts": st.get("eco_interrupted", []),
+                 "eco_before_the_constraint_finding": {
+                     "eco": _eco_before_explanation(st),
+                     "note": "accepted ECOs with operations on paths that a constraint finding recorded afterwards explains: they were not "
+                             "screened as operations on a constraint-bug path, because the evidence did not exist yet. A reviewer should read them"},
                  "route_violations": route_open(st),
                  "proposals_awaiting_human": [p["id"] for p in st["proposals"] if p["status"] == "pending_human_approval"]},
     }
+    W.save(ws, st)   # a violation cited from a `whatif` run is re-timed under that run's constraints: those runs are recorded
     (W.path(ws) / "report.json").write_text(json.dumps(rep, indent=1))
     rep["report"] = rel(W.path(ws) / "report.json")
     return rep

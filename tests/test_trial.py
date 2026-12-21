@@ -8,8 +8,8 @@ from sta_loop import ledger, netlist as N, opensta, phys, trial, ws as W
 P = "sky130_fd_sc_hd__"
 
 
-def _trial(tid, ends, seq=3, sdc="aaa"):
-    return {"id": tid, "design_revision": seq, "constraints": {"sdc": "c.sdc", "sha256": sdc, "whatif_run": None}, "pre_run_id": "r1", "post_run_id": "t-" + tid,
+def _trial(tid, ends, seq=3, sdc="aaa", whatif=None):
+    return {"id": tid, "design_revision": seq, "constraints": {"sdc": "c.sdc", "sha256": sdc, "whatif_run": whatif}, "pre_run_id": "r1", "post_run_id": "t-" + tid,
             "endpoints": [{"endpoint": e, "slack_before_ns": a, "slack_after_ns": b, "closed": b is None} for e, (a, b) in ends.items()]}
 
 
@@ -48,7 +48,9 @@ def test_a_trial_that_closed_the_endpoint_counts_also_when_it_is_not_cited(tmp_p
     closed = {"a_reg/D": (-5.0, None)}
     with pytest.raises(ledger.LedgerError, match="closed by a repair trial"):
         ledger._check(_ws(tmp_path, [ONE, _trial("T02", closed)]), F)
-    ledger._check(_ws(tmp_path, [ONE, _trial("T02", closed, sdc="bbb")]), F)      # other constraints: says nothing about this one
+    with pytest.raises(ledger.LedgerError, match="closed by a repair trial"):      # the constraints in force with another set of pending proposals: counts
+        ledger._check(_ws(tmp_path, [ONE, _trial("T02", closed, sdc="bbb")]), F)
+    ledger._check(_ws(tmp_path, [ONE, _trial("T02", closed, sdc="bbb", whatif="w9")]), F)      # under a what-if run: says nothing about this one
 
 
 def test_endpoints_a_trial_closed_stay_listed_until_they_are_fixed(tmp_path):

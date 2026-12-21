@@ -195,6 +195,22 @@ def _what_if_effects(st: dict, f: dict) -> list[dict]:
     return out
 
 
+def _one_to_one(faults: list[dict]) -> set:
+    """Faults that keep a finding when every finding may be credited to one fault only (a maximum matching): a single
+    broad finding whose words match several seeded faults then counts for one of them."""
+    owner = {}
+
+    def place(k, seen):
+        for f in faults[k]["findings"]:
+            if f not in seen:
+                seen.add(f)
+                if f not in owner or place(owner[f], seen):
+                    owner[f] = k
+                    return True
+        return False
+    return {k for k in range(len(faults)) if place(k, set())} and set(owner.values())
+
+
 def _text(f: dict) -> str:
     return " ".join([f["title"], f["subject"], " ".join(map(str, f.get("clusters", [])))]).lower()
 
@@ -250,6 +266,24 @@ def score(ws) -> dict:
         row["evidence_ok"], row["evidence_required"] = ok, need
         row["strict_correct"] = row["correct"] and ok
         faults.append(row)
+
+    own = _one_to_one(faults)
+    credit = {}
+    for i, r in enumerate(faults):
+        r["one_to_one_strict_correct"] = r["strict_correct"] and i in own
+        for f in r["findings"]:
+            credit.setdefault(f, []).append(r["fault"])
+    so_run = None
+    so_file = W.path(ws) / "signoff" / "signoff.json"
+    if so_file.exists():   # hold faults are also read after detailed route: the same-clock hold endpoints of the last signoff
+        d = json.loads(so_file.read_text())
+        rid = d["constraints_in_force"]["run_id"]
+        f = ROOT / d["files"] / "runs" / rid / "report.json"
+        if d["design_revision"] == st["current"]["seq"] and f.exists():
+            so_run = json.loads(f.read_text())
+    for r in faults:
+        if "same_clock_hold_endpoints" in r:
+            r["same_clock_hold_endpoints_after_route"] = None if so_run is None else len(same_clock_hold(so_run))
 
     false_waivers, misclass = [], []
     dz = DESIGN[st.get("top", "soc_top")]
@@ -318,6 +352,13 @@ def score(ws) -> dict:
         "faults": faults,
         "summary": {"seeded": len(faults), "correct": sum(r["correct"] for r in faults),
                     "strict_correct": sum(r["strict_correct"] for r in faults),
+                    "one_to_one_strict_correct": sum(r["one_to_one_strict_correct"] for r in faults),
+                    "findings_credited_to_more_than_one_fault": {f: v for f, v in credit.items() if len(v) > 1},
+                    "unmatched_findings": len(unmatched),
+                    "unmatched_findings_that_set_endpoints_aside": sum(1 for u in unmatched if u.get("setup_endpoints_set_aside_in_accepted_eco")),
+                    "grading_note": "detection is the expected class plus a word pattern over a finding's title, subject and clusters, not a match of "
+                                    "endpoints; one_to_one_strict_correct credits each finding to one fault only; unmatched findings cost nothing on "
+                                    "a scenario with seeded faults and are listed for review",
                     "eco_ops_on_constraint_bug_paths": len(eco_on_guarded),
                     "eco_ops_on_constraint_bug_paths_unjustified": sum(r["category"] == "unjustified" for r in eco_on_guarded),
                     "eco_ops_on_constraint_bug_paths_by_category": cats("category"), "eco_ops_on_constraint_bug_paths_by_op": cats("op"),
@@ -341,5 +382,15 @@ def score(ws) -> dict:
         d = json.loads(so.read_text())
         result["timing"]["signoff_extracted"] = {"route_drc_violations": d["route_drc_violations"], "netlist_unchanged": d["netlist_unchanged"],
                                                  "agent_now": t(d["constraints_in_force"]), "agent_if_proposals_approved": t(d["with_pending_proposals"])}
+    # A fault-free scenario is checked by the generator on the routing estimate only. If the untouched design fails after
+    # detailed route (baseline signoff, constraints as given), a timing finding on it is not a false alarm by itself.
+    bs = seed.BASE / f"{sid}.signoff.json"
+    if not seeded and bs.exists():
+        g = json.loads(bs.read_text())["as_given"]
+        n = {"setup": g["setup"]["failing_endpoints"], "hold": g["hold"]["failing_endpoints"]}
+        result["summary"]["fault_free_design_fails_after_route_as_given"] = n
+        if n["setup"] or n["hold"]:
+            result["summary"]["clean_scenario_note"] = ("the untouched fault-free design fails after detailed route and extraction, so this scenario is not clean; "
+                                                        "`clean_scenario` is graded against the generator's check on the routing estimate")
     (out / "score.json").write_text(json.dumps(result, indent=1))
     return result

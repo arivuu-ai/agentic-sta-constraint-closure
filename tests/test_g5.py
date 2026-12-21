@@ -309,7 +309,7 @@ def test_gate_views_follow_the_amended_citations(tmp_path, monkeypatch):
             "set_multicycle_path 4 -setup -from [get_cells x*] -to [get_cells y*]"]
     (tmp_path / "w" / "whatif").mkdir(parents=True)
     (tmp_path / "c.sdc").write_text("\n".join(base) + "\n")
-    st = {"workspace": "w", "sdc": "c.sdc", "sdc_original": "c.sdc", "runs": [], "findings": [], "proposals": [], "proofs": [{"id": "V01"}], "eco": []}
+    st = {"workspace": "w", "sdc": "c.sdc", "sdc_original": "c.sdc", "runs": [], "findings": [], "proposals": [], "proofs": [{"id": "V01", "verdict": "REFUTED"}], "eco": []}
     for name, lines in {"unc": [base[0], "set_clock_uncertainty -setup 0.25 [get_clocks clk]", base[2]], "drop": base[:2],
                         "mcp2": base[:2] + ["set_multicycle_path 2 -setup -from [get_cells x*] -to [get_cells y*]"]}.items():
         f = tmp_path / "w" / "whatif" / f"{name}.sdc"
@@ -319,7 +319,7 @@ def test_gate_views_follow_the_amended_citations(tmp_path, monkeypatch):
     st["runs"].append({"run_id": "r0", "label": "init", "report": "w/none.json"})
     common = {"title": "t", "subject": "s", "explanation": "e"}
     ledger.add(tmp_path, st, common | {"class": "unjustified_exception", "disposition": "reported", "evidence": {"runs": ["drop"], "proofs": ["V01"]}})
-    ledger.add(tmp_path, st, common | {"class": "constraint_bug_protected", "disposition": "reported_protected", "evidence": {"runs": ["r0"]}})
+    ledger.add(tmp_path, st, common | {"class": "constraint_bug_protected", "disposition": "reported_protected", "evidence": {"runs": ["mcp2"]}})
     p = view.plan(st)
     assert p["suspect_exception_lines"][0]["in_flagged_view"] == "removed" and not p["set_aside_lines"] and p["findings_not_used"][0]["finding"] == "F02"
     # an ECO gated under these views, then the findings are amended

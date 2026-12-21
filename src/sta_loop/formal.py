@@ -96,8 +96,50 @@ def prove_multicycle(rtl: list[Path], params: dict, launch: list[str], capture: 
         clocks |= {q_owner[b]["connections"]["CLK"][0] for b in reg_bits[r]}
     if len(clocks) != 1:
         raise FormalError("launch and capture registers are not all on one clock; this check does not apply")
-    clk = _sig(clocks.pop(), names)
 
+    # Two conditions the induction below does not cover; either one makes the result INCONCLUSIVE (no proposal).
+    # 1. The capture registers' load enable (or reset) must not depend combinationally on a launch register. The
+    #    constraint relaxes every path from launch to capture, the one through the enable included: if the enable is
+    #    computed from a launch value that has just changed, it can be sampled wrong, and the proof (which reasons about
+    #    settled values) says nothing about that.
+    # 2. Every register that launch, the enable or the reset depend on, through any number of register stages, must be
+    #    on the same clock: the induction steps all registers together, which is not how another clock behaves.
+    driver = {b: c for c in mod["cells"].values() if c["type"] not in FF_TYPES
+              for p, bits in c["connections"].items() if c.get("port_directions", {}).get(p) == "output" for b in bits if not isinstance(b, str)}
+
+    def cone(bits) -> set:
+        """Register outputs and ports the given bits depend on combinationally."""
+        seen, todo, ends = set(), [b for b in bits if not isinstance(b, str)], set()
+        while todo:
+            b = todo.pop()
+            if b in seen:
+                continue
+            seen.add(b)
+            c = driver.get(b)
+            if c is None:
+                ends.add(b)
+                continue
+            todo += [x for p, bs in c["connections"].items() if c.get("port_directions", {}).get(p) == "input" for x in bs if not isinstance(x, str)]
+        return ends
+    ctrl = [b for r in capture for q in reg_bits[r] for p in ("EN", "SRST", "ARST") for b in q_owner[q]["connections"].get(p, [])]
+    lset = {b for r in launch for b in reg_bits[r]}
+    blocked = None
+    if cone(ctrl) & lset:
+        blocked = ("the load enable or reset of the capture registers depends combinationally on a launch register: a multicycle from launch to "
+                   "capture would also relax that path, which this check does not cover")
+    else:
+        seen, todo = set(), list(lset | (cone(ctrl) & set(q_owner)))
+        while todo and blocked is None:
+            b = todo.pop()
+            if b in seen:
+                continue
+            seen.add(b)
+            c = q_owner[b]
+            if c["connections"]["CLK"][0] != next(iter(clocks)):
+                blocked = f"{_sig(b, names)}, which the launch registers or the capture enable depend on, is a register of another clock: this check assumes one clock"
+            todo += [x for p in ("D", "EN", "SRST", "ARST") for x in cone(c["connections"].get(p, [])) if x in q_owner]
+
+    clk = _sig(clocks.pop(), names)
     en_terms = [(_sig(b, names) if pol else f"~{_sig(b, names)}") for b, pol in enables]
     enable_desc = "always enabled (no load enable on: " + ", ".join(always_on) + ")" if always_on else " | ".join(en_terms)
     lbits = [b for r in launch for b in reg_bits[r]]
@@ -180,6 +222,8 @@ log @@END {tag}
         verdict = "PROVEN"
     else:
         verdict = "INCONCLUSIVE"
+    if blocked and verdict == "PROVEN":
+        verdict = "INCONCLUSIVE"
     result = {
         "kind": "multicycle",
         "verdict": verdict,
@@ -195,8 +239,9 @@ log @@END {tag}
         "parameters": params,
         "artifacts": {"script": rel(work / "prove.ys"), "checker": rel(work / "checker.v"), "log": rel(work / "prove.log")},
     }
+    result["checks"]["enable_independent_of_launch_and_one_clock"] = blocked is None
     if verdict == "INCONCLUSIVE":
-        result["why"] = ("claim not settled within the step limit" if res["claim"] == "inconclusive"
+        result["why"] = blocked if blocked and res["claim"] == "proven" else ("claim not settled within the step limit" if res["claim"] == "inconclusive"
                          else "claim holds only vacuously: the enable never fires or the launch registers never change")
     (work / "result.json").write_text(json.dumps(result, indent=1))
     return result

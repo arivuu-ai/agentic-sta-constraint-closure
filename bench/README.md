@@ -51,3 +51,30 @@ meaning (no finding other than `design_rule`), so it is false in the last two ca
 ## Replay
 `python -m bench.replay <source ws> <new ws>` repeats a finished workspace's what-if runs, proposals, submitted ECO
 patches and findings, in their recorded order, on the current code, and writes `<new ws>/replay.json`.
+
+## What the audit of 21 December added
+- **Fault pool.** 26 fault instances in all (`seed.py` 9, `seed_aes.py` 8, `seed_chanfilt.py` 9), each with one location
+  and one value. A scenario is a combination of them on a layout; `--new-only` makes the combination and the netlist
+  new, not the faults. A held-out set in the strict sense needs fault kinds, places and values written by someone who
+  has not seen these, on a design not used here.
+- **Fingerprints a scenario carries** (known, not removed; the agent is not told them): cell type `maj3_1` appears only
+  where weak cells were seeded; the variant parameter is 1 only with a deep-path or masked fault; index 00 of a family
+  is the fault-free scenario; s00 and t00 are the same scenario.
+- **Golden margin.** `GOLDEN_SETUP_MARGIN_NS`: generation stops if the fault-free variant of a layout has less setup
+  margin at ss, or hold below the routing margin (the `q` layout had 0.025 ns and fails by 0.09 ns once routed, so q00
+  is not clean; its score says so: `summary.fault_free_design_fails_after_route_as_given`, `clean_scenario_note`).
+- **Scorer.** Matching is by class and by words in the finding, not by endpoints. `summary.one_to_one_strict_correct`
+  credits each finding to at most one fault; `findings_credited_to_more_than_one_fault`, `unmatched_findings` and
+  `unmatched_findings_that_set_endpoints_aside` are listed. `same_clock_hold_endpoints_after_route` reads the last
+  signoff. A flagged misclassification is a word pattern too: read the finding before counting it.
+- **Transcript audit** (`audit.py`, `audit_version` 2) is an allow-list: every path a call names must lie in the
+  scenario, `designs/`, the skill or the run's workspace; it follows `cd` and shell variables, flags git, other
+  workspaces, searches from the repository root, subagents and web tools, counts writes to tool state
+  (`tool_state_writes`), inline scripts (`inline_scripts`) and checks that every recorded ECO and finding appears in
+  the transcript (`coverage`). It cannot see a path an inline script builds at run time, and it prevents nothing.
+  Copies of the transcripts are kept under `build/transcripts/` (the originals are deleted with the session).
+- **Second baseline**: `python -m bench.strong_baseline <sid> [threads]` writes `baseline/<sid>.strong.json`
+  (`designs/picorv32/repair_strong.tcl`: global-route parasitics, margins from `phys.STRONG`, two setup rounds, delay
+  cells allowed, then the same detailed route and extraction as the other baselines).
+- **Replay through the ledger**: `python -m bench.recheck [generations]` passes every recorded finding of finished
+  workspaces through the ledger rules as they are now, changing nothing, and writes `build/recheck-ledger.json`.

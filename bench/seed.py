@@ -256,6 +256,21 @@ def observe(fault: str, rep: dict) -> dict:
     return o | {"observable": o["endpoints"] > 0, "expect": "violations at the seeded location"}
 
 
+# The golden design is validated on the global-route estimate, but results are reported after detailed route and
+# extraction. Measured: the layout of family q passed here by 0.025 ns and failed by 0.090 ns after routing, so its
+# "clean" scenario was not clean. The unseeded design must therefore pass with this much to spare (hold: the routing margin).
+GOLDEN_SETUP_MARGIN_NS = 0.2
+
+
+def thin(h: dict) -> str | None:
+    """Why the fault-free variant of a golden design has too little margin to stay clean after routing, or None."""
+    s, hd = h["setup"]["worst_slack_ns"], h["hold"]["worst_slack_ns"]
+    if s < GOLDEN_SETUP_MARGIN_NS or hd < R.HOLD_ROUTE_MARGIN_NS:
+        return (f"setup worst slack {s} ns (needs {GOLDEN_SETUP_MARGIN_NS}), hold worst slack {hd} ns (needs {R.HOLD_ROUTE_MARGIN_NS}): "
+                "a fault-free scenario of this layout may fail after detailed route; use another --util")
+    return None
+
+
 def validate_golden() -> dict:
     """The unseeded design must be clean in both netlist variants, or no scenario means anything."""
     out = {}
@@ -270,6 +285,8 @@ def validate_golden() -> dict:
                               "run_id": h["run_id"]}
         if stray or h["hold"]["failing_endpoints"] or h["check_setup"]:
             raise SystemExit(f"GOLDEN DESIGN IS NOT CLEAN (trim{trim}): {out}")
+        if trim == 0 and thin(h):
+            raise SystemExit(f"GOLDEN DESIGN HAS TOO LITTLE MARGIN (trim0): {thin(h)}")
     return out
 
 

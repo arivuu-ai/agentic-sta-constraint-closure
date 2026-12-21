@@ -10,7 +10,7 @@ def _ws(tmp_path, *, seq=3, signoff=None):
     """A workspace with: run r0 (two setup endpoints fail), run r1 (current: a_reg/D passes, b_reg/D fails), an accepted ECO,
     and optionally a signoff (nets: list of violator rows; fail: endpoints failing setup after extraction; drc; revision)."""
     def run(rid, ends):
-        setup = [{"endpoint": e, "slack_ns": s, "stages": []} for e, s in ends.items()]
+        setup = [{"endpoint": e, "slack_ns": s, "stages": [{"pin": "u1/X", "cell": "buf_1", "net": "n1"}]} for e, s in ends.items()]
         f = tmp_path / f"{rid}.json"
         f.write_text(json.dumps({"run_id": rid, "corners": {"ss": {"violators": {"setup": setup, "hold": []}}, "ff": {"violators": {"setup": [], "hold": []}}}}))
         return {"run_id": rid, "report": str(f), "label": rid}
@@ -84,3 +84,53 @@ def test_real_violation_fixed_names_endpoints_that_pass_now_and_after_extraction
     _no(st, RV | {"disposition": "eco_fixed", "violation": {"run": "r0", "check": "setup", "endpoints": ["a_reg/D"]}}, "after extraction in signoff S01")
     assert _ok(st, RV | {"disposition": "eco_partial"})["disposition"] == "eco_partial"   # partial needs no endpoint list
     _no(_ws(tmp_path), RV | {"disposition": "eco_fixed", "violation": {"run": "r0", "check": "setup", "endpoints": ["a_reg/D"]}}, "no signoff")
+
+
+def test_violation_cited_from_a_whatif_run_is_checked_under_that_runs_constraints(tmp_path, monkeypatch):
+    """A path an exception in force hides never fails under the constraints in force: `fixed` / `still open` must be
+    read on the design in force under the constraints of the cited what-if run, and after extraction under them too."""
+    from sta_loop import run as R, view
+    st = _ws(tmp_path, signoff={})
+    inforce, drop = tmp_path / "in.sdc", tmp_path / "drop.sdc"
+    inforce.write_text("set_false_path -to h_reg/D\n")
+    drop.write_text("\n")
+    st["sdc"] = st["sdc_original"] = str(inforce)
+
+    def rep(rid, ends, sdc):
+        return {"run_id": rid, "sdc": {"path": str(sdc), "sha256": R.sha256(sdc)}, "corners": {
+            "ss": {"violators": {"setup": [{"endpoint": e, "slack_ns": s, "stages": []} for e, s in ends.items()], "hold": []}},
+            "ff": {"violators": {"setup": [], "hold": []}}}}
+    f = tmp_path / "w0.json"
+    f.write_text(json.dumps(rep("w0", {"h_reg/D": -0.5}, drop)))            # the what-if run: the hidden endpoint fails
+    st["runs"].append({"run_id": "w0", "report": str(f), "label": "whatif-drop"})
+    now = {"h_reg/D": -0.3}                                                   # the design in force under the what-if constraints
+    monkeypatch.setattr(view, "_pre", lambda ws, s, files, sdc, label: rep("v1", now, sdc))
+    ext = {}
+    monkeypatch.setattr(ledger, "_signoff_view", lambda s, so, sdc, check: ("x1", ext))
+    RV = {"class": "real_violation", "title": "t", "subject": "s", "explanation": "e", "clusters": [],
+          "evidence": {"runs": ["w0"], "eco": ["E01"]}, "violation": {"run": "w0", "check": "setup"}}
+    _no(st, RV | {"disposition": "eco_fixed"}, "must cite an accepted ECO with an operation on these failing paths")
+    (tmp_path / "E01.json").write_text(json.dumps([{"op": "hold_delay", "pin": "h_reg/D"}]))
+    _no(st, RV | {"disposition": "eco_fixed"}, "under the constraints of w0")            # still fails there: not fixed
+    st["eco"][0]["accepted"] = False
+    st["eco"][0]["post_run_id"] = "r1"
+    v = _ok(st, RV | {"disposition": "eco_rejected"})["violation"]                        # and it can be recorded as open
+    assert v["still_failing"] == 1 and v["worst_slack_now_ns"] == -0.3 and v["view"]["design_in_force_run"] == "v1"
+    st["eco"][0]["accepted"] = True
+    now.clear()
+    ext["h_reg/D"] = {"slack_ns": -0.02}
+    _no(st, RV | {"disposition": "eco_fixed"}, "after extraction in signoff S01 under the")   # passes on the estimate, fails extracted
+    ext.clear()
+    v = _ok(st, RV | {"disposition": "eco_fixed"})["violation"]
+    assert v["after_extraction"]["under_the_constraints_of_the_cited_run"] == {"run_id": "x1", "failing": 0}
+    _no(st, RV | {"disposition": "eco_rejected"}, "nor on the design in force under the constraints of w0")
+
+
+def test_pins_behind_a_constrained_port_are_a_floor_of_one_pin_per_net(tmp_path):
+    """Only the pin directly behind the port sees the protected edge: a repeater leaves one. More than one load = fixable."""
+    wide = PORT | {"fanout": 3, "max_slew_pins": 3}
+    st = _ws(tmp_path, signoff={"nets": [wide]})
+    _no(st, DR | {"disposition": "eco_fixed"}, "leaves 2 design-rule pin")
+    assert _ok(st, DR | {"disposition": "eco_partial"})["after_extraction"]["floor_pins"] == 1
+    st = _ws(tmp_path, signoff={"nets": [PORT | {"fanout": 1, "max_slew_pins": 1}]})
+    assert _ok(st, DR | {"disposition": "eco_fixed"})["after_extraction"]["floor_pins"] == 1

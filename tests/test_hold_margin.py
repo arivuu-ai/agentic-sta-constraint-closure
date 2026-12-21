@@ -69,8 +69,13 @@ def test_gate_4_also_holds_with_the_margin_as_the_required_slack(gate):
     pre2 = _rep({"b_reg/D": 0.020})
     g = gate(pre2, _rep({"b_reg/D": 0.015}))
     assert not g["gates"]["hold_not_worse"]["pass"] and g["gates"]["hold_not_worse"]["routing_margin"]["worst_slack_ns"] == [0.020, 0.015]
-    # an endpoint already below the margin that is not the worst may move (as a failing one may against zero)
-    assert gate(pre, _rep({"a_reg/D": -0.050, "b_reg/D": 0.003}))["gates"]["hold_not_worse"]["pass"]
+    # an endpoint already below the margin may not get worse either, even when it is not the worst one: no tolerance
+    g = gate(pre, _rep({"a_reg/D": -0.050, "b_reg/D": 0.003}))
+    assert not g["gates"]["hold_not_worse"]["pass"] and g["gates"]["hold_not_worse"]["routing_margin"]["got_worse_count"] == 1
+    # nor a failing endpoint that is not the worst (hold against zero)
+    g = gate(_rep({"a_reg/D": -0.050, "b_reg/D": -0.005}), _rep({"a_reg/D": -0.050, "b_reg/D": -0.020}))
+    assert not g["gates"]["hold_not_worse"]["pass"] and g["gates"]["hold_not_worse"]["failing_endpoints_that_got_worse"][0]["endpoint"] == "b_reg/D"
+    assert gate(pre, _rep({"a_reg/D": -0.050, "b_reg/D": 0.006}))["gates"]["hold_not_worse"]["pass"]
     # lifting endpoints that pass against zero over the margin is an improvement (gate 3), with hold WNS and TNS unchanged
     g = gate(pre2, _rep({"b_reg/D": M + 0.010}))
     assert g["accepted"] and g["gates"]["hold_not_worse"]["wns_ns"] == [0.0, 0.0]

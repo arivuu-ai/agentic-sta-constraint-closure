@@ -113,17 +113,35 @@ def run(ws, st: dict, clusters: list[str], endpoints: list[str], whatif: str | N
 
 
 def same_view(st: dict, t: dict) -> list[dict]:
-    """Every trial of the workspace on the same design revision and constraints as `t` (itself included)."""
-    return [x for x in st.get("trials", []) if x["design_revision"] == t["design_revision"] and x["constraints"]["sha256"] == t["constraints"]["sha256"]]
+    """Every trial of the workspace on the same design revision that says something about the endpoints of `t` (itself
+    included): one under the same constraints, and, when `t` is not under a `whatif` run, every other such trial too
+    (the constraints in force with or without pending proposals: a proposal made between two trials changes the file
+    but relaxes only paths it proves)."""
+    plain = not t["constraints"].get("whatif_run")
+    return [x for x in st.get("trials", []) if x["design_revision"] == t["design_revision"]
+            and (x["constraints"]["sha256"] == t["constraints"]["sha256"] or plain and not x["constraints"].get("whatif_run"))]
 
 
-def closable_open(st: dict) -> list[dict]:
-    """Endpoints a trial closed that still fail setup in the current run."""
-    now, out = _setup(W.report_of(st)) if st.get("trials") else {}, {}
+def failing_under(ws, st: dict, t: dict) -> dict:
+    """endpoint -> setup slack on the design in force under the constraints of trial `t`, when that trial was made under
+    a `whatif` run (a path an exception in force hides fails only there). Empty otherwise, or if that file is gone."""
+    c = t["constraints"]
+    f = ROOT / c["sdc"]
+    if ws is None or not c.get("whatif_run") or not f.exists() or R.sha256(f) != c["sha256"]:
+        return {}
+    return _setup(V._pre(ws, st, st["current"], f, "trial-view"))
+
+
+def closable_open(st: dict, ws=None) -> list[dict]:
+    """Endpoints a trial closed that still fail setup now: in the current run, or, for a trial made under a `whatif` run,
+    on the design in force under that run's constraints."""
+    cur, out, now = _setup(W.report_of(st)) if st.get("trials") else {}, {}, {}
     for t in st.get("trials", []):
+        here = cur | failing_under(ws, st, t)
         for e in t["endpoints"]:
-            if e["closed"] and e["endpoint"] in now:
+            if e["closed"] and e["endpoint"] in here:
                 out.setdefault(e["endpoint"], []).append(t["id"])
+                now[e["endpoint"]] = min(here[e["endpoint"]], now.get(e["endpoint"], 0.0))
     named = {}
     for f in st["findings"]:
         for e in (f.get("violation") or {}).get("endpoints", []):

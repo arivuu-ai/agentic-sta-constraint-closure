@@ -56,6 +56,8 @@ violation disappear by relaxing a constraint is the worst possible outcome.
 `whatif` syntax: every option takes one or more values and may also be repeated (`--drop-line 28 29` equals
 `--drop-line 28 --drop-line 29`); each constraint text is one quoted shell word; all options given in one
 command are measured together in ONE run. Line numbers are those printed by `sdc`.
+Constraint text given to `whatif` is checked before it runs: square brackets may hold only object queries
+(`get_ports`, `get_pins`, `get_clocks`, `all_inputs`, ..), `expr` or a bus index; anything else is refused.
 
 Commands on one workspace run one at a time: while one runs (an `eco`, a `signoff`), another on the same
 workspace waits a few seconds and is then refused with `"error": "Busy"`, naming the command that runs; nothing
@@ -101,7 +103,9 @@ output can carry the parent's signal name; use the name the netlist shows.
      it is the number of clock cycles between the last update of the launch registers and
      the capture, which can be smaller than the period of the enable. PROVEN: propose
      `multicycle`; class `constraint_bug`. REFUTED or INCONCLUSIVE at every N >= 2 that the
-     RTL supports: it is a real single-cycle path. Never change the register lists to get
+     RTL supports: it is a real single-cycle path. The tool also answers INCONCLUSIVE when the load
+     enable or reset of the capture registers itself depends on a launch register, or when a register of
+     another clock lies behind them (`why` says which): the proof does not cover those. Never change the register lists to get
      a pass; a path that merely *looks* multicycle is the classic false waiver. Trying a
      smaller N is legitimate (a smaller N is a stricter claim), a larger one is not.
    - An existing multicycle that is REFUTED at its N may still be valid at a smaller N.
@@ -181,7 +185,8 @@ output can carry the parent's signal name; use the name the netlist shows.
    - The setup gate allows an already-failing endpoint to slip by up to 10 ps per patch
      (re-route noise), from a 30 ps budget per workspace; the result shows what was used.
      A passing endpoint may never start failing. Hold has no tolerance: a hold failure
-     cannot be recovered by lowering the clock frequency.
+     cannot be recovered by lowering the clock frequency. No endpoint that already fails hold, and none
+     below the routing margin, may lose slack in a patch, even if the worst one improves.
    - Hold: `hold_delay` inserts 1 to 4 delay cells in front of a flop data pin. The hold
      gate has no tolerance. Check that setup still passes on the delayed endpoints (the
      gate does).
@@ -217,7 +222,8 @@ output can carry the parent's signal name; use the name the netlist shows.
      unchanged, but it costs budget. The tool enforces the budget and every `eco` result
      shows it (`budget`; in `status`, `eco_budget`): an accepted patch costs 1 point, a rejected one 2,
      of 24; and after 5 rejected patches in a row no further patch is run. A patch refused
-     before it runs costs nothing. When `eco` refuses because the budget is exhausted,
+     before it runs costs nothing. An `eco` that was started and never finished (stopped, killed) is
+     recorded as interrupted and costs what a rejected one costs: let every `eco` run to its end. When `eco` refuses because the budget is exhausted,
      stop: classify what remains and report it. Stop earlier on your own when what is left
      is classified, or when accepted patches gain under 0.05 ns of worst slack and no
      design-rule pins.
@@ -244,8 +250,9 @@ output can carry the parent's signal name; use the name the netlist shows.
    before and after. Record it after step 7, so that it carries the counts after extraction.
    The ledger decides between `eco_fixed` and `eco_partial` from the last `signoff` of the design
    in force: `eco_fixed` only if it leaves no design-rule pin an ECO can fix and no route violation
-   (pins left are then all on nets driven by an input port whose edge a constraint sets; the ledger
-   records them under `after_extraction`), `eco_partial` otherwise. Without a signoff of the design in
+   (what is left is then one pin per net driven by an input port whose edge a constraint sets: the pin
+   that port has to drive. Further pins on such a net can be moved behind a `repeater` and count as
+   fixable; the ledger records what is left under `after_extraction`), `eco_partial` otherwise. Without a signoff of the design in
    force only `eco_partial` is accepted.
    - `drv` and the design-rule gate use a guard band: OpenSTA measures slew and load with
      the wire capacitance of the routing estimate scaled up (the factor is in the `view`
@@ -310,6 +317,13 @@ output can carry the parent's signal name; use the name the netlist shows.
    last signoff, which also says whether that signoff is of the design in force) and the hold
    endpoints below the routing margin (`hold_below_routing_margin`). Do not call a hold violation
    fixed while endpoints of its cause are still below the margin: say how many remain.
+   Read three more lists under `open` before you answer, and act on what they show (a finding, an
+   amendment, or a sentence in your answer):
+   `failing_endpoints_no_finding_accounts_for` (endpoints that fail now and that no recorded finding
+   names or explains), `fixed_claims_checked_on_an_earlier_design` (an `eco_fixed` entry recorded before
+   a later ECO changed the design: amend it so that it is checked again),
+   `eco_before_the_constraint_finding` (accepted ECOs with operations on paths that a constraint finding
+   recorded afterwards explains: say so), and `interrupted_eco_attempts`.
 
 ## How findings change the ECO gate
 
@@ -361,11 +375,26 @@ Allowed dispositions: `constraint_bug` → `proposed_sdc`; `constraint_bug_prote
 `eco_fixed`, `eco_partial`, `needs_rtl_change`, `eco_rejected`, `eco_not_attempted`;
 `design_rule` → `eco_fixed`, `eco_partial`, `reported`.
 
-`eco_fixed` and `eco_partial` must cite an accepted ECO. A `real_violation` recorded as `eco_fixed`
+What a constraint finding must cite (the tool checks the runs, never the text, and stores which failing
+endpoints the evidence explains):
+- `constraint_bug`: a proposal whose what-if run makes at least one failing endpoint pass.
+- `constraint_bug_protected`: a `whatif` run that replaces the suspected line or adds the missing one.
+- `unjustified_exception`: the proof or structural check that FAILED for the exception (not a PROVEN /
+  CONFIRMED one), and a `whatif` run that drops or replaces that exception.
+- A `violation.run` or a `repair-trial` under a `whatif` run is accepted only if that run changes nothing
+  but exceptions in force (dropped or replaced): a failure that exists only under a changed clock, delay
+  or added line is not a violation of this design.
+
+`eco_fixed` and `eco_partial` must cite an accepted ECO. For a `real_violation` recorded as `eco_fixed`,
+the cited ECO must have an operation on the failing paths, and `violation.run` must be a run of a design
+that was in force (not the run of a rejected patch). A `real_violation` recorded as `eco_fixed`
 also names what it fixed, in the form below (`"violation": {"run", "check", "endpoints"}`, the
 endpoints failing in that run): none of them may fail in the current run (hold: none below the routing
 margin) nor after extraction in the last `signoff`, which must be of the design in force. Otherwise
-record `eco_partial`. A real violation that is still
+record `eco_partial`. If `violation.run` is a `whatif` run (a path that an exception in force hides
+fails only there), the tool times the design in force, and the extracted design of that signoff,
+under the constraints of that run as well: "fixed" and "still open" are read there too, and the
+entry names those runs under `view`. A real violation that is still
 open is recorded as not fixed, and the tool checks the entry against the workspace:
 ```json
 {"class": "real_violation", "disposition": "eco_rejected",

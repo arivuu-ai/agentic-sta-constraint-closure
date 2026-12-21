@@ -158,6 +158,8 @@ def validate_golden() -> dict:
                             "hold_failing_endpoints": h["hold"]["failing_endpoints"], "run_id": h["run_id"]}
         if stray or h["hold"]["failing_endpoints"] or h["check_setup"]:
             raise SystemExit(f"GOLDEN DESIGN IS NOT CLEAN (mix{mix}): {out}")
+        if mix == 0 and S.thin(h):
+            raise SystemExit(f"GOLDEN DESIGN HAS TOO LITTLE MARGIN (mix0): {S.thin(h)}")
     return out
 
 

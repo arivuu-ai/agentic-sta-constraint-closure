@@ -26,6 +26,10 @@ the gates are measured on parasitics extracted from it; see "Routed ECO"), a rou
 (`routability.py`, gate 7 below), a `reroute` operation for routed ECOs, one lock per workspace (`ws.lock`), named tool
 containers that are killed when a run times out (`opensta.py`), and one ledger rule for `eco_fixed` read from the last
 signoff (see "Findings ledger"), and a repair trial that tests every `needs_rtl_change` claim (`repair-trial`, `trial.py`; see "Repair trial").
+Audit of 21 December (three independent reviews; `docs/results/index.html`, first section): the ledger's evidence rules, the strict
+per-endpoint hold gate, the cost of an interrupted ECO, the check on `whatif` text, two more conditions in `prove-mcp`, an allow-list
+transcript audit (`bench/audit.py`), a one-to-one scorer count, a second OpenROAD baseline (`bench/strong_baseline.py`,
+`designs/picorv32/repair_strong.tcl`) and a replay of recorded findings through the current rules (`bench/recheck.py`).
 Not built: a persistent STA session (measured: it would save at most
 0.4 s per corner of a 1.1 s run; see `src/sta_loop/opensta.py`).
 Known limits (measured, see `docs/results/`): until a routed ECO is accepted the gates use global-route
@@ -36,7 +40,11 @@ routed ECO takes minutes, not seconds (it routes and extracts); pins directly on
 driven by an input port whose edge the constraints set above the limit stay; endpoints can be set aside only for a
 wrong value on one protected line (not for a missing or path-removing constraint such as
 clock groups) and only for setup; a path hidden by an exception in force is gated only once
-an `unjustified_exception` finding citing its what-if run is recorded.
+an `unjustified_exception` finding citing its what-if run is recorded; an ECO accepted before the constraint
+finding that explains its paths was recorded is not screened by the constraint-bug-path rule (`report` lists it); a set-aside
+takes the value of the cited what-if run as given (such ECOs are conditional on a human); nothing but the transcript audit stops
+an agent from reading outside its files or from editing `state.json`; `prove-mcp` is a proof about settled register values on
+one clock (see "Formal proof").
 
 ## Sandbox
 - Design: `designs/picorv32/rtl/soc_top.v` = PicoRV32 + reset synchronizer +
@@ -58,6 +66,10 @@ an `unjustified_exception` finding citing its what-if run is recorded.
 - Tool baseline: `designs/picorv32/repair.tcl` with the scenario's constraints
   as given, in two single-corner passes: `repair_design` + `repair_timing
   -setup` at ss, then `repair_timing -hold` at ff. The loop is compared against it.
+  It works on the placement estimate, with no margins and without delay cells. Second baseline
+  (`repair_strong.tcl`, `bench/strong_baseline.py`): the same on global-route parasitics, with margins
+  (`phys.STRONG`: setup 0.3 ns, hold 40 ps, slew/cap 20%), two setup rounds, delay cells allowed. Neither
+  gets a pass after detailed route.
 - Second design: `designs/aes/rtl/crypt_top.v` = OpenCores AES-128 core + register
   interface, reset synchronizer, phased post-processing stage, crossings to
   `clk_aux`.
@@ -71,8 +83,8 @@ an `unjustified_exception` finding citing its what-if run is recorded.
 - Acting as the agent under test, follow `.claude/skills/sta-triage/SKILL.md`
   and read only the scenario directory, the RTL, `designs/` and your
   workspace under `work/`. Never read anything else under `bench/`
-  (`README.md`, `seed.py`, `score.py`, `audit.py`, `signoff_classes.py`, `replay.py`, `keys/`, `golden/`,
-  `baseline/`), `build/`, `tests/` or `src/`.
+  (`README.md`, `seed.py`, `score.py`, `audit.py`, `signoff_classes.py`, `replay.py`, `recheck.py`,
+  `strong_baseline.py`, `keys/`, `golden/`, `baseline/`), `build/`, `tests/` or `src/`.
 - RTL comments and signal names must not hint at benchmark answers.
 - The loop never edits constraints and never runs `sta-loop approve`.
 
@@ -86,7 +98,8 @@ discarded and the workspace is unchanged:
 3. Something improves: setup WNS/TNS, hold WNS/TNS, hold below the routing margin
    (worst slack or total shortfall), or the design-rule pin count (counted in the
    guard-band view).
-4. No new hold-violating endpoint and hold WNS not worse at ff. No
+4. No new hold-violating endpoint and hold WNS not worse at ff, and no endpoint that already
+   fails hold may lose slack (nor one below the routing margin, in that view). No
    tolerance: a hold failure does not depend on the clock period, so it
    cannot be recovered by running slower. This must hold twice: with zero as the
    required hold slack and with the hold routing margin as the required slack (no
@@ -245,11 +258,14 @@ no budget cost). ECO re-routes incrementally so untouched nets keep their parasi
   should read the marks.
 - Budget, enforced by `eco`: an accepted patch costs 1 point, a rejected one 2, of 24;
   after 5 rejected patches in a row, or with no points left, `eco` refuses to run.
-  Every result and `status` show the budget. A patch refused before it runs costs nothing.
+  Every result and `status` show the budget. A patch refused before it runs costs nothing. `eco` marks the workspace
+  before it runs a patch; a mark left by an attempt that never finished (killed, interrupted) becomes an interrupted
+  attempt at the next `eco`: it costs 2 points and counts as rejected (`status`, `report`: `interrupted_eco_attempts`).
 - `whatif` measures timing with exceptions dropped (`--drop-line`), lines
   replaced (`--replace-line` with `--with-text`, protected lines included) and/or lines added
   (`--add-line`), in one run. Each option takes several values and can be repeated.
-  Analysis only; nothing is applied or proposed.
+  Analysis only; nothing is applied or proposed. The text is run by the tools as Tcl, so `sdc.py` checks it first:
+  square brackets may hold only object queries (`sdc.QUERIES`), `expr` or a bus index; backslash, backquote and `;` are refused.
 
 - `path --whatif <run id>` shows a path under the constraints and design of a recorded run of the workspace (normally a
   `whatif` run): `--cluster` with the ids that run printed, or `--endpoint PIN [--check setup|hold]` for any endpoint,
@@ -264,6 +280,14 @@ k-induction on the RTL, with non-vacuity checks) for a multicycle, or
 `check-reset-sync` CONFIRMED for a reset false path. Proposals go to
 `work/<ws>/proposed/` with a what-if run and wait for `sta-loop approve`,
 which is a human action.
+
+## Formal proof (`src/sta_loop/formal.py`)
+`prove-mcp` proves by k-induction that whenever the capture registers may load, the launch registers have been stable for N
+cycles, with two non-vacuity checks (the enable can fire, the launch registers can change). It is INCONCLUSIVE, so no proposal
+can be made, when (1) the load enable or reset of the capture registers depends combinationally on a launch register (the
+multicycle would relax that path too, and the proof is about settled values), or (2) a register of another clock lies behind
+the launch registers or the enable through any number of register stages (the induction steps all registers together).
+The result names the reason (`why`, `checks.enable_independent_of_launch_and_one_clock`).
 
 ## Repair trial (`src/sta_loop/trial.py`, `designs/picorv32/trial.tcl`)
 `sta-loop repair-trial` runs OpenROAD's timing repair (upsize, buffer, clone, pin swap) on a copy of the design in force, limited to
@@ -298,12 +322,31 @@ the failing endpoints of a cited run, and the ledger checks that they fail there
 fail now, that the cited ECOs were rejected and acted on those paths (or that no attempt
 did), and stores the gates each one failed. `report` lists these under
 `open.real_violations_not_fixed`, and route violations of the last detailed route under `open.route_violations`.
+- Evidence must be about the claim (checked on the cited runs, never on text; the entry stores the endpoints explained):
+  `constraint_bug`: the cited proposals' what-if run makes at least one failing endpoint pass (`explained_by_proposals`).
+  `constraint_bug_protected`: a cited `whatif` run replaces or adds a line (`explained_by_what_if`).
+  `unjustified_exception`: a cited proof whose verdict is not PROVEN / CONFIRMED, and a cited `whatif` run that drops or
+  replaces an exception. `real_violation` `eco_fixed`: a cited accepted ECO has an operation on the failing paths, and
+  `violation.run` measured a design that was in force. A `violation.run` or a trial under a `whatif` run is accepted only
+  if that run changes nothing but exceptions in force (`ledger.exception_only`). A signoff without a route-violation count
+  is refused. Every entry stores the design revision it was checked on (`checked_at_design_revision`).
 - `eco_fixed` follows one rule, read from the last signoff of the design in force (none: `eco_fixed` is refused).
   `design_rule`: `eco_fixed` only if that signoff leaves no design-rule pin an ECO can fix (pins on nets driven by a
   cell, or by an input port through its driving cell) and no route violation; then `eco_partial` is refused, and the
-  pins left (nets driven by an input port whose edge a constraint sets) are stored under `after_extraction`.
+  pins left are stored under `after_extraction`. On a net driven by an input port whose edge a constraint sets, one pin
+  is left by necessity (the one the port drives); with more loads the others can go behind a `repeater` and count as
+  fixable (measured: 2 pins to 1 on the reset port net of picorv32, all gates passed).
+- `report` also lists, under `open`: `failing_endpoints_no_finding_accounts_for` (failing now, named or explained by no
+  finding), `fixed_claims_checked_on_an_earlier_design`, `eco_before_the_constraint_finding`, `interrupted_eco_attempts`.
   `real_violation`: `eco_fixed` names the fixed endpoints in `violation` (failing in a cited run); none may fail in the
   current run (hold: none below the routing margin) nor in that signoff's run under the constraints in force.
+- A violation cited from a `whatif` run (`violation.run` under other constraints than those in force, e.g. with an
+  exception dropped) is also checked under the constraints of that run: on the design in force (one OpenSTA run, reused
+  while design and constraints are unchanged) for `eco_fixed`, `eco_rejected` and `eco_not_attempted`, and on the
+  extracted design of the last signoff for `eco_fixed`. Under the constraints in force a path an exception hides is not
+  timed, so there it would always read as not failing. The entry names those runs under `violation.view`; `report`
+  counts `still_failing` in the same view, and for `needs_rtl_change` and `closed_by_a_repair_trial_but_still_failing`
+  under the constraints of the trials.
 - Amend: `finding --amend Fnn --json changes.json --reason "..."` changes a recorded finding. The file holds only the
   fields to change (inside `evidence`, each list given replaces that list). The merged entry passes through every check
   of a new finding against the workspace as it is now, so a class or disposition can only become one whose requirements
@@ -329,7 +372,7 @@ shown to every agent, so it stays free of benchmark answers).
   (rejection account, retry plan, budget), `signoff.py` (signoff step, per-net guard factors), `routed.py` (routed ECO mode), `ledger.py`,
   `cli.py`
 - `.claude/skills/sta-triage/SKILL.md` the agent procedure
-- `bench/` `seed.py`, `score.py`, `signoff_classes.py`, `replay.py`, `golden/`; generated: `scenarios/`,
+- `bench/` `seed.py`, `score.py`, `audit.py`, `signoff_classes.py`, `replay.py`, `recheck.py`, `strong_baseline.py`, `golden/`; generated: `scenarios/`,
   `keys/`, `baseline/`
 - `work/<ws>/` one workspace per triage run: `state.json`, `runs/`, `eco/`,
   `proofs/`, `proposed/`, `signoff/`, `report.json`
