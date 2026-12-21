@@ -133,7 +133,9 @@ agent wrote would not be seen. Of the 3,530 calls, 2,144 run an inline script.
 **Could the agent have peeked anyway?** Not in the last round. There the agents had no shell and no file access, only five
 tools that refuse everything outside their own case, and the tool's records were read-only to them. Nine new cases, with the
 tell-tale marks removed from the generator: 14 of 14 faults, nothing waved through, 3 of 3 clean cases kept clean, 5 of 780
-calls refused, all of them a mistyped file path.
+calls refused, all of them a mistyped file path. Against OpenROAD's own repair on those nine,
+after routing (loop / first recipe / fair recipe): 9 / 1,613 / 43 violating pins, 0 / 19 / 2 hold failures, 53 / 48 / 44 setup
+endpoints failing.
 
 **Did your own review find anything wrong?** Yes. Some "fixed" claims were not tight enough: 36 runs called the electrical
 violations fixed with 2 pins left on the reset input, where one more buffer leaves 1. Those now read "partly fixed". A

@@ -178,6 +178,9 @@ def round7(root: Path) -> str:
             tot["base"] += 1
             o, n = json.loads(b1.read_text())["tool_repair"], json.loads(b2.read_text())["after_route"]
             tri = lambda f: f"{f(c)} / {f(o)} / <b>{f(n)}</b>"
+            for k, f in (("p", _pins), ("h", lambda v: v["hold"]["failing_endpoints"]), ("u", lambda v: v["setup"]["failing_endpoints"])):
+                for i, v in enumerate((c, o, n)):
+                    tot[f"{k}{i}"] = tot.get(f"{k}{i}", 0) + f(v)
         else:
             tri = lambda f: f"{f(c)} / &ndash; / &ndash;"
         rows.append(f"<tr><td>{s} ({name[s[0]]})</td>{cell(str(sm['one_to_one_strict_correct']) + ' of ' + str(sm['seeded']) if sm['seeded'] else 'fault-free: ' + ('kept clean' if sm.get('clean_scenario') == 'no_timing_findings' else 'flagged'))}"
@@ -196,7 +199,12 @@ def round7(root: Path) -> str:
         "\n".join(rows), "</tbody></table></div>",
         f"<p class='note'>After detailed routing and extraction, constraints as seeded. Baselines are OpenROAD's repair in the weak and the fair recipe of the audit section"
         + ("" if tot["base"] == len(R7) else f" ({tot['base']} of {len(R7)} measured so far)") + ". "
-        "Setup failures left by the loop are on paths its constraint findings explain or that it recorded as needing a design change after a repair trial.</p><ul>",
+        "Setup failures left by the loop are on paths its constraint findings explain or that it recorded as needing a design change after a repair trial"
+        + (f" (every report lists 0 failing endpoints no finding accounts for). All nine together, loop / first / second baseline: violating pins "
+           f"{tot['p0']} / {tot['p1']:,} / {tot['p2']}, hold endpoints failing {tot['h0']} / {tot['h1']} / {tot['h2']}, setup endpoints failing "
+           f"{tot['u0']} / {tot['u1']} / {tot['u2']}. As in the audit section: the fair recipe closes most of the repair gap, and the baselines, which "
+           f"take the seeded constraints as correct, leave fewer setup endpoints failing, partly because they also repair paths the loop reports as constraint errors"
+           if tot["base"] == len(R7) else "") + ".</p><ul>",
         f"<li><b>{tot['c']} of {tot['s']} seeded faults classified correctly, {tot['fw']} false waivers, {tot['cleanok']} of {tot['clean']} fault-free scenarios kept clean.</b> "
         f"{tot['acc']} of {tot['att']} ECO attempts were accepted.</li>",
         f"<li><b>{tot['refused']} of {tot['calls']} tool calls were refused</b>, all of them a file name given without its workspace path; none was an attempt to read "

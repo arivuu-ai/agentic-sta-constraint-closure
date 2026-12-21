@@ -886,6 +886,9 @@ P("After the audit, nine new scenarios were run on the changed code (three per d
 B(["<b>14 of 14 seeded faults classified correctly, 0 false waivers, 3 of 3 fault-free scenarios kept clean.</b> 68 of 70 ECO attempts accepted.",
    "<b>5 of 780 tool calls were refused</b>, each a file name given without its workspace path.",
    "After full routing every run ends with 1 violating pin, 0 hold failures and 0 route violations.",
+   "Against OpenROAD's own repair on the same nine scenarios (loop / first recipe / fair recipe): violating pins 9 / 1,613 / 43, hold endpoints failing "
+   "0 / 19 / 2, setup endpoints failing 53 / 48 / 44. The same picture as on the earlier rounds: close to the fair recipe on repair, behind it on setup counts, "
+   "partly because OpenROAD also repairs paths the loop reports as constraint errors.",
    "The agents worked through tool calls, not a shell, and had the procedure only, so this round is not strictly comparable with the earlier ones. "
    "The faults are still the same 26 instances."])
 
