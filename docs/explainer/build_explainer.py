@@ -900,7 +900,7 @@ B(["<b>Router noise.</b> Re-reading a stored route makes the router repair a few
    "routability gate predicts heavy congestion but not the occasional 1–9 route violations that come from route-to-route noise.",
    "<b>Delay cells inside synchronisers.</b> Hold fixes put delay cells between synchroniser stages. Function is unchanged, "
    "but settling time is reduced. The tool lists it; it does not judge it. A person must.",
-   "<b>Conditional ECOs.</b> Where a protected line is suspected wrong, ECOs are gated with its endpoints set aside and "
+   "<b>Conditional ECOs.</b> Where a protected line is suspected wrong, ECOs are gated with its endpoints set aside (only for a value the intent document states) and "
    "listed as conditional. If the person decides the line was right after all, those ECOs need review.",
    "<b>Marked side-effects.</b> A design-rule fix allowed on a constraint-bug path still changes that path's timing. It is "
    "marked, not prevented. In one held-out run such fixes slowed a path a pending proof shows to be multicycle; it passes only "

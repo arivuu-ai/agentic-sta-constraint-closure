@@ -309,7 +309,8 @@ def test_gate_views_follow_the_amended_citations(tmp_path, monkeypatch):
             "set_multicycle_path 4 -setup -from [get_cells x*] -to [get_cells y*]"]
     (tmp_path / "w" / "whatif").mkdir(parents=True)
     (tmp_path / "c.sdc").write_text("\n".join(base) + "\n")
-    st = {"workspace": "w", "sdc": "c.sdc", "sdc_original": "c.sdc", "runs": [], "findings": [], "proposals": [], "proofs": [{"id": "V01", "verdict": "REFUTED"}], "eco": []}
+    (tmp_path / "intent.md").write_text("clk: uncertainty budget 0.25 ns setup\n")
+    st = {"workspace": "w", "sdc": "c.sdc", "sdc_original": "c.sdc", "intent": "intent.md", "runs": [], "findings": [], "proposals": [], "proofs": [{"id": "V01", "verdict": "REFUTED"}], "eco": []}
     for name, lines in {"unc": [base[0], "set_clock_uncertainty -setup 0.25 [get_clocks clk]", base[2]], "drop": base[:2],
                         "mcp2": base[:2] + ["set_multicycle_path 2 -setup -from [get_cells x*] -to [get_cells y*]"]}.items():
         f = tmp_path / "w" / "whatif" / f"{name}.sdc"

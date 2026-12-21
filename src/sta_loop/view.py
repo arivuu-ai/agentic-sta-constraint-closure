@@ -37,6 +37,7 @@ _VALUE = re.compile(r"\[expr\s*\{[^{}]*\}\]|\$\w+|(?<![\w.$\[{*-])-?\d+(?:\.\d+)
 # so no set-aside endpoint can end up more than this much worse under the constraints in force.
 SET_ASIDE_BUDGET_NS = 0.5
 ASIDE_RULE = ("setup endpoints that fail in the base view and pass with the finding's value are set aside from the base comparison; "
+              "the value must be a number the intent document states; "
               "they must still satisfy the normal rule in the view with that value, and their largest slip in the base view is drawn "
               f"from a budget of {SET_ASIDE_BUDGET_NS} ns per workspace. Hold is never set aside. "
               "Conditional on a human confirming the finding; constraints in force are unchanged.")
@@ -79,6 +80,43 @@ def _diff(a: list, b: list) -> dict:
     return ch
 
 
+def _stated(st: dict, was: str, now: str) -> tuple[dict | None, str]:
+    """A set-aside takes only a value the scenario's intent document states. Returns (where it is stated, why not).
+    The values that differ between the line in force and its replacement must be plain numbers, and each must appear as a
+    number in the intent document. This ties the value to a document the agent did not write; whether it is the right
+    number for this line is still for a person to confirm (the ECO stays conditional)."""
+    try:
+        lines = (ROOT / st["intent"]).read_text().splitlines()
+    except (KeyError, OSError, TypeError):
+        return None, "the workspace has no readable intent document, and a set-aside takes only a value that document states"
+    num = r"(?<![\w.])(\d+(?:\.\d+)?)"
+    stated = [(float(n), i, ln) for i, ln in enumerate(lines, 1) for n in re.findall(num + r"(?![\w.]*\d)", ln)]
+    share = [(float(n), i, ln) for i, ln in enumerate(lines, 1) for n in re.findall(num + r"\s*%", ln)]
+    scaled = re.compile(r"\[expr\s*\{\s*(\d+(?:\.\d+)?)\s*\*\s*(\$\w+)\s*\}\]")
+    found = []
+    for x, y in zip(_VALUE.findall(was), _VALUE.findall(now)):
+        if x == y:
+            continue
+        where = lambda i, ln: {"value": y, "intent_line": i, "text": ln.strip()[:200]}
+        a, b = scaled.fullmatch(x), scaled.fullmatch(y)
+        if a and b and a.group(2) == b.group(2):   # a share of the same variable, as in the line in force: the share must be stated
+            hit = next((where(i, ln) for p, i, ln in share if abs(p - 100 * float(b.group(1))) < 1e-6), None)
+        else:
+            try:
+                v = float(y)
+            except ValueError:
+                return None, f"the replacement value must be a plain number, or a stated share of the variable the line in force uses, not {y}"
+            hit = next((where(i, ln) for n, i, ln in stated if abs(n - v) < 1e-9), None)
+            if hit is None:   # a stated percentage of a stated number (an I/O budget given as a share of the clock period)
+                hit = next((where(i, ln) | {"as": f"{p:g}% of {n:g} (intent line {k})"} for p, i, ln in share for n, k, _ in stated if abs(n * p / 100 - v) < 1e-6), None)
+        if hit is None:
+            return None, (f"the value {y} is not stated in the intent document {st['intent']} (as a number, or as a stated percentage of a stated "
+                          "number): a set-aside takes only a value that document gives, in the unit of the constraint line. The finding stands; "
+                          "the ECO gates set nothing aside for it")
+        found.append(hit)
+    return {"file": st["intent"], "values": found}, ""
+
+
 def plan(st: dict) -> dict:
     """Lines of the constraints in force that recorded findings flag, with the what-if runs they rest on."""
     cur = {e["text"]: e for e in S.entries((ROOT / st["sdc"]).read_text())}
@@ -110,8 +148,11 @@ def plan(st: dict) -> dict:
             elif _shape(e["text"]) != _shape(now):
                 why = "the replacement changes more than the value on the line (options, clocks and objects must stay the same)"
             else:
-                cand.setdefault(e["text"], []).append({"line": cur[e["text"]]["line"], "was": e["text"], "now": now, "finding": f["id"], "what_if_run": rid})
-                used = True
+                where, why = _stated(st, e["text"], now)
+                if where:
+                    cand.setdefault(e["text"], []).append({"line": cur[e["text"]]["line"], "was": e["text"], "now": now, "finding": f["id"], "what_if_run": rid,
+                                                           "value_stated_in_intent": where})
+                    used = True
         if not used:
             ignored.append({"finding": f["id"], "reason": why})
     aside = []

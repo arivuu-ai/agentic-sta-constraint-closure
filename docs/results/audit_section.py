@@ -156,7 +156,9 @@ def build(root: Path, rounds: list[tuple[str, list[str]]]) -> str:
         "<li><b>Closed since:</b> the scorer also grades by endpoints (above). An ECO accepted before the constraint finding that explains its paths is now screened "
         "afterwards by the same rule, and the report names the operations that rule would have left out; in the 23 runs of the two latest rounds there is no such ECO. "
         "The sandbox checks, the hardened generator and the second baseline have tests.</li>",
-        "<li>A constraint finding that sets endpoints aside in the ECO gates can name any value; such ECOs are listed as conditional on a person confirming it.</li>",
+        "<li><b>Closed since:</b> a constraint finding sets endpoints aside in the ECO gates only for a value the scenario's intent document states (a number, or a "
+        "stated percentage of a stated number); any other value sets nothing aside. Replayed on all 186 recorded workspaces, the 46 set-asides ever made all used "
+        "such a value. Whether it is the right value for that line is still for a person: these ECOs stay listed as conditional.</li>",
         "<li>The side-load buffering that lets OpenROAD close some real paths the loop leaves open is not built.</li></ul></section>"]
     return "\n".join(out)
 

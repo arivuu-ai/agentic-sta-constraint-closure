@@ -346,7 +346,9 @@ The gate uses only the `whatif` runs a recorded finding cites, never its text.
   the replaced value, endpoints that pass today, and hold are gated exactly as before.
   This works for a wrong value (period, uncertainty, latency, I/O delay, transition,
   load); a missing constraint or a clock-group / case-analysis error sets nothing aside.
-- Use the value the intent states, and cite one value per line. The set-aside does not
+- Use the value the intent states, and cite one value per line. The tool checks it: a value that
+  the intent document does not state (as a number, or as a stated percentage of a stated number)
+  sets nothing aside, and `status` says why under `findings_not_used`. The set-aside does not
   change any constraint and proves nothing: the accepted ECO is conditional on a human
   confirming the finding, and the ECO record and the report say so.
 

@@ -46,7 +46,7 @@ wrong value on one protected line (not for a missing or path-removing constraint
 clock groups) and only for setup; a path hidden by an exception in force is gated only once
 an `unjustified_exception` finding citing its what-if run is recorded; an ECO accepted before the constraint
 finding that explains its paths was recorded is screened by the constraint-bug-path rule only afterwards, from recorded runs (`report` names the operations the rule would have left out; they stay in the design); a set-aside
-takes the value of the cited what-if run as given (such ECOs are conditional on a human); outside the sandbox nothing but the
+takes only a value the intent document states (a number, or a stated percentage of a stated number); whether that is the right value for the line is not checked (such ECOs are conditional on a human); outside the sandbox nothing but the
 transcript audit stops an agent from reading outside its files or from editing `state.json`; `prove-mcp` is a proof about settled register values on
 one clock (see "Formal proof").
 
@@ -213,6 +213,9 @@ no budget cost). ECO re-routes incrementally so untouched nets keep their parasi
     run that changes only the value on one protected line (clock, uncertainty,
     latency, I/O delay, transition, load, or the variable holding the value) sets
     aside the setup endpoints that fail in the base view and pass with that value.
+    The value must be stated in the scenario's intent document (`view._stated`): as a number, as a stated percentage of
+    a stated number, or as a stated share of the variable the line in force already uses. Any other value sets nothing
+    aside (`status` gives the reason; the finding itself stands). The record keeps the intent line it was read from.
     They leave gate 2's base comparison but stay gated: gate 2 in the second view
     (which carries the value), and in the base view their largest slip is drawn
     from a budget of 0.5 ns per workspace. Every other endpoint, and all of hold, is

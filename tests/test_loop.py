@@ -331,7 +331,9 @@ def _view_ws(tmp_path, monkeypatch, whatifs):
             "set_multicycle_path 4 -setup -from [get_cells x*] -to [get_cells y*]"]
     (tmp_path / "w" / "whatif").mkdir(parents=True)
     (tmp_path / "c.sdc").write_text("\n".join(base) + "\n")
-    st = {"workspace": "w", "sdc": "c.sdc", "sdc_original": "c.sdc", "runs": [], "findings": [], "proposals": []}
+    (tmp_path / "intent.md").write_text("# Intent\n- clk: period 12.5 ns. Uncertainty budget 0.25 ns setup (0.10 ns once the tree is rebuilt).\n"
+                                        "- I/O: 30% of the clock period is reserved outside the block.\n")
+    st = {"workspace": "w", "sdc": "c.sdc", "sdc_original": "c.sdc", "intent": "intent.md", "runs": [], "findings": [], "proposals": []}
     for name, edit in whatifs.items():
         f = tmp_path / "w" / "whatif" / f"{name}.sdc"
         f.write_text("\n".join(edit(list(base))) + "\n")
@@ -351,6 +353,9 @@ def test_gate_views_are_derived_only_from_the_what_if_runs_a_finding_cites(tmp_p
         "unc2": sub(2, "set_clock_uncertainty -setup 0.10 [get_clocks clk]"),
         "per": sub(0, "set P 12.5"),
         "idly": sub(4, "set_input_delay [expr {0.30 * $P}] -clock clk [get_ports {a b[3]}]"),
+        "unc0": sub(2, "set_clock_uncertainty -setup 0.0 [get_clocks clk]"), "per99": sub(0, "set P 99"),
+        "idly5": sub(4, "set_input_delay [expr {0.05 * $P}] -clock clk [get_ports {a b[3]}]"),
+        "idlyN": sub(4, "set_input_delay 3.75 -clock clk [get_ports {a b[3]}]"), "idlyQ": sub(4, "set_input_delay $P -clock clk [get_ports {a b[3]}]"),
         "ports": sub(4, "set_input_delay [expr {0.90 * $P}] -clock clk [get_ports {a}]"),
         "bus": sub(4, "set_input_delay [expr {0.90 * $P}] -clock clk [get_ports {a b[4]}]"),
         "groups": sub(3, "set_clock_groups -asynchronous -group [get_clocks clk] -group [get_clocks aux] -group [get_clocks z]"),
@@ -362,6 +367,18 @@ def test_gate_views_are_derived_only_from_the_what_if_runs_a_finding_cites(tmp_p
     p = plan([_finding(1, P, ["unc"]), _finding(2, P, ["per", "idly"])])
     assert [(a["line"], a["finding"]) for a in p["set_aside_lines"]] == [(1, ["F02"]), (3, ["F01"]), (5, ["F02"])] and not p["findings_not_used"]
     assert p["set_aside_lines"][1]["now"] == "set_clock_uncertainty -setup 0.25 [get_clocks clk]" and not p["suspect_exception_lines"]
+    # the value is tied to the intent document: line and text where it is stated are kept with the set-aside
+    assert [a["value_stated_in_intent"]["values"][0]["intent_line"] for a in p["set_aside_lines"]] == [2, 2, 3]
+    # a value the intent document does not state sets nothing aside: not a zero uncertainty, a huge period or a small I/O share
+    for runs, word in ((["unc0"], "not stated in the intent"), (["per99"], "not stated in the intent"), (["idly5"], "not stated in the intent"),
+                       (["idlyQ"], "plain number")):
+        p = plan([_finding(1, P, runs)])
+        assert not p["set_aside_lines"] and word in p["findings_not_used"][0]["reason"], runs
+    # a stated percentage of a stated number counts (30% of 12.5), and says how it was read
+    p = plan([_finding(1, P, ["idlyN"])])
+    assert p["set_aside_lines"][0]["value_stated_in_intent"]["values"][0]["as"] == "30% of 12.5 (intent line 2)"
+    # without an intent document nothing is set aside
+    assert not view.plan(st | {"findings": [_finding(1, P, ["unc"])], "intent": "missing.md"})["set_aside_lines"]
     # nothing but a value may change, on one line, and never on a line that removes paths; no what-if run, no set-aside
     for runs in (["ports"], ["bus"], ["groups"], ["mixed"], ["drop"], ["mcp2"], [], ["not-a-run"]):
         p = plan([_finding(1, P, runs)])
